@@ -16,7 +16,7 @@ Plan: one sub-agent per task, in order; each task = one commit. Details of each 
 | T9 | F8 final sync silently skipped | ✅ | d3a61e1 | 172 | close can take up to ~10 s |
 | T10 | F17 edit resets start to noon | ✅ | 218210a | 173 | |
 | T11 | F9 + F10 Android ID | ✅ | de870f5 | 173 | debug APK builds; new app on phones (sync first) |
-| T12 | F11–F15 lean cleanup | ✅ | (see git log) | 174 | 153 lines removed, 83 added; setPlanDone left as is |
+| T12 | F11–F15 lean cleanup | ✅ | babc828 | 174 | 153 lines removed, 83 added; setPlanDone left as is |
 
 Legend: ⏳ to do · 🔄 in progress · ✅ done · ❌ failed (see notes)
 
