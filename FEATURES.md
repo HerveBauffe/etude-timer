@@ -64,3 +64,10 @@ One section per fix, filled in as each task is committed (see `PROGRESS.md`).
 - **Files:** `lib/core/sync.dart`, `lib/ui/controller.dart`, `test/sync_test.dart`.
 - **Test:** `synchro déjà en cours : la seconde lève une erreur au lieu de paraître réussie`.
 - **User impact:** the close log tells the truth; unsent work is uploaded at the next start. Closing can take up to ~10 s on a slow server (was ~7 s).
+
+## F17: Changing a session's length keeps its start time
+- **Problem:** the ✎ dialog always sends the date back, and `updateSessionTime` then moved the start to 12:00, reordering the history and possibly showing the wrong note in the « Reprise » banner.
+- **Change:** `updateSessionTime` re-anchors to noon only when the date really changes (or the stored start is unreadable); otherwise it keeps the start and sets `end = start + seconds`.
+- **Files:** `lib/core/data_store.dart`, `test/store_test.dart`.
+- **Test:** `corriger la durée sans changer la date garde l'heure de début`.
+- **User impact:** fixing a duration no longer changes when the session happened.

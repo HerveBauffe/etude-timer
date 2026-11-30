@@ -408,13 +408,16 @@ class DataStore {
     for (final s in data.sessions) {
       if (s.id != id) continue;
       if (seconds != null && seconds >= 0) s.seconds = seconds;
+      // On ne ré-ancre à midi que si la date change réellement : corriger
+      // seulement la durée garde l'heure de début d'origine.
+      final d = date == null ? null : parseDateKey(date);
+      final oldStart = DateTime.tryParse(s.start)?.toLocal();
       DateTime anchor;
-      if (date != null && parseDateKey(date) != null) {
-        final d = parseDateKey(date)!;
-        s.date = date;
+      if (d != null && (date != s.date || oldStart == null)) {
+        s.date = date!;
         anchor = DateTime(d.year, d.month, d.day, 12);
       } else {
-        anchor = DateTime.tryParse(s.start)?.toLocal() ?? now();
+        anchor = oldStart ?? now();
       }
       s.start = isoUtc(anchor);
       s.end = isoUtc(anchor.add(Duration(seconds: s.seconds)));

@@ -98,6 +98,23 @@ void main() {
       expect(DateTime.parse(u.end).difference(DateTime.parse(u.start)).inSeconds, equals(3600));
     });
 
+    test('corriger la durée sans changer la date garde l\'heure de début', () {
+      final start = DateTime(2026, 10, 20, 9, 0);
+      final s = store.addSession(courseId: course.id, mode: 'pomodoro', start: start, end: start.add(const Duration(minutes: 25)));
+      store.updateSessionTime(s.id, seconds: 45 * 60, date: '2026-10-20');
+      var u = store.data.sessions.single;
+      expect(DateTime.parse(u.start).toLocal(), equals(start));
+      expect(DateTime.parse(u.end).toLocal(), equals(DateTime(2026, 10, 20, 9, 45)));
+      expect(u.date, equals('2026-10-20'));
+      expect(u.seconds, equals(45 * 60));
+      // Date différente : ré-ancrage à midi sur la nouvelle date.
+      store.updateSessionTime(s.id, seconds: 45 * 60, date: '2026-10-21');
+      u = store.data.sessions.single;
+      expect(DateTime.parse(u.start).toLocal(), equals(DateTime(2026, 10, 21, 12)));
+      expect(DateTime.parse(u.end).toLocal(), equals(DateTime(2026, 10, 21, 12, 45)));
+      expect(u.date, equals('2026-10-21'));
+    });
+
     test('note libre : durée nulle, retrouvée par la bannière « Reprise »', () {
       store.addSession(courseId: course.id, kind: SessionKind.note, start: clock.t, end: clock.t, note: '  page 12  ');
       expect(store.data.sessions.single.seconds, equals(0));
