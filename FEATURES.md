@@ -43,3 +43,10 @@ One section per fix, filled in as each task is committed (see `PROGRESS.md`).
 - **Files:** `lib/core/webdav_client.dart`, `test/webdav_test.dart`.
 - **Tests:** `http:// refusé vers une adresse publique, sans aucun appel réseau ; https:// accepté`, `isPrivateHost : adresses locales/privées acceptées, le reste refusé (sans DNS)`.
 - **User impact:** a home server over http works with its IP (LAN or Tailscale 100.x); names like `nas.lan` or `*.ts.net` need https (e.g. `tailscale cert`). An existing http URL to a public host now fails sync with an explicit message.
+
+## F5: Servers without ETag no longer allow blind overwrites
+- **Problem:** if the WebDAV server sent no ETag, the upload PUT had no condition, so a concurrent upload from another device could be overwritten.
+- **Change:** in `WebDavClient.write()`, when `basedOn.etag == null`, re-read the file just before the PUT; if it changed or disappeared, throw `RemotePreconditionFailed` (sync then re-reads and re-merges). Narrows the race window; servers with ETag are unaffected.
+- **Files:** `lib/core/webdav_client.dart`, `test/webdav_test.dart` (fake server gains `sendEtag`).
+- **Tests:** `serveur sans ETag : modification concurrente détectée avant l'envoi (pas d'écrasement)`, `serveur sans ETag : mise à jour sans changement concurrent acceptée`.
+- **User impact:** safer sync on minimal WebDAV servers (e.g. some `rclone serve webdav` setups).

@@ -15,6 +15,9 @@ class FakeDav {
   String user = 'me';
   String pass = 'pw';
 
+  /// `false` : le serveur n'envoie pas d'ETag (et n'applique donc pas If-Match).
+  bool sendEtag = true;
+
   Future<void> start() async {
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen(_handle);
@@ -48,7 +51,7 @@ class FakeDav {
         }
       case 'GET':
         if (files.containsKey(path)) {
-          r.response.headers.set('ETag', '"${versions[path]}"');
+          if (sendEtag) r.response.headers.set('ETag', '"${versions[path]}"');
           r.response.write(files[path]);
         } else {
           r.response.statusCode = 404;
@@ -58,7 +61,7 @@ class FakeDav {
           r.response.statusCode = 409;
         } else if (r.headers.value('if-none-match') == '*' && files.containsKey(path)) {
           r.response.statusCode = 412;
-        } else if (r.headers.value('if-match') != null && r.headers.value('if-match') != '"${versions[path]}"') {
+        } else if (sendEtag && r.headers.value('if-match') != null && r.headers.value('if-match') != '"${versions[path]}"') {
           r.response.statusCode = 412;
         } else {
           final existed = files.containsKey(path);
@@ -110,6 +113,30 @@ void main() {
       await c.write('v2', basedOn: f1);
       await expectLater(c.write('v3', basedOn: f1), throwsA(isA<RemotePreconditionFailed>()));
       expect((await c.read())!.text, equals('v2'));
+      await dav.stop();
+    });
+
+    test('serveur sans ETag : modification concurrente détectée avant l\'envoi (pas d\'écrasement)', () async {
+      dav.sendEtag = false;
+      final a = WebDavClient(cfg);
+      final b = WebDavClient(cfg);
+      await a.write('v1');
+      final f1 = await a.read();
+      expect(f1!.etag, isNull);
+      await b.write('autre appareil', basedOn: await b.read());
+      await expectLater(a.write('v2', basedOn: f1), throwsA(isA<RemotePreconditionFailed>()));
+      expect(dav.files['/dav/EtudeTimer/sub/data.json'], equals('autre appareil'));
+      await dav.stop();
+    });
+
+    test('serveur sans ETag : mise à jour sans changement concurrent acceptée', () async {
+      dav.sendEtag = false;
+      final c = WebDavClient(cfg);
+      await c.write('v1');
+      final f1 = await c.read();
+      expect(f1!.etag, isNull);
+      await c.write('v2', basedOn: f1);
+      expect(dav.files['/dav/EtudeTimer/sub/data.json'], equals('v2'));
       await dav.stop();
     });
 

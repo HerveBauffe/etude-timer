@@ -141,6 +141,13 @@ class WebDavClient implements RemoteStorage {
 
   @override
   Future<void> write(String text, {RemoteFile? basedOn}) async {
+    // Serveur sans ETag : pas de PUT conditionnel possible. On relit le fichier juste avant
+    // l'envoi ; s'il a changé (ou disparu) depuis notre lecture, on signale un conflit pour
+    // relire et refusionner. Cela réduit la fenêtre de course sans pouvoir l'éliminer.
+    if (basedOn != null && basedOn.etag == null) {
+      final current = await read();
+      if (current == null || current.text != basedOn.text) throw const RemotePreconditionFailed();
+    }
     final bytes = utf8.encode(text);
     final headers = <String, String>{
       HttpHeaders.contentTypeHeader: 'application/json; charset=utf-8',
