@@ -33,6 +33,29 @@ abstract class RemoteStorage {
   Future<void> write(String text, {RemoteFile? basedOn});
 }
 
+/// Vrai si [host] (forme littérale, sans résolution DNS) désigne une adresse locale ou privée :
+/// localhost / *.localhost, IPv4 127/8, 10/8, 172.16/12, 192.168/16, 100.64/10 (CGNAT, Tailscale),
+/// IPv6 ::1 ou ULA fc00::/7. Sert à n'autoriser http:// (non chiffré) que sur ces adresses.
+bool isPrivateHost(String host) {
+  var h = host.toLowerCase();
+  if (h.startsWith('[') && h.endsWith(']')) h = h.substring(1, h.length - 1);
+  if (h == 'localhost' || h.endsWith('.localhost')) return true;
+  final addr = InternetAddress.tryParse(h);
+  if (addr == null) return false;
+  final b = addr.rawAddress;
+  if (addr.type == InternetAddressType.IPv4) {
+    return b[0] == 127 ||
+        b[0] == 10 ||
+        (b[0] == 172 && b[1] >= 16 && b[1] <= 31) ||
+        (b[0] == 192 && b[1] == 168) ||
+        (b[0] == 100 && b[1] >= 64 && b[1] <= 127);
+  }
+  if (addr.type == InternetAddressType.IPv6) {
+    return addr.isLoopback || (b[0] & 0xfe) == 0xfc;
+  }
+  return false;
+}
+
 /// Client WebDAV minimal (GET / PUT / MKCOL / PROPFIND) sur `dart:io`, sans dépendance.
 /// Authentification Basic ; la validation TLS du système n'est jamais désactivée.
 class WebDavClient implements RemoteStorage {
@@ -47,7 +70,16 @@ class WebDavClient implements RemoteStorage {
     if (raw.isEmpty) throw const SyncException('URL WebDAV non renseignée.');
     final u = Uri.tryParse(raw);
     if (u == null || !(u.scheme == 'http' || u.scheme == 'https') || u.host.isEmpty) {
-      throw const SyncException("URL WebDAV invalide (elle doit commencer par https://).");
+      throw const SyncException(
+        'URL WebDAV invalide (elle doit commencer par https:// ou, pour une adresse locale, http://).',
+      );
+    }
+    // Auth Basic : en http, le mot de passe circulerait en clair. Accepté seulement en local/réseau privé.
+    if (u.scheme == 'http' && !isPrivateHost(u.host)) {
+      throw const SyncException(
+        "Connexion non chiffrée refusée : utilise https:// (http:// n'est accepté que pour une adresse locale : "
+        'localhost, 192.168.x.x, 10.x.x.x, Tailscale 100.x.x.x… ; pour un nom comme nas.lan, utilise https:// ou son adresse IP).',
+      );
     }
     return u;
   }

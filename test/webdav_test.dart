@@ -160,6 +160,22 @@ void main() {
       await dav.stop();
     });
 
+    test('http:// refusé vers une adresse publique, sans aucun appel réseau ; https:// accepté', () async {
+      var clients = 0;
+      HttpClient factory() {
+        clients++;
+        return HttpClient();
+      }
+
+      final pub = WebdavConfig(enabled: true, url: 'http://example.com/dav', username: 'me', password: 'pw');
+      await expectLater(WebDavClient(pub, clientFactory: factory).testConnection(), throwsA(isA<SyncException>()));
+      expect(() => WebDavClient(pub).fileUri, throwsA(isA<SyncException>()));
+      expect(clients, 0);
+      final secure = WebdavConfig(enabled: true, url: 'https://example.com/dav', username: 'me', password: 'pw');
+      expect(WebDavClient(secure).fileUri.toString(), 'https://example.com/dav/EtudeTimer/data.json');
+      await dav.stop();
+    });
+
     test('chemins avec espaces et accents correctement encodés', () async {
       cfg.remotePath = '/Études Timer/données.json';
       final c = WebDavClient(cfg);
@@ -168,5 +184,25 @@ void main() {
       expect(dav.files.keys.single, equals('/dav/Études Timer/données.json'));
       await dav.stop();
     });
+  });
+
+  test('isPrivateHost : adresses locales/privées acceptées, le reste refusé (sans DNS)', () {
+    for (final h in [
+      '127.0.0.1',
+      '192.168.1.10',
+      '10.0.0.5',
+      '172.20.1.1',
+      '100.100.1.1',
+      'localhost',
+      'LocalHost',
+      'dav.localhost',
+      '::1',
+      'fd12:3456::1',
+    ]) {
+      expect(isPrivateHost(h), isTrue, reason: h);
+    }
+    for (final h in ['8.8.8.8', '172.32.0.1', '100.128.0.1', 'cloud.example.com', 'nas.lan', '2001:db8::1', '']) {
+      expect(isPrivateHost(h), isFalse, reason: h);
+    }
   });
 }

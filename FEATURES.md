@@ -36,3 +36,10 @@ One section per fix, filled in as each task is committed (see `PROGRESS.md`).
 - **Files:** `lib/core/merge.dart`, `test/sync_test.dart`.
 - **Tests:** `cours supprimé, puis séance ajoutée plus tard ailleurs…`, `UE supprimée, puis cours ajouté plus tard ailleurs…`, `cours supprimé, seules de vieilles séances ailleurs : il reste supprimé`, `symétrique aussi quand une séance récente ressuscite un cours supprimé`.
 - **User impact:** offline study time is never lost to a deletion elsewhere. Side effect: when a course comes back, its older sessions that the other device still had come back too (they had no tombstone of their own).
+
+## F4: No unencrypted WebDAV password to public hosts
+- **Problem:** `http://` URLs were accepted for any host; with Basic auth the Nextcloud/WebDAV password travelled in clear text.
+- **Change:** new `isPrivateHost(host)` (literal host only, no DNS). `WebDavClient._base()` refuses `http://` unless the host is localhost/`*.localhost`, 127/8, 10/8, 172.16/12, 192.168/16, 100.64/10 (Tailscale), `::1` or fc00::/7; clear French error otherwise. Invalid-URL message corrected.
+- **Files:** `lib/core/webdav_client.dart`, `test/webdav_test.dart`.
+- **Tests:** `http:// refusé vers une adresse publique, sans aucun appel réseau ; https:// accepté`, `isPrivateHost : adresses locales/privées acceptées, le reste refusé (sans DNS)`.
+- **User impact:** a home server over http works with its IP (LAN or Tailscale 100.x); names like `nas.lan` or `*.ts.net` need https (e.g. `tailscale cert`). An existing http URL to a public host now fails sync with an explicit message.
