@@ -5,7 +5,7 @@ Plan: one sub-agent per task, in order; each task = one commit. Details of each 
 
 | Task | Finding | Status | Commit | Tests | Notes |
 |---|---|---|---|---|---|
-| T1 | F7 commit `pubspec.lock` | ⏳ | | | |
+| T1 | F7 commit `pubspec.lock` | ✅ | 8a020e5 | 158 | done inline (one-line change) |
 | T2 | F1 desktop session lost on crash | ⏳ | | | |
 | T3 | F2 hidden write errors | ⏳ | | | |
 | T4 | F16 synced-folder overwrite | ⏳ | | | |
