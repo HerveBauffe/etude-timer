@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'merge.dart';
 import 'models.dart';
 import 'paths.dart';
 import 'util.dart';
@@ -23,6 +24,10 @@ class DataStore {
 
   /// Dernière erreur d'écriture de `data.json` (null si la dernière écriture a réussi).
   String? writeError;
+
+  /// Texte exact de `data.json` lu ou écrit en dernier par cette instance. S'il a changé sur
+  /// le disque (dossier synchronisé par Syncthing, Nextcloud…), on fusionne avant d'écrire.
+  String? _lastDiskText;
 
   DataStore(this.paths, {DateTime Function()? now}) : now = now ?? DateTime.now {
     dataDir = paths.resolveDataDir();
@@ -47,9 +52,12 @@ class DataStore {
   /// (jamais perdu), puis on repart d'un jeu vide.
   void load() {
     final f = File(filePath);
+    _lastDiskText = null;
     try {
       if (f.existsSync()) {
-        final j = jsonDecode(f.readAsStringSync());
+        final text = f.readAsStringSync();
+        _lastDiskText = text; // même illisible : pas de fusion ni de 2e copie dans _writeToDisk
+        final j = jsonDecode(text);
         if (j is! Map) throw const FormatException('racine JSON invalide');
         data = AppData.fromJson(j.cast<String, Object?>());
         if (data.normalize()) _writeToDisk();
@@ -66,13 +74,42 @@ class DataStore {
     }
   }
 
+  /// Si `data.json` a été remplacé depuis notre dernière lecture/écriture (outil de
+  /// synchronisation de dossier), fusionne sa version avec la nôtre pour ne rien perdre.
+  /// Un fichier illisible n'empêche pas d'enregistrer, mais il est d'abord copié en `.corrupt-<horodatage>`.
+  void _mergeFromDisk() {
+    try {
+      final f = File(filePath);
+      if (!f.existsSync()) return;
+      final text = f.readAsStringSync();
+      if (text == _lastDiskText) return;
+      AppData disk;
+      try {
+        final j = jsonDecode(text);
+        if (j is! Map) throw const FormatException('racine JSON invalide');
+        disk = AppData.fromJson(j.cast<String, Object?>());
+      } catch (_) {
+        try {
+          f.copySync('${f.path}.corrupt-${now().millisecondsSinceEpoch}');
+        } catch (_) {}
+        return;
+      }
+      data = mergeData(data, disk, now: now());
+    } catch (_) {
+      // Lecture impossible : on écrit quand même.
+    }
+  }
+
   void _writeToDisk() {
+    _mergeFromDisk();
     try {
       final f = File(filePath);
       f.parent.createSync(recursive: true);
       final tmp = File('$filePath.tmp');
-      tmp.writeAsStringSync(const JsonEncoder.withIndent('  ').convert(data.toJson()));
+      final text = const JsonEncoder.withIndent('  ').convert(data.toJson());
+      tmp.writeAsStringSync(text);
       tmp.renameSync(filePath);
+      _lastDiskText = text;
       writeError = null;
     } catch (e) {
       // Écriture impossible (disque plein, droits, clé retirée) : les données restent en mémoire,

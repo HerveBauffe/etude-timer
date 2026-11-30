@@ -268,6 +268,52 @@ void main() {
       again.migrateLegacy({'url': 'https://autre/dav'}, null);
       expect(again.webdav.url, equals('https://a/dav'));
     });
+
+    test('dossier synchronisé : les ajouts des deux machines sont conservés', () {
+      // Même data.json vu par deux machines via Syncthing/Nextcloud.
+      final ue = store.addUE('UE commune');
+      final cB = store.addCourse('Cours B', ue.id);
+      final a = DataStore(AppPaths.at(dev.dir.path), now: clock.call)..load();
+      final b = DataStore(AppPaths.at(dev.dir.path), now: clock.call)..load();
+      clock.advance(minutes: 1);
+      final cA = a.addCourse('Cours A', ue.id);
+      final sA = a.addManualTime(courseId: cA.id, seconds: 600, date: '2026-10-20');
+      clock.advance(minutes: 1);
+      // B garde ses anciennes données en mémoire ; sa séance (plus récente) doit gagner aussi.
+      final sB = b.addManualTime(courseId: cB.id, seconds: 900, date: '2026-10-21');
+      expect(b.data.courses.map((c) => c.id), containsAll([cA.id, cB.id]));
+      final again = DataStore(AppPaths.at(dev.dir.path), now: clock.call)..load();
+      expect(again.data.courses.map((c) => c.id), containsAll([cA.id, cB.id]));
+      expect(again.data.sessions.map((s) => s.id), containsAll([sA.id, sB.id]));
+      expect(again.data.sessions, hasLength(2));
+    });
+
+    test('dossier synchronisé : une suppression de A n\'est pas ressuscitée par B', () {
+      final ue = store.addUE('UE');
+      final c = store.addCourse('Cours', ue.id);
+      final s = store.addManualTime(courseId: c.id, seconds: 60, date: '2026-10-20');
+      final a = DataStore(AppPaths.at(dev.dir.path), now: clock.call)..load();
+      final b = DataStore(AppPaths.at(dev.dir.path), now: clock.call)..load();
+      clock.advance(minutes: 1);
+      a.deleteSession(s.id);
+      clock.advance(minutes: 1);
+      b.addUE('Autre UE');
+      expect(b.data.sessions, isEmpty);
+      final again = DataStore(AppPaths.at(dev.dir.path), now: clock.call)..load();
+      expect(again.data.sessions, isEmpty);
+      expect(again.data.tombstones, contains(s.id));
+      expect(again.data.ues, hasLength(2));
+    });
+
+    test('dossier synchronisé : fichier illisible copié en .corrupt puis écrasé', () {
+      final ue = store.addUE('UE');
+      File(store.filePath).writeAsStringSync('{ pas du json');
+      store.addCourse('Cours', ue.id);
+      final corrupt = dev.dir.listSync().where((e) => e.path.contains('.corrupt-'));
+      expect(corrupt, hasLength(1));
+      final again = DataStore(AppPaths.at(dev.dir.path), now: clock.call)..load();
+      expect(again.data.courses, hasLength(1));
+    });
   });
 
   group('emplacement des données', () {

@@ -394,7 +394,7 @@ class _DataSection extends StatelessWidget {
         ]),
         const SizedBox(height: 8),
         Text(
-          'Astuce : choisis un dossier synchronisé (Nextcloud, Syncthing…) pour partager tes données, ou utilise la synchronisation WebDAV ci-dessous.',
+          'Astuce : un dossier synchronisé (Nextcloud, Syncthing…) fonctionne : l\'app fusionne les changements faits sur un autre ordinateur. Pour utiliser l\'app sur plusieurs appareils en même temps, préfère la synchronisation WebDAV ci-dessous.',
           style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
         ),
       ],

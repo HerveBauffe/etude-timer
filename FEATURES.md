@@ -22,3 +22,10 @@ One section per fix, filled in as each task is committed (see `PROGRESS.md`).
 - **Files:** `lib/core/data_store.dart`, `lib/ui/controller.dart`, `test/store_test.dart`.
 - **Test:** `écriture impossible : erreur signalée, données gardées en mémoire, puis rétablie` (skipped on Windows / as root).
 - **User impact:** a message « Impossible d'enregistrer … » appears instead of silent data loss.
+
+## F16: Synced data folders no longer overwrite the other machine's changes
+- **Problem:** with `data.json` in a Syncthing/Nextcloud-client folder, the app rewrote the whole file from memory on each change and erased whatever the sync tool had brought in from another computer.
+- **Change:** `mergeData` moved to `lib/core/merge.dart` (re-exported by `sync.dart`). `DataStore` remembers the text it last read/wrote; before each write, if the file changed on disk it merges that version (`mergeData`, same rules as WebDAV sync: newest wins, deletions kept). An unreadable file is copied to `.corrupt-<ms>` first. Settings tip reworded (synced folder works; WebDAV preferred for simultaneous use).
+- **Files:** `lib/core/merge.dart` (new), `lib/core/sync.dart`, `lib/core/data_store.dart`, `lib/ui/screens/settings_screen.dart`, `test/store_test.dart`.
+- **Tests:** `les ajouts des deux machines sont conservés`, `une suppression de A n'est pas ressuscitée par B`, `fichier illisible copié en .corrupt puis écrasé`.
+- **User impact:** both machines' sessions are kept. Limitation: changes from the other machine appear on screen only after the next local change (or restart).
