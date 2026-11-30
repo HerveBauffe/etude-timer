@@ -1,0 +1,21 @@
+# Progress — audit fixes
+
+Branch: `audit-fixes`. Baseline: 158 tests passing, `flutter analyze` clean.
+Plan: one sub-agent per task, in order; each task = one commit. Details of each fix in `FEATURES.md`.
+
+| Task | Finding | Status | Commit | Tests | Notes |
+|---|---|---|---|---|---|
+| T1 | F7 commit `pubspec.lock` | ⏳ | | | |
+| T2 | F1 desktop session lost on crash | ⏳ | | | |
+| T3 | F2 hidden write errors | ⏳ | | | |
+| T4 | F16 synced-folder overwrite | ⏳ | | | |
+| T5 | F3 delete-parent vs new-child | ⏳ | | | |
+| T6 | F4 http password | ⏳ | | | |
+| T7 | F5 no-ETag overwrite | ⏳ | | | |
+| T8 | F6 missing data folder | ⏳ | | | |
+| T9 | F8 final sync silently skipped | ⏳ | | | |
+| T10 | F17 edit resets start to noon | ⏳ | | | |
+| T11 | F9 + F10 Android ID | ⏳ | | | |
+| T12 | F11–F15 lean cleanup | ⏳ | | | |
+
+Legend: ⏳ to do · 🔄 in progress · ✅ done · ❌ failed (see notes)
