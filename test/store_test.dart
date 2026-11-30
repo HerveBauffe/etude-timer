@@ -329,6 +329,7 @@ void main() {
       expect(File('${dev.dir.path}/data.json').existsSync(), isTrue);
       // un redémarrage retrouve le dossier personnalisé
       expect(dev.paths.resolveDataDir(), equals(custom.path));
+      expect(dev.paths.missingDataDir, isNull);
       expect(dev.paths.isCustom(custom.path), isTrue);
       store.resetDataDir();
       expect(store.dataDir, equals(dev.dir.path));
@@ -340,6 +341,13 @@ void main() {
       dev.paths.writeLocation(gone.path);
       gone.deleteSync(recursive: true);
       expect(dev.paths.resolveDataDir(), equals(dev.dir.path));
+      // signalé à l'utilisateur, et le pointeur est conservé pour le prochain démarrage
+      expect(dev.paths.missingDataDir, equals(gone.path));
+      expect(File(dev.paths.locationFile).existsSync(), isTrue);
+      // le disque revient : le pointeur resservira et l'alerte disparaît
+      Directory(gone.path).createSync(recursive: true);
+      expect(dev.paths.resolveDataDir(), equals(gone.path));
+      expect(dev.paths.missingDataDir, isNull);
     });
   });
 

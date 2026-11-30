@@ -129,6 +129,18 @@ class AppController extends ChangeNotifier {
       Future<void>.delayed(const Duration(milliseconds: 800), () => showMessage(err));
     }
     _lastWriteError = err;
+    // Dossier de données personnalisé absent (disque non branché) : on travaille sur le
+    // dossier par défaut, mais l'utilisateur doit le savoir.
+    final missing = paths.missingDataDir;
+    if (missing != null) {
+      Future<void>.delayed(
+        const Duration(milliseconds: 800),
+        () => showMessage(
+          'Dossier de données introuvable : $missing. Les données du dossier par défaut sont '
+          'utilisées ; rebranche le disque puis redémarre l\'appli.',
+        ),
+      );
+    }
     _restartSyncTimer();
     if (device.webdav.isUsable) unawaited(syncNow(silent: true));
   }

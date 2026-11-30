@@ -50,3 +50,10 @@ One section per fix, filled in as each task is committed (see `PROGRESS.md`).
 - **Files:** `lib/core/webdav_client.dart`, `test/webdav_test.dart` (fake server gains `sendEtag`).
 - **Tests:** `serveur sans ETag : modification concurrente détectée avant l'envoi (pas d'écrasement)`, `serveur sans ETag : mise à jour sans changement concurrent acceptée`.
 - **User impact:** safer sync on minimal WebDAV servers (e.g. some `rclone serve webdav` setups).
+
+## F6: Warning when the custom data folder is missing
+- **Problem:** if `location.json` pointed to a folder that wasn't there at startup (USB stick, network share), the app silently used the default folder; new sessions landed in the wrong file.
+- **Change:** `AppPaths.resolveDataDir()` still falls back, but records `missingDataDir`; `AppController.start()` shows « Dossier de données introuvable : … ». The pointer is kept, so the folder is used again once the drive is back.
+- **Files:** `lib/core/paths.dart`, `lib/ui/controller.dart`, `test/store_test.dart`.
+- **Tests:** extended `pointeur vers un dossier disparu : retour au défaut` and `dossier personnalisé : copie, pointeur, retour au défaut`.
+- **User impact:** you know immediately to plug the drive in and restart. Sessions recorded meanwhile stay in the default folder's `data.json` (not merged automatically).

@@ -79,15 +79,24 @@ class AppPaths {
   String get sessionFile => join(bootstrapDir, sessionFileName);
   String dataFileIn(String dir) => join(dir, dataFileName);
 
+  /// Dossier personnalisé nommé par `location.json` mais introuvable lors du dernier
+  /// [resolveDataDir] (clé USB / partage réseau non monté), sinon `null`. Le pointeur est
+  /// conservé : au prochain démarrage avec le disque branché, ce dossier est réutilisé.
+  String? missingDataDir;
+
   /// Dossier de données effectif : celui du pointeur s'il existe, sinon le dossier d'amorçage.
   String resolveDataDir() {
+    missingDataDir = null;
     try {
       final f = File(locationFile);
       if (f.existsSync()) {
         final j = jsonDecode(f.readAsStringSync());
         if (j is Map && j['dataDir'] is String) {
           final d = j['dataDir'] as String;
-          if (d.isNotEmpty && Directory(d).existsSync()) return d;
+          if (d.isNotEmpty) {
+            if (Directory(d).existsSync()) return d;
+            missingDataDir = d;
+          }
         }
       }
     } catch (_) {
