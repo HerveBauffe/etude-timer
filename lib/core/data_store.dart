@@ -21,6 +21,9 @@ class DataStore {
   /// Indique qu'il y a des changements locaux pas encore synchronisés.
   bool dirty = false;
 
+  /// Dernière erreur d'écriture de `data.json` (null si la dernière écriture a réussi).
+  String? writeError;
+
   DataStore(this.paths, {DateTime Function()? now}) : now = now ?? DateTime.now {
     dataDir = paths.resolveDataDir();
     data = AppData.empty();
@@ -70,8 +73,11 @@ class DataStore {
       final tmp = File('$filePath.tmp');
       tmp.writeAsStringSync(const JsonEncoder.withIndent('  ').convert(data.toJson()));
       tmp.renameSync(filePath);
-    } catch (_) {
-      // Écriture impossible (disque plein, droits) : les données restent en mémoire.
+      writeError = null;
+    } catch (e) {
+      // Écriture impossible (disque plein, droits, clé retirée) : les données restent en mémoire,
+      // l'erreur est mémorisée pour être signalée à l'utilisateur.
+      writeError = 'Impossible d\'enregistrer $filePath : $e';
     }
   }
 

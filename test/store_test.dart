@@ -164,6 +164,25 @@ void main() {
       expect(kept.single.readAsStringSync(), equals('{ pas du json'));
     });
 
+    test('écriture impossible : erreur signalée, données gardées en mémoire, puis rétablie', () {
+      final ue = store.addUE('UE');
+      expect(store.writeError, isNull);
+      final dir = File(store.filePath).parent.path;
+      Process.runSync('chmod', ['555', dir]);
+      addTearDown(() => Process.runSync('chmod', ['755', dir]));
+      final c1 = store.addCourse('Cours 1', ue.id);
+      expect(store.writeError, isNotNull);
+      expect(store.courseById(c1.id), isNotNull);
+      Process.runSync('chmod', ['755', dir]);
+      final c2 = store.addCourse('Cours 2', ue.id);
+      expect(store.writeError, isNull);
+      final again = DataStore(dev.paths, now: clock.call)..load();
+      expect(again.courseById(c1.id), isNotNull);
+      expect(again.courseById(c2.id), isNotNull);
+    },
+        skip: Platform.isWindows ||
+            (Process.runSync('id', ['-u']).stdout as String).trim() == '0');
+
     test('lit un data.json de l\'ancienne version Electron (v1.1.0)', () {
       final legacy = {
         'version': 1,

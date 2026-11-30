@@ -15,3 +15,10 @@ One section per fix, filled in as each task is committed (see `PROGRESS.md`).
 - **Files:** `lib/main.dart`, `lib/ui/controller.dart`, `test/session_test.dart`.
 - **Test:** `bureau (NoopSessionBackend) : la séance Flow survit à un arrêt brutal du processus`.
 - **User impact:** after a crash, the session reappears on restart. Limitation: time is clock-based, so the time between the crash and the restart counts too, within the existing caps (Flow > 6 h → 4 h and paused; Pomodoro > 2 h overtime → capped to target). Pause or fix the duration (✎) if needed.
+
+## F2: Save errors are shown to the user
+- **Problem:** `DataStore._writeToDisk` swallowed every write error (disk full, read-only folder, USB stick removed); the app looked saved but changes vanished on restart.
+- **Change:** `DataStore.writeError` holds the last write error (cleared on the next successful write). `AppController` shows it once per failure episode, on change and at startup (covers a failure during the initial `load()`).
+- **Files:** `lib/core/data_store.dart`, `lib/ui/controller.dart`, `test/store_test.dart`.
+- **Test:** `écriture impossible : erreur signalée, données gardées en mémoire, puis rétablie` (skipped on Windows / as root).
+- **User impact:** a message « Impossible d'enregistrer … » appears instead of silent data loss.

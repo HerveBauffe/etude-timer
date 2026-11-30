@@ -38,6 +38,7 @@ class AppController extends ChangeNotifier {
   SessionCoordinator? _session;
   bool _restoring = false;
   String? _restoreMessage;
+  String? _lastWriteError; // erreur d'écriture déjà signalée (une fois par épisode)
 
   /// Journal de fermeture (diagnostic d'un éventuel plantage en quittant).
   late final CloseLog closeLog = CloseLog(paths.join(paths.bootstrapDir, 'close.log'))..reset();
@@ -122,6 +123,12 @@ class AppController extends ChangeNotifier {
     final msg = _restoreMessage;
     _restoreMessage = null;
     if (msg != null) Future<void>.delayed(const Duration(milliseconds: 800), () => showMessage(msg));
+    // Échec d'écriture survenu au chargement (avant la création du contrôleur).
+    final err = store.writeError;
+    if (err != null && _lastWriteError == null) {
+      Future<void>.delayed(const Duration(milliseconds: 800), () => showMessage(err));
+    }
+    _lastWriteError = err;
     _restartSyncTimer();
     if (device.webdav.isUsable) unawaited(syncNow(silent: true));
   }
@@ -264,6 +271,9 @@ class AppController extends ChangeNotifier {
   }
 
   void _onStoreChanged() {
+    final err = store.writeError;
+    if (err != null && _lastWriteError == null) showMessage(err);
+    _lastWriteError = err;
     _dropHiddenSelections();
     _notifySafe();
   }
