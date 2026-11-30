@@ -29,3 +29,10 @@ One section per fix, filled in as each task is committed (see `PROGRESS.md`).
 - **Files:** `lib/core/merge.dart` (new), `lib/core/sync.dart`, `lib/core/data_store.dart`, `lib/ui/screens/settings_screen.dart`, `test/store_test.dart`.
 - **Tests:** `les ajouts des deux machines sont conservés`, `une suppression de A n'est pas ressuscitée par B`, `fichier illisible copié en .corrupt puis écrasé`.
 - **User impact:** both machines' sessions are kept. Limitation: changes from the other machine appear on screen only after the next local change (or restart).
+
+## F3: A deletion on one device no longer erases newer study time from another
+- **Problem:** deleting a course (or UE) on device A, then logging a session on it (or adding a course under it) on offline device B: on sync the parent's tombstone won and `normalize()` deleted B's newer children.
+- **Change:** `mergeData` merges sessions/plans first; a course tombstone is dropped if a live session/plan on it is newer than the deletion, then a UE tombstone is dropped if a live course under it is newer or was revived. Only when the parent still exists on one side. Stays pure and symmetric.
+- **Files:** `lib/core/merge.dart`, `test/sync_test.dart`.
+- **Tests:** `cours supprimé, puis séance ajoutée plus tard ailleurs…`, `UE supprimée, puis cours ajouté plus tard ailleurs…`, `cours supprimé, seules de vieilles séances ailleurs : il reste supprimé`, `symétrique aussi quand une séance récente ressuscite un cours supprimé`.
+- **User impact:** offline study time is never lost to a deletion elsewhere. Side effect: when a course comes back, its older sessions that the other device still had come back too (they had no tombstone of their own).

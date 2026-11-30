@@ -179,6 +179,81 @@ void main() {
       expect(a.store.data.tombstones.containsKey(c.id), isFalse);
     });
 
+    test('cours supprimé, puis séance ajoutée plus tard ailleurs : cours et séance conservés', () async {
+      final ue = a.store.addUE('UE');
+      final c = a.store.addCourse('Cours', ue.id);
+      a.store.addManualTime(courseId: c.id, seconds: 60, date: '2026-10-01');
+      await syncA.sync();
+      step();
+      await syncB.sync();
+      step();
+      a.store.deleteCourse(c.id);
+      await syncA.sync();
+      clock.advance(hours: 4);
+      // B, hors ligne depuis, enregistre 2 h sur ce cours
+      final s = b.store.addManualTime(courseId: c.id, seconds: 7200, date: '2026-10-23');
+      step();
+      await syncB.sync();
+      step();
+      await syncA.sync();
+      for (final d in [a, b]) {
+        expect(d.store.data.courses.map((x) => x.id), equals([c.id]));
+        expect(d.store.data.sessions.map((x) => x.id), contains(s.id));
+        expect(d.store.data.tombstones.containsKey(c.id), isFalse);
+        // L'ancienne séance (60 s), supprimée localement par A sans pierre tombale propre,
+        // existe encore chez B : elle revient donc aussi avec le cours.
+        expect(d.store.data.sessions, hasLength(2));
+      }
+      expect(canonicalJson(a.store.data), equals(canonicalJson(b.store.data)));
+    });
+
+    test('UE supprimée, puis cours ajouté plus tard ailleurs : UE et cours conservés', () async {
+      final ue = a.store.addUE('UE');
+      final old = a.store.addCourse('Ancien', ue.id);
+      await syncA.sync();
+      step();
+      await syncB.sync();
+      step();
+      a.store.deleteUE(ue.id);
+      await syncA.sync();
+      clock.advance(hours: 4);
+      final c = b.store.addCourse('Nouveau', ue.id);
+      step();
+      await syncB.sync();
+      step();
+      await syncA.sync();
+      for (final d in [a, b]) {
+        expect(d.store.data.ues.map((x) => x.id), equals([ue.id]));
+        // L'ancien cours, supprimé avant l'ajout, le reste (sa pierre tombale est plus récente).
+        expect(d.store.data.courses.map((x) => x.id), equals([c.id]));
+        expect(d.store.data.tombstones.containsKey(ue.id), isFalse);
+        expect(d.store.data.tombstones.containsKey(old.id), isTrue);
+      }
+      expect(canonicalJson(a.store.data), equals(canonicalJson(b.store.data)));
+    });
+
+    test('cours supprimé, seules de vieilles séances ailleurs : il reste supprimé', () async {
+      final ue = a.store.addUE('UE');
+      final c = a.store.addCourse('Cours', ue.id);
+      await syncA.sync();
+      step();
+      await syncB.sync();
+      step();
+      b.store.addManualTime(courseId: c.id, seconds: 600, date: '2026-10-23');
+      step();
+      a.store.deleteCourse(c.id);
+      await syncA.sync();
+      step();
+      await syncB.sync();
+      step();
+      await syncA.sync();
+      for (final d in [a, b]) {
+        expect(d.store.data.courses, isEmpty);
+        expect(d.store.data.sessions, isEmpty);
+        expect(d.store.data.tombstones.containsKey(c.id), isTrue);
+      }
+    });
+
     test('réglages : le plus récent gagne, et se propage', () async {
       a.store.updateSettings((s) => s.workMin = 50);
       await syncA.sync();
@@ -281,6 +356,24 @@ void main() {
       expect(canonicalJson(mergeData(x, y, now: now)), equals(canonicalJson(mergeData(y, x, now: now))));
       final m = mergeData(x, y, now: now);
       expect(m.ues.map((u) => u.name).toSet(), equals({'Y', 'deux'}));
+    });
+
+    test('symétrique aussi quand une séance récente ressuscite un cours supprimé', () async {
+      final ue = a.store.addUE('UE');
+      final c = a.store.addCourse('Cours', ue.id);
+      a.store.addManualTime(courseId: c.id, seconds: 60, date: '2026-10-01');
+      await syncA.sync();
+      step();
+      await syncB.sync();
+      step();
+      a.store.deleteCourse(c.id);
+      clock.advance(hours: 4);
+      b.store.addManualTime(courseId: c.id, seconds: 7200, date: '2026-10-23');
+      final now = clock();
+      final ab = mergeData(a.store.data, b.store.data, now: now);
+      expect(canonicalJson(ab), equals(canonicalJson(mergeData(b.store.data, a.store.data, now: now))));
+      expect(ab.courses.single.id, equals(c.id));
+      expect(ab.sessions, hasLength(2));
     });
 
     test('égalité d\'horodatage : résultat identique quel que soit l\'ordre', () {

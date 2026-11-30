@@ -9,6 +9,8 @@ import 'util.dart';
 /// * Chaque entité : la plus récente (`updatedAt`) gagne.
 /// * Suppressions : une « pierre tombale » plus récente que l'entité l'emporte ;
 ///   une entité modifiée APRÈS sa suppression est conservée (la pierre est alors retirée).
+///   Idem pour un parent dont un enfant a été ajouté/modifié après sa suppression
+///   (séance ou planning → cours ; cours → UE), pour ne pas perdre du temps d'étude.
 /// * Réglages : le plus récent (`settingsUpdatedAt`) gagne.
 /// * Données orphelines (séance sans cours, etc.) nettoyées.
 AppData mergeData(AppData a, AppData b, {DateTime? now}) {
@@ -20,7 +22,8 @@ AppData mergeData(AppData a, AppData b, {DateTime? now}) {
     });
   }
 
-  List<T> mergeList<T extends Entity>(List<T> la, List<T> lb) {
+  // Dernière version de chaque entité (par id), indépendamment de l'ordre des arguments.
+  Map<String, T> latest<T extends Entity>(List<T> la, List<T> lb) {
     final byId = <String, T>{};
     for (final e in [...la, ...lb]) {
       final cur = byId[e.id];
@@ -33,6 +36,10 @@ AppData mergeData(AppData a, AppData b, {DateTime? now}) {
         byId[e.id] = e;
       }
     }
+    return byId;
+  }
+
+  List<T> filterTomb<T extends Entity>(Map<String, T> byId) {
     final out = <T>[];
     for (final e in byId.values) {
       final t = tomb[e.id];
@@ -45,6 +52,26 @@ AppData mergeData(AppData a, AppData b, {DateTime? now}) {
     return out;
   }
 
+  List<T> mergeList<T extends Entity>(List<T> la, List<T> lb) => filterTomb(latest(la, lb));
+
+  // Retire la pierre tombale d'un parent si un enfant vivant a été modifié après la suppression
+  // (ex. séance enregistrée hors ligne sur un cours supprimé ailleurs) : le parent est conservé.
+  // Seulement si le parent existe encore d'un côté ; sinon les enfants restent orphelins.
+  Set<String> reviveParents(Map<String, Entity> parents, Iterable<Entity> children,
+      String Function(Entity) parentId, {Set<String> alsoRevivedBy = const {}}) {
+    final revived = <String>{};
+    for (final ch in children) {
+      final pid = parentId(ch);
+      final t = tomb[pid];
+      if (t == null || !parents.containsKey(pid)) continue;
+      if (compareIso(ch.updatedAt, t) > 0 || alsoRevivedBy.contains(ch.id)) revived.add(pid);
+    }
+    for (final id in revived) {
+      tomb.remove(id);
+    }
+    return revived;
+  }
+
   // Copies profondes : on ne modifie jamais les arguments.
   AppData copy(AppData d) => AppData.fromJson(d.toJson());
   final ca = copy(a);
@@ -54,14 +81,25 @@ AppData mergeData(AppData a, AppData b, {DateTime? now}) {
   final pickA = sa > 0 ||
       (sa == 0 && jsonEncode(ca.settings.toJson()).compareTo(jsonEncode(cb.settings.toJson())) >= 0);
 
+  // Ordre : enfants d'abord, pour savoir quels cours puis quelles UE « ressusciter ».
+  final sessions = mergeList(ca.sessions, cb.sessions);
+  final plans = mergeList(ca.plans, cb.plans);
+  final courseMap = latest(ca.courses, cb.courses);
+  final revivedCourses = reviveParents(courseMap, <Entity>[...sessions, ...plans],
+      (e) => e is Session ? e.courseId : (e as PlanItem).courseId);
+  final courses = filterTomb(courseMap);
+  final ueMap = latest(ca.ues, cb.ues);
+  reviveParents(ueMap, courses, (e) => (e as Course).ueId, alsoRevivedBy: revivedCourses);
+  final ues = filterTomb(ueMap);
+
   final merged = AppData(
     updatedAt: compareIso(ca.updatedAt, cb.updatedAt) >= 0 ? ca.updatedAt : cb.updatedAt,
     folders: mergeList(ca.folders, cb.folders),
-    ues: mergeList(ca.ues, cb.ues),
-    courses: mergeList(ca.courses, cb.courses),
-    sessions: mergeList(ca.sessions, cb.sessions),
+    ues: ues,
+    courses: courses,
+    sessions: sessions,
     blocus: mergeList(ca.blocus, cb.blocus),
-    plans: mergeList(ca.plans, cb.plans),
+    plans: plans,
     tombstones: tomb,
     settings: pickA ? ca.settings : cb.settings,
     settingsUpdatedAt: pickA ? ca.settingsUpdatedAt : cb.settingsUpdatedAt,

@@ -8,9 +8,9 @@ Plan: one sub-agent per task, in order; each task = one commit. Details of each 
 | T1 | F7 commit `pubspec.lock` | ✅ | 7331230 | 158 | done inline (one-line change) |
 | T2 | F1 desktop session lost on crash | ✅ | c941259 | 159 | crash gap counts as time (documented) |
 | T3 | F2 hidden write errors | ✅ | 0a4241d | 160 | |
-| T4 | F16 synced-folder overwrite | ✅ | (next) | 163 | outside changes show after next local write |
-| T5 | F3 delete-parent vs new-child | 🔄 | | | |
-| T6 | F4 http password | ⏳ | | | |
+| T4 | F16 synced-folder overwrite | ✅ | e30528a | 163 | outside changes show after next local write |
+| T5 | F3 delete-parent vs new-child | ✅ | (next) | 167 | revived course brings back its old sessions too |
+| T6 | F4 http password | 🔄 | | | |
 | T7 | F5 no-ETag overwrite | ⏳ | | | |
 | T8 | F6 missing data folder | ⏳ | | | |
 | T9 | F8 final sync silently skipped | ⏳ | | | |
