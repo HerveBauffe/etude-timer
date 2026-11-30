@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.etude_timer"
+    namespace = "be.etudetimer.etude_timer"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -17,7 +17,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.etude_timer"
+        applicationId = "be.etudetimer.etude_timer"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

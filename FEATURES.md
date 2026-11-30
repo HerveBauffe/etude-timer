@@ -71,3 +71,10 @@ One section per fix, filled in as each task is committed (see `PROGRESS.md`).
 - **Files:** `lib/core/data_store.dart`, `test/store_test.dart`.
 - **Test:** `corriger la durée sans changer la date garde l'heure de début`.
 - **User impact:** fixing a duration no longer changes when the session happened.
+
+## F9 + F10: Final Android application ID
+- **Problem:** the app ID was still `com.example.etude_timer` (rejected by Google Play, and changing it later strands more installs); a second unused `MainActivity.kt` (`be/etudetimer`) sat next to the real one.
+- **Change:** `namespace` and `applicationId` set to `be.etudetimer.etude_timer` (matches `bootstrap.sh --org`, Linux `APPLICATION_ID`, notification port name); the `com/example` MainActivity deleted, the `be/etudetimer` one is now the real one. `CLAUDE.md` updated.
+- **Files:** `android/app/build.gradle.kts`, `android/app/src/main/kotlin/com/example/…/MainActivity.kt` (deleted), `CLAUDE.md`.
+- **Test:** `flutter build apk --debug` succeeds; `aapt dump badging` shows `package: be.etudetimer.etude_timer`, launchable activity `be.etudetimer.etude_timer.MainActivity`.
+- **User impact:** Android treats it as a **new app**. On the phone: sync with WebDAV in the old app first, install the new APK, configure WebDAV and sync, then uninstall the old app.
