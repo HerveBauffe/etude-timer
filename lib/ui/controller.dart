@@ -34,7 +34,7 @@ class AppController extends ChangeNotifier {
   /// Autorisations de la notification du chrono (Android) ; null ailleurs.
   final SessionPermissions? sessionPermissions;
 
-  /// Séance en arrière-plan (Android : notification + alarme) ; null sur bureau.
+  /// Séance sauvegardée dans session.json (Android : + notification et alarme).
   SessionCoordinator? _session;
   bool _restoring = false;
   String? _restoreMessage;
@@ -128,7 +128,7 @@ class AppController extends ChangeNotifier {
 
   bool _shuttingDown = false;
 
-  /// Android : reprend la séance qui tournait quand l'appli a été fermée / tuée (le temps écoulé est
+  /// Reprend la séance qui tournait quand l'appli a été fermée / tuée (le temps écoulé est
   /// recalculé d'après l'horloge). À appeler avant d'afficher l'interface.
   void restoreSession() {
     final c = _session;
@@ -186,6 +186,14 @@ class AppController extends ChangeNotifier {
       closeLog.add('arrêt : séance en cours enregistrée');
     } catch (e) {
       closeLog.add('arrêt : erreur à l\'enregistrement $e'); // on continue : la fermeture ne doit jamais rester bloquée
+    }
+    try {
+      // Le travail vient d'être enregistré : la séance sauvegardée ne doit pas être reprise (et
+      // comptée une 2e fois) au prochain démarrage. _syncSession est inactif pendant l'arrêt.
+      _session?.store.clear();
+      closeLog.add('arrêt : séance sauvegardée effacée');
+    } catch (e) {
+      closeLog.add('arrêt : erreur à l\'effacement de la séance sauvegardée $e');
     }
     _ticker?.cancel();
     _ticker = null;

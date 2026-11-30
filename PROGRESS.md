@@ -5,9 +5,9 @@ Plan: one sub-agent per task, in order; each task = one commit. Details of each 
 
 | Task | Finding | Status | Commit | Tests | Notes |
 |---|---|---|---|---|---|
-| T1 | F7 commit `pubspec.lock` | ✅ | 8a020e5 | 158 | done inline (one-line change) |
-| T2 | F1 desktop session lost on crash | ⏳ | | | |
-| T3 | F2 hidden write errors | ⏳ | | | |
+| T1 | F7 commit `pubspec.lock` | ✅ | 7331230 | 158 | done inline (one-line change) |
+| T2 | F1 desktop session lost on crash | ✅ | (see git log) | 159 | crash gap counts as time (documented) |
+| T3 | F2 hidden write errors | 🔄 | | | |
 | T4 | F16 synced-folder overwrite | ⏳ | | | |
 | T5 | F3 delete-parent vs new-child | ⏳ | | | |
 | T6 | F4 http password | ⏳ | | | |

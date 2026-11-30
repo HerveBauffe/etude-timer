@@ -396,6 +396,39 @@ void main() {
       expect(f2.elapsedSeconds, equals(SessionCoordinator.flowCapSeconds));
     });
 
+    test('bureau (NoopSessionBackend) : la séance Flow survit à un arrêt brutal du processus', () async {
+      final noop = SessionCoordinator(
+        pomodoro: pomo,
+        flow: flow,
+        store: store,
+        backend: const NoopSessionBackend(),
+        courseLabel: (_) => '',
+        now: clock.call,
+      );
+      flow.start('c1');
+      clock.advance(minutes: 20);
+      await noop.sync();
+      // processus tué : nouveaux moteurs, même fichier, 10 minutes plus tard
+      clock.advance(minutes: 10);
+      final f2 = newFlow();
+      final c2 = SessionCoordinator(
+        pomodoro: newPomo(),
+        flow: f2,
+        store: store,
+        backend: const NoopSessionBackend(),
+        courseLabel: (_) => '',
+        now: clock.call,
+      );
+      final r = c2.restore();
+      expect(r.mode, 'flow');
+      expect(r.stale, isFalse);
+      expect(f2.courseId, 'c1');
+      expect(f2.elapsedSeconds, closeTo(30 * 60, 1));
+      // fermeture propre (séance enregistrée puis fichier effacé) : rien à reprendre ensuite
+      store.clear();
+      expect(c2.restore().restored, isFalse);
+    });
+
     test('restore : fichier au repos ou absent → rien', () {
       expect(coord.restore().restored, isFalse);
       store.save(SessionSnapshot(mode: 'pomodoro', courseLabel: '', savedAt: clock.t, pomodoro: {'phase': 'idle'}));

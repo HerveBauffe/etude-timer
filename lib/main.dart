@@ -72,8 +72,10 @@ Future<void> main() async {
     device: device,
     alerts: alerts,
     window: window,
-    sessionBackend: sessionBackend,
-    sessionStore: sessionBackend == null ? null : SessionStore(paths.sessionFile),
+    // Bureau : pas de notification, mais la séance est quand même sauvegardée dans session.json
+    // (reprise après un plantage / une coupure de courant).
+    sessionBackend: sessionBackend ?? const NoopSessionBackend(),
+    sessionStore: SessionStore(paths.sessionFile),
     sessionPermissions: sessionBackend,
     sessionInitError: sessionError,
   )..attachInstance(instance);
