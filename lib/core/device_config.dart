@@ -79,15 +79,19 @@ class DeviceConfig {
   void save() {
     Directory(paths.bootstrapDir).createSync(recursive: true);
     final tmp = File('${paths.deviceFile}.tmp');
-    tmp.writeAsStringSync(
-      const JsonEncoder.withIndent('  ').convert({'webdav': webdav.toJson(), 'lastSyncedAt': lastSyncedAt, 'quadriFilter': quadriFilter}),
-    );
-    tmp.renameSync(paths.deviceFile);
+    final text =
+        const JsonEncoder.withIndent('  ').convert({'webdav': webdav.toJson(), 'lastSyncedAt': lastSyncedAt, 'quadriFilter': quadriFilter});
     if (Platform.isLinux || Platform.isMacOS) {
+      // Le mot de passe ne doit jamais être lisible par les autres utilisateurs, même un instant :
+      // on crée le fichier temporaire vide, on le passe en 600, puis seulement on y écrit
+      // (le renommage conserve ces permissions).
+      tmp.writeAsStringSync('');
       try {
-        Process.runSync('chmod', ['600', paths.deviceFile]);
+        Process.runSync('chmod', ['600', tmp.path]);
       } catch (_) {}
     }
+    tmp.writeAsStringSync(text);
+    tmp.renameSync(paths.deviceFile);
   }
 
   /// Reprend une seule fois les réglages WebDAV d'un ancien `data.json` (v1.x).

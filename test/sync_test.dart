@@ -131,7 +131,7 @@ void main() {
       step();
       await syncB.sync();
       step();
-      a.store.renameCourse(c.id, 'Cours renommé');
+      a.store.updateCourse(c.id, name: 'Cours renommé');
       step();
       b.store.addManualTime(courseId: c.id, seconds: 900, date: '2026-10-03');
       step();
@@ -174,7 +174,7 @@ void main() {
       step();
       a.store.deleteCourse(c.id);
       step();
-      b.store.renameCourse(c.id, 'Toujours là');
+      b.store.updateCourse(c.id, name: 'Toujours là');
       await syncA.sync();
       step();
       await syncB.sync();

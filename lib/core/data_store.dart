@@ -19,9 +19,6 @@ class DataStore {
   late AppData data;
   final List<void Function()> _listeners = [];
 
-  /// Indique qu'il y a des changements locaux pas encore synchronisés.
-  bool dirty = false;
-
   /// Dernière erreur d'écriture de `data.json` (null si la dernière écriture a réussi).
   String? writeError;
 
@@ -120,16 +117,27 @@ class DataStore {
 
   void _touch() {
     data.updatedAt = _stamp();
-    dirty = true;
     _writeToDisk();
     _notify();
   }
 
+  /// Modifie l'entité `id` de `list` (rien si elle n'existe pas) : applique `change`, qui reçoit
+  /// l'horodatage `t` de la modification, puis met `updatedAt` à `t` et enregistre.
+  void _edit<T extends Entity>(List<T> list, String id, void Function(T e, String t) change) {
+    for (final e in list) {
+      if (e.id != id) continue;
+      final t = _stamp();
+      change(e, t);
+      e.updatedAt = t;
+      _touch();
+      return;
+    }
+  }
+
   /// Remplace tout le jeu de données (résultat d'une fusion de synchronisation).
-  void replaceAll(AppData merged, {bool markDirty = false}) {
+  void replaceAll(AppData merged) {
     data = merged;
     data.normalize();
-    dirty = markDirty;
     _writeToDisk();
     _notify();
   }
@@ -160,12 +168,6 @@ class DataStore {
 
   void _tomb(String id) => data.tombstones[id] = _stamp();
 
-  /// Supprime les pierres tombales de plus d'un an.
-  void pruneTombstones({int days = 365}) {
-    final limit = now().subtract(Duration(days: days)).millisecondsSinceEpoch;
-    data.tombstones.removeWhere((_, v) => (DateTime.tryParse(v)?.millisecondsSinceEpoch ?? 0) < limit);
-  }
-
   // ───────────── Dossiers ─────────────
 
   Folder addFolder(String name, {String? parentId, String type = 'custom'}) {
@@ -176,16 +178,7 @@ class DataStore {
     return f;
   }
 
-  void renameFolder(String id, String name) {
-    for (final f in data.folders) {
-      if (f.id == id) {
-        f.name = name.trim();
-        f.updatedAt = _stamp();
-        _touch();
-        return;
-      }
-    }
-  }
+  void renameFolder(String id, String name) => _edit(data.folders, id, (f, _) => f.name = name.trim());
 
   /// Supprime le dossier et ses sous-dossiers ; les UE contenues remontent à la racine.
   void deleteFolder(String id) {
@@ -221,40 +214,14 @@ class DataStore {
     return u;
   }
 
-  void renameUE(String id, String name) {
-    for (final u in data.ues) {
-      if (u.id == id) {
-        u.name = name.trim();
-        u.updatedAt = _stamp();
-        _touch();
-        return;
-      }
-    }
-  }
+  void renameUE(String id, String name) => _edit(data.ues, id, (u, _) => u.name = name.trim());
 
-  void moveUE(String id, String? folderId) {
-    for (final u in data.ues) {
-      if (u.id == id) {
-        u.folderId = folderId;
-        u.updatedAt = _stamp();
-        _touch();
-        return;
-      }
-    }
-  }
+  void moveUE(String id, String? folderId) => _edit(data.ues, id, (u, _) => u.folderId = folderId);
 
-  void archiveUE(String id, bool archived) {
-    for (final u in data.ues) {
-      if (u.id == id) {
-        final t = _stamp();
-        u.archived = archived;
-        u.archivedAt = archived ? t : null;
-        u.updatedAt = t;
-        _touch();
-        return;
-      }
-    }
-  }
+  void archiveUE(String id, bool archived) => _edit(data.ues, id, (u, t) {
+    u.archived = archived;
+    u.archivedAt = archived ? t : null;
+  });
 
   /// Supprime l'UE, ses cours et (via orphelins) leurs séances.
   void deleteUE(String id) {
@@ -288,40 +255,16 @@ class DataStore {
     return c;
   }
 
-  void renameCourse(String id, String name) {
-    for (final c in data.courses) {
-      if (c.id == id) {
-        c.name = name.trim();
-        c.updatedAt = _stamp();
-        _touch();
-        return;
-      }
-    }
-  }
-
   /// Modifie le nom et/ou le quadrimestre d'un cours.
-  void updateCourse(String id, {String? name, int? quadri}) {
-    for (final c in data.courses) {
-      if (c.id != id) continue;
-      if (name != null && name.trim().isNotEmpty) c.name = name.trim();
-      if (quadri != null) c.quadri = quadri == 2 ? 2 : 1;
-      c.updatedAt = _stamp();
-      _touch();
-      return;
-    }
-  }
+  void updateCourse(String id, {String? name, int? quadri}) => _edit(data.courses, id, (c, _) {
+    if (name != null && name.trim().isNotEmpty) c.name = name.trim();
+    if (quadri != null) c.quadri = quadri == 2 ? 2 : 1;
+  });
 
   /// Change de UE (ex. réorganisation) ; le quadrimestre du cours est conservé.
   void moveCourse(String id, String ueId) {
     if (ueById(ueId) == null) return;
-    for (final c in data.courses) {
-      if (c.id == id) {
-        c.ueId = ueId;
-        c.updatedAt = _stamp();
-        _touch();
-        return;
-      }
-    }
+    _edit(data.courses, id, (c, _) => c.ueId = ueId);
   }
 
   void deleteCourse(String id) {
@@ -392,40 +335,25 @@ class DataStore {
     _touch();
   }
 
-  void updateSessionNote(String id, String note) {
-    for (final s in data.sessions) {
-      if (s.id == id) {
-        s.note = note.trim();
-        s.updatedAt = _stamp();
-        _touch();
-        return;
-      }
-    }
-  }
+  void updateSessionNote(String id, String note) => _edit(data.sessions, id, (s, _) => s.note = note.trim());
 
   /// Corrige la durée et/ou la date d'une séance existante.
-  void updateSessionTime(String id, {int? seconds, String? date}) {
-    for (final s in data.sessions) {
-      if (s.id != id) continue;
-      if (seconds != null && seconds >= 0) s.seconds = seconds;
-      // On ne ré-ancre à midi que si la date change réellement : corriger
-      // seulement la durée garde l'heure de début d'origine.
-      final d = date == null ? null : parseDateKey(date);
-      final oldStart = DateTime.tryParse(s.start)?.toLocal();
-      DateTime anchor;
-      if (d != null && (date != s.date || oldStart == null)) {
-        s.date = date!;
-        anchor = DateTime(d.year, d.month, d.day, 12);
-      } else {
-        anchor = oldStart ?? now();
-      }
-      s.start = isoUtc(anchor);
-      s.end = isoUtc(anchor.add(Duration(seconds: s.seconds)));
-      s.updatedAt = _stamp();
-      _touch();
-      return;
+  void updateSessionTime(String id, {int? seconds, String? date}) => _edit(data.sessions, id, (s, _) {
+    if (seconds != null && seconds >= 0) s.seconds = seconds;
+    // On ne ré-ancre à midi que si la date change réellement : corriger
+    // seulement la durée garde l'heure de début d'origine.
+    final d = date == null ? null : parseDateKey(date);
+    final oldStart = DateTime.tryParse(s.start)?.toLocal();
+    DateTime anchor;
+    if (d != null && (date != s.date || oldStart == null)) {
+      s.date = date!;
+      anchor = DateTime(d.year, d.month, d.day, 12);
+    } else {
+      anchor = oldStart ?? now();
     }
-  }
+    s.start = isoUtc(anchor);
+    s.end = isoUtc(anchor.add(Duration(seconds: s.seconds)));
+  });
 
   // ───────────── Blocus ─────────────
 
@@ -445,19 +373,13 @@ class DataStore {
     return b;
   }
 
-  void updateBlocus(String id, {String? name, String? startDate, String? endDate}) {
-    for (final b in data.blocus) {
-      if (b.id != id) continue;
-      if (name != null && name.trim().isNotEmpty) b.name = name.trim();
-      final s = startDate ?? b.startDate;
-      final e = endDate ?? b.endDate;
-      b.startDate = s.compareTo(e) <= 0 ? s : e;
-      b.endDate = s.compareTo(e) <= 0 ? e : s;
-      b.updatedAt = _stamp();
-      _touch();
-      return;
-    }
-  }
+  void updateBlocus(String id, {String? name, String? startDate, String? endDate}) => _edit(data.blocus, id, (b, _) {
+    if (name != null && name.trim().isNotEmpty) b.name = name.trim();
+    final s = startDate ?? b.startDate;
+    final e = endDate ?? b.endDate;
+    b.startDate = s.compareTo(e) <= 0 ? s : e;
+    b.endDate = s.compareTo(e) <= 0 ? e : s;
+  });
 
   /// Supprime la période ; les séances enregistrées ne sont jamais touchées.
   void deleteBlocus(String id) {
@@ -504,21 +426,15 @@ class DataStore {
     String? time,
     int? estimatedMinutes,
     bool done = false,
-  }) {
-    for (final p in data.plans) {
-      if (p.id != id) continue;
-      p.kind = kind;
-      p.title = title.trim().isEmpty ? (kind == PlanKind.exam ? 'Examen' : 'Révision') : title.trim();
-      p.courseId = courseId;
-      p.date = date;
-      p.time = kind == PlanKind.exam ? time : null;
-      p.estimatedMinutes = kind == PlanKind.revision && (estimatedMinutes ?? 0) > 0 ? estimatedMinutes : null;
-      p.done = kind == PlanKind.revision ? done : false;
-      p.updatedAt = _stamp();
-      _touch();
-      return;
-    }
-  }
+  }) => _edit(data.plans, id, (p, _) {
+    p.kind = kind;
+    p.title = title.trim().isEmpty ? (kind == PlanKind.exam ? 'Examen' : 'Révision') : title.trim();
+    p.courseId = courseId;
+    p.date = date;
+    p.time = kind == PlanKind.exam ? time : null;
+    p.estimatedMinutes = kind == PlanKind.revision && (estimatedMinutes ?? 0) > 0 ? estimatedMinutes : null;
+    p.done = kind == PlanKind.revision ? done : false;
+  });
 
   void setPlanDone(String id, bool done) {
     for (final p in data.plans) {

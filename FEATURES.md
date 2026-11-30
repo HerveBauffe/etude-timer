@@ -78,3 +78,13 @@ One section per fix, filled in as each task is committed (see `PROGRESS.md`).
 - **Files:** `android/app/build.gradle.kts`, `android/app/src/main/kotlin/com/example/…/MainActivity.kt` (deleted), `CLAUDE.md`.
 - **Test:** `flutter build apk --debug` succeeds; `aapt dump badging` shows `package: be.etudetimer.etude_timer`, launchable activity `be.etudetimer.etude_timer.MainActivity`.
 - **User impact:** Android treats it as a **new app**. On the phone: sync with WebDAV in the old app first, install the new APK, configure WebDAV and sync, then uninstall the old app.
+
+## F11–F15: Cleanup and device.json permissions
+- **F11:** removed `DataStore.dirty` (written, never read) and `replaceAll(markDirty:)`.
+- **F12:** removed unused `DataStore.pruneTombstones` (`mergeData` already prunes tombstones > 1 year).
+- **F13:** removed `renameCourse`; callers use `updateCourse(id, name:)`.
+- **F14:** new `DataStore._edit(list, id, change)` helper (find, change, stamp `updatedAt`, save) used by 10 methods; `setPlanDone` kept as is (revision-only rule).
+- **F15:** `DeviceConfig.save()` creates the temp file, sets it to 600, then writes the password into it (Linux/macOS), so `device.json` is never briefly world-readable.
+- **Files:** `lib/core/data_store.dart`, `lib/core/sync.dart`, `lib/core/device_config.dart`, `lib/ui/widgets/tree_panel.dart`, `test/store_test.dart`, `test/sync_test.dart`, `CLAUDE.md`.
+- **Test:** `device.json (mot de passe en clair) est en 600, fichier temporaire compris` (guards the final mode; the brief window itself isn't observable in a test).
+- **User impact:** none visible; about 70 fewer lines to maintain.

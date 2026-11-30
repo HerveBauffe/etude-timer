@@ -90,7 +90,6 @@ class SyncService {
 
     device.lastSyncedAt = isoUtc(now());
     device.save();
-    store.dirty = false;
 
     final msg = switch ((localChanged, uploaded)) {
       (true, true) => 'Fusionné : données locales et distantes mises à jour.',

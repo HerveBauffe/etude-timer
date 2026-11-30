@@ -242,7 +242,7 @@ class _TreePanelState extends State<TreePanel> {
           enabled: !c.busy || c.activeCourseId == x.id,
           onTap: () => c.selectCourse(x.id),
           menu: _menu(const [('rename', 'Renommer', Icons.edit_outlined), ('delete', 'Supprimer', Icons.delete_outline)], (a) {
-            if (a == 'rename') _rename('Renommer le cours', x.name, (n) => c.store.renameCourse(x.id, n));
+            if (a == 'rename') _rename('Renommer le cours', x.name, (n) => c.store.updateCourse(x.id, name: n));
             if (a == 'delete') _deleteCourse(x);
           }),
         ),

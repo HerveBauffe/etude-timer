@@ -26,7 +26,7 @@ void main() {
       final q1 = store.addFolder('Quadri 1', parentId: year.id);
       final ue = store.addUE('Physique', folderId: q1.id);
       final c = store.addCourse('Mécanique', ue.id);
-      store.renameCourse(c.id, 'Mécanique du point');
+      store.updateCourse(c.id, name: 'Mécanique du point');
       store.renameUE(ue.id, 'Physique générale');
       store.renameFolder(q1.id, 'Q1');
       expect(store.data.courses.single.name, equals('Mécanique du point'));
@@ -285,6 +285,17 @@ void main() {
       again.migrateLegacy({'url': 'https://autre/dav'}, null);
       expect(again.webdav.url, equals('https://a/dav'));
     });
+
+    test('device.json (mot de passe en clair) est en 600, fichier temporaire compris', () {
+      final cfg = DeviceConfig(dev.paths);
+      cfg.webdav = WebdavConfig(enabled: true, url: 'https://a/dav', password: 'secret');
+      cfg.save();
+      expect(FileStat.statSync(dev.paths.deviceFile).mode & 0x1FF, equals(0x180));
+      expect(File('${dev.paths.deviceFile}.tmp').existsSync(), isFalse);
+      // Une deuxième sauvegarde (fichier déjà présent) garde les mêmes droits.
+      cfg.save();
+      expect(FileStat.statSync(dev.paths.deviceFile).mode & 0x1FF, equals(0x180));
+    }, skip: Platform.isWindows ? 'pas de permissions POSIX sous Windows' : false);
 
     test('dossier synchronisé : les ajouts des deux machines sont conservés', () {
       // Même data.json vu par deux machines via Syncthing/Nextcloud.
