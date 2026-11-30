@@ -12,9 +12,9 @@ Plan: one sub-agent per task, in order; each task = one commit. Details of each 
 | T5 | F3 delete-parent vs new-child | ✅ | 16ad5b2 | 167 | revived course brings back its old sessions too |
 | T6 | F4 http password | ✅ | 48d2c93 | 169 | hostnames over http refused (use IP or https) |
 | T7 | F5 no-ETag overwrite | ✅ | dd4e784 | 171 | race narrowed, not closed (no ETag) |
-| T8 | F6 missing data folder | ✅ | (next) | 171 | warning only; no auto-merge of the two files |
-| T9 | F8 final sync silently skipped | 🔄 | | | |
-| T10 | F17 edit resets start to noon | ⏳ | | | |
+| T8 | F6 missing data folder | ✅ | 212fa98 | 171 | warning only; no auto-merge of the two files |
+| T9 | F8 final sync silently skipped | ✅ | (next) | 172 | close can take up to ~10 s |
+| T10 | F17 edit resets start to noon | 🔄 | | | |
 | T11 | F9 + F10 Android ID | ⏳ | | | |
 | T12 | F11–F15 lean cleanup | ⏳ | | | |
 

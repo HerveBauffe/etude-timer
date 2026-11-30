@@ -32,9 +32,10 @@ class SyncService {
 
   bool get isRunning => _running;
 
-  /// Lance une synchronisation. Ignorée si une autre est déjà en cours.
+  /// Lance une synchronisation. Lève [SyncException] si une autre est déjà en cours (elle ne
+  /// contient peut-être pas les dernières modifications : l'appelant ne doit pas croire que c'est fait).
   Future<SyncOutcome> sync() async {
-    if (_running) return const SyncOutcome(localChanged: false, uploaded: false, message: 'Synchronisation déjà en cours.');
+    if (_running) throw const SyncException('Synchronisation déjà en cours.');
     _running = true;
     try {
       return await _syncWithRetry();

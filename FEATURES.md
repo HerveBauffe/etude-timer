@@ -57,3 +57,10 @@ One section per fix, filled in as each task is committed (see `PROGRESS.md`).
 - **Files:** `lib/core/paths.dart`, `lib/ui/controller.dart`, `test/store_test.dart`.
 - **Tests:** extended `pointeur vers un dossier disparu : retour au défaut` and `dossier personnalisé : copie, pointeur, retour au défaut`.
 - **User impact:** you know immediately to plug the drive in and restart. Sessions recorded meanwhile stay in the default folder's `data.json` (not merged automatically).
+
+## F8: The final sync on close is never reported as done when it was skipped
+- **Problem:** `SyncService.sync()` returned a normal-looking outcome when another sync was running; on close, if the periodic sync took > 2 s, the final sync was skipped but logged as « terminée », and the session just saved wasn't uploaded.
+- **Change:** `sync()` now throws `SyncException('Synchronisation déjà en cours.')` in that case. `shutdown()` waits up to 5 s (was 2 s) for a running sync before the final one (5 s timeout), so closing is bounded at ~10 s; a still-running sync is logged as « synchro finale abandonnée ».
+- **Files:** `lib/core/sync.dart`, `lib/ui/controller.dart`, `test/sync_test.dart`.
+- **Test:** `synchro déjà en cours : la seconde lève une erreur au lieu de paraître réussie`.
+- **User impact:** the close log tells the truth; unsent work is uploaded at the next start. Closing can take up to ~10 s on a slow server (was ~7 s).

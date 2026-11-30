@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:etude_timer/core/models.dart';
@@ -14,9 +15,14 @@ class MemoryRemote implements RemoteStorage {
   int writes = 0;
   int failNextWithConflict = 0;
   void Function()? beforeWrite;
+  /// Si défini, read() attend ce Completer (serveur lent).
+  Completer<void>? readGate;
 
   @override
-  Future<RemoteFile?> read() async => text == null ? null : RemoteFile(text!, 'v$version');
+  Future<RemoteFile?> read() async {
+    if (readGate != null) await readGate!.future;
+    return text == null ? null : RemoteFile(text!, 'v$version');
+  }
 
   @override
   Future<void> write(String t, {RemoteFile? basedOn}) async {
@@ -279,6 +285,19 @@ void main() {
       expect(remote.text!.contains('lastSyncedAt'), isFalse);
       expect(a.config.lastSyncedAt, isNotNull);
       expect(b.config.lastSyncedAt, isNull);
+    });
+
+    test('synchro déjà en cours : la seconde lève une erreur au lieu de paraître réussie', () async {
+      a.store.addUE('UE');
+      remote.readGate = Completer<void>();
+      final first = syncA.sync();
+      expect(syncA.isRunning, isTrue);
+      await expectLater(syncA.sync(), throwsA(isA<SyncException>()));
+      remote.readGate!.complete();
+      final r = await first;
+      expect(r.uploaded, isTrue);
+      expect(remote.writes, equals(1));
+      expect(syncA.isRunning, isFalse);
     });
 
     test('fichier distant illisible : erreur, jamais écrasé', () async {

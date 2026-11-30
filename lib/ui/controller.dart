@@ -193,7 +193,7 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  /// Fermeture : enregistre le travail en cours, synchronise une dernière fois (5 s max) et libère
+  /// Fermeture : enregistre le travail en cours, synchronise une dernière fois (10 s max) et libère
   /// le verrou. Idempotente. La fenêtre est détruite ensuite par [WindowService].
   Future<void> shutdown() async {
     if (_shuttingDown) return;
@@ -221,8 +221,9 @@ class AppController extends ChangeNotifier {
     if (device.webdav.isUsable) {
       try {
         // Une synchro déjà en cours ne contient pas la séance qu'on vient d'enregistrer : on
-        // l'attend (brièvement) pour relancer une vraie synchro juste après.
-        final deadline = DateTime.now().add(const Duration(seconds: 2));
+        // l'attend (5 s max) pour relancer une vraie synchro juste après. Si elle tourne encore,
+        // sync() lève une SyncException : la synchro finale est signalée comme abandonnée.
+        final deadline = DateTime.now().add(const Duration(seconds: 5));
         while (sync.isRunning && DateTime.now().isBefore(deadline)) {
           await Future<void>.delayed(const Duration(milliseconds: 100));
         }
