@@ -255,4 +255,15 @@ void main() {
     expect(find.byType(TimerDisc), findsOneWidget);
     await _end(t, c);
   });
+
+  // Fenêtre desktop par défaut (1120×760, window_service.dart) : le disque rétrécit pour garder les cartes.
+  testWidgets('fenêtre par défaut 1120×760 : cartes visibles, rien ne déborde', (t) async {
+    final c = await _pump(t, const Size(1120, 760));
+    expect(find.byType(MotivationCards), findsOneWidget);
+    expect(t.takeException(), isNull);
+    final disc = t.getRect(find.byType(TimerDisc));
+    final cards = t.getRect(find.byType(MotivationCards));
+    expect(disc.bottom, lessThanOrEqualTo(cards.top));
+    await _end(t, c);
+  });
 }

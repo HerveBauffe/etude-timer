@@ -61,12 +61,26 @@ void main() {
       );
     });
 
-    test('sans cartes sous 800 dp de hauteur', () {
-      final layout = timerLayoutFor(const Size(904, 720), hasNote: true);
-      expect(layout.cards, isFalse);
+    test('fenêtre par défaut (zone 904×736) : cartes affichées, disque réduit', () {
+      final layout = timerLayoutFor(const Size(904, 736), hasNote: true);
+      expect(layout.cards, isTrue);
       expect(layout.note, isTrue);
-      expect(layout.planets, isTrue);
-      expect(layout.discSize, 420);
+      expect(layout.discSize, 736 - kHeaderTall - kControlsHeight - kCardsHeight);
+    });
+
+    test('cartes masquées quand le disque passerait sous 280', () {
+      final below = timerLayoutFor(const Size(904, 671), hasNote: true);
+      expect(below.cards, isFalse);
+      expect(below.note, isTrue);
+      final at = timerLayoutFor(const Size(904, 672), hasNote: true);
+      expect(at.cards, isTrue);
+      expect(at.discSize, 280);
+    });
+
+    test('sans note, cartes jamais affichées sans les planètes', () {
+      final layout = timerLayoutFor(const Size(904, 640), hasNote: false);
+      expect(layout.cards, isFalse);
+      expect(layout.planets, isFalse);
     });
 
     test('sans note ni planètes sous 660 dp, disque borné par la hauteur', () {
@@ -123,9 +137,9 @@ void main() {
     TimerLayout at(double h, {bool compact = false}) =>
         timerLayoutFor(Size(compact ? 390 : 904, h), hasNote: true, compact: compact);
 
-    test('minuteur desktop : cartes 800, note 660, chrome 440', () {
-      expect(at(799).cards, isFalse);
-      expect(at(800).cards, isTrue);
+    test('minuteur desktop : cartes 672 (avec note), note 660, chrome 440', () {
+      expect(at(671).cards, isFalse);
+      expect(at(672).cards, isTrue);
       expect(at(659).note, isFalse);
       expect(at(659).planets, isFalse);
       expect(at(660).note, isTrue);
