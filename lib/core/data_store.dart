@@ -453,6 +453,24 @@ class DataStore {
     _touch();
   }
 
+  // ───────────── Horaire ECAM ─────────────
+
+  /// Lie le code ECAM `code` à un cours (`courseId`), ou l'ignore (`ignored`), ou le délie (ni l'un ni l'autre).
+  void setTimetableLink(String code, {String? courseId, bool ignored = false}) {
+    final t = _stamp();
+    data.tombstones.remove(code);
+    final link = data.timetableLinks.where((l) => l.id == code).firstOrNull;
+    if (link == null) {
+      data.timetableLinks.add(TimetableLink(id: code, courseId: ignored ? null : courseId, ignored: ignored, updatedAt: t));
+    } else {
+      link
+        ..courseId = ignored ? null : courseId
+        ..ignored = ignored
+        ..updatedAt = t;
+    }
+    _touch();
+  }
+
   // ───────────── Réglages ─────────────
 
   void updateSettings(void Function(Settings s) change) {

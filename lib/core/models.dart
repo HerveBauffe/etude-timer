@@ -272,6 +272,16 @@ class PlanItem extends Entity {
   bool done;
   String createdAt;
 
+  /// Examen importé de l'horaire ECAM : clé `CODE|AAAA-MM-JJ` (null pour un élément saisi à la main).
+  String? importKey;
+
+  /// Valeurs écrites par le dernier import (voir `examFingerprint`) : si elles ne correspondent plus,
+  /// l'utilisateur a modifié l'examen et l'import n'y touche plus.
+  String? importedFingerprint;
+
+  /// Date du téléchargement de l'horaire qui a écrit l'élément en dernier.
+  String? feedFetchedAt;
+
   PlanItem({
     required this.id,
     required this.kind,
@@ -281,6 +291,9 @@ class PlanItem extends Entity {
     this.time,
     this.estimatedMinutes,
     this.done = false,
+    this.importKey,
+    this.importedFingerprint,
+    this.feedFetchedAt,
     String? createdAt,
     String? updatedAt,
   })  : createdAt = createdAt ?? isoUtc(DateTime.now()),
@@ -299,6 +312,9 @@ class PlanItem extends Entity {
       time: _strN(j['time']),
       estimatedMinutes: est is num && est > 0 ? est.round() : null,
       done: _bool(j['done'], false),
+      importKey: _strN(j['importKey']),
+      importedFingerprint: _strN(j['importedFingerprint']),
+      feedFetchedAt: _strN(j['feedFetchedAt']),
       createdAt: _str(j['createdAt'], epochIso),
       updatedAt: _stamp(j),
     );
@@ -314,9 +330,34 @@ class PlanItem extends Entity {
         'time': time,
         'estimatedMinutes': estimatedMinutes,
         'done': done,
+        if (importKey != null) 'importKey': importKey,
+        if (importedFingerprint != null) 'importedFingerprint': importedFingerprint,
+        if (feedFetchedAt != null) 'feedFetchedAt': feedFetchedAt,
         'createdAt': createdAt,
         'updatedAt': updatedAt,
       };
+}
+
+/// Lien d'un code de cours de l'horaire ECAM (`TH2C`) vers un cours de l'appli, ou code ignoré.
+/// L'id est le code lui-même : toutes les machines convergent vers la même entité.
+class TimetableLink extends Entity {
+  @override
+  final String id;
+  String? courseId;
+  bool ignored;
+
+  TimetableLink({required this.id, this.courseId, this.ignored = false, String? updatedAt})
+      : super(updatedAt ?? isoUtc(DateTime.now()));
+
+  factory TimetableLink.fromJson(Map<String, Object?> j) => TimetableLink(
+        id: _str(j['id']),
+        courseId: _strN(j['courseId']),
+        ignored: _bool(j['ignored'], false),
+        updatedAt: _stamp(j),
+      );
+
+  @override
+  Map<String, Object?> toJson() => {'id': id, 'courseId': courseId, 'ignored': ignored, 'updatedAt': updatedAt};
 }
 
 /// Réglages synchronisés (les identifiants WebDAV, eux, restent locaux : voir device_config).
@@ -398,6 +439,9 @@ class AppData {
   final List<Blocus> blocus;
   final List<PlanItem> plans;
 
+  /// Liens code ECAM → cours (synchronisés).
+  final List<TimetableLink> timetableLinks;
+
   /// id → date de suppression : permet de propager les suppressions entre machines.
   final Map<String, String> tombstones;
   Settings settings;
@@ -412,6 +456,7 @@ class AppData {
     List<Session>? sessions,
     List<Blocus>? blocus,
     List<PlanItem>? plans,
+    List<TimetableLink>? timetableLinks,
     Map<String, String>? tombstones,
     Settings? settings,
     String? settingsUpdatedAt,
@@ -422,6 +467,7 @@ class AppData {
         sessions = sessions ?? [],
         blocus = blocus ?? [],
         plans = plans ?? [],
+        timetableLinks = timetableLinks ?? [],
         tombstones = tombstones ?? {},
         settings = settings ?? Settings(),
         settingsUpdatedAt = settingsUpdatedAt ?? epochIso;
@@ -458,6 +504,7 @@ class AppData {
       sessions: _list(j['sessions'], Session.fromJson).where((e) => e.id.isNotEmpty).toList(),
       blocus: _list(j['blocus'], Blocus.fromJson).where((e) => e.id.isNotEmpty).toList(),
       plans: _list(j['plans'], PlanItem.fromJson).where((e) => e.id.isNotEmpty).toList(),
+      timetableLinks: _list(j['timetableLinks'], TimetableLink.fromJson).where((e) => e.id.isNotEmpty).toList(),
       tombstones: tomb,
       settings: Settings.fromJson(rawSettings),
       settingsUpdatedAt: _strN(j['settingsUpdatedAt']) ?? _strN(j['updatedAt']) ?? epochIso,
@@ -484,6 +531,7 @@ class AppData {
       'sessions': sorted(sessions),
       'blocus': sorted(blocus),
       'plans': sorted(plans),
+      'timetableLinks': sorted(timetableLinks),
       'tombstones': tomb,
       'settings': settings.toJson(),
       'settingsUpdatedAt': settingsUpdatedAt,

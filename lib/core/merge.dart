@@ -112,6 +112,7 @@ AppData mergeData(AppData a, AppData b, {DateTime? now}) {
     sessions: sessions,
     blocus: mergeList(ca.blocus, cb.blocus),
     plans: plans,
+    timetableLinks: mergeList(ca.timetableLinks, cb.timetableLinks),
     tombstones: tomb,
     settings: pickA ? ca.settings : cb.settings,
     settingsUpdatedAt: pickA ? ca.settingsUpdatedAt : cb.settingsUpdatedAt,
