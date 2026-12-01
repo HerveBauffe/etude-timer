@@ -385,8 +385,7 @@ class _RecentChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final g = GaletColors.of(context);
-    final ids = recentCourseIds(c.store.data, c.visibleIds, limit: 6);
+    final ids = recentCourseIds(c.store.data, pickerListedIds(c), limit: 6);
     if (ids.isEmpty) return const SizedBox.shrink();
     final active = c.activeCourseId;
     return SizedBox(
@@ -399,30 +398,14 @@ class _RecentChips extends StatelessWidget {
         itemBuilder: (context, i) {
           final course = c.store.courseById(ids[i]);
           if (course == null) return const SizedBox.shrink();
-          final selected = course.id == active;
-          return Opacity(
-            opacity: c.busy && !selected ? 0.5 : 1,
-            child: Material(
-              color: selected ? g.selected : g.panel,
-              borderRadius: BorderRadius.circular(18),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: c.busy ? null : () => c.selectCourse(course.id),
-                child: Container(
-                  height: 36,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(color: courseColor(course.id), shape: BoxShape.circle),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(course.name, style: TextStyle(fontSize: 14, color: g.ink)),
-                  ]),
-                ),
-              ),
-            ),
+          return RecentCourseChip(
+            name: course.name,
+            id: course.id,
+            height: 36,
+            maxWidth: 180,
+            selected: course.id == active,
+            enabled: !c.busy,
+            onTap: () => c.selectCourse(course.id),
           );
         },
       ),

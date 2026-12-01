@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers.dart';
 
+final _disposed = <AppController>{};
+
 Future<AppController> _pump(WidgetTester t, double width, {bool? mobile}) async {
   t.view.physicalSize = Size(width, 900);
   t.view.devicePixelRatio = 1;
@@ -20,9 +22,11 @@ Future<AppController> _pump(WidgetTester t, double width, {bool? mobile}) async 
   final st = DateTime.now().subtract(const Duration(hours: 2));
   d.store.addSession(courseId: course.id, start: st, end: st.add(const Duration(minutes: 30)), mode: 'pomodoro');
   final c = buildTestController(d);
-  addTearDown(c.dispose);
   await t.pumpWidget(EtudeTimerApp(controller: c));
   await t.pump();
+  addTearDown(() {
+    if (!_disposed.contains(c)) c.dispose();
+  });
   return c;
 }
 
@@ -42,7 +46,7 @@ void main() {
   });
 
   testWidgets('700 desktop : bouton menu et tiroir', (t) async {
-    await _pump(t, 700);
+    final c = await _pump(t, 700);
     expect(find.text('Réglages'), findsNothing);
     expect(find.byType(CoursePickerPanel), findsNothing);
     expect(find.text('Statistiques'), findsNothing);
@@ -52,6 +56,7 @@ void main() {
     expect(find.text('Q1+Q2'), findsOneWidget);
     await t.tap(find.text('Statistiques'));
     await t.pumpAndSettle();
+    expect(c.view, AppView.stats);
     expect(find.text('Q1+Q2'), findsNothing); // tiroir refermé
   });
 
@@ -63,7 +68,7 @@ void main() {
     // Puce de cours récent : sélectionne le cours.
     await t.tap(find.text('Chimie organique'));
     await t.pump();
-    expect(c.selectedCourseId, isNotNull);
+    expect(c.selectedCourseId, c.store.data.courses.single.id);
     // La puce Q fait défiler les filtres.
     final before = c.quadri;
     await t.tap(find.text(before.label));
@@ -74,5 +79,38 @@ void main() {
     await t.tap(find.byIcon(Icons.expand_more));
     await t.pumpAndSettle();
     expect(find.byType(CoursePickerBody), findsOneWidget);
+  });
+
+  testWidgets('400 mobile, vue Stats : titre, pas de récents', (t) async {
+    final c = await _pump(t, 400, mobile: true);
+    c.setView(AppView.stats);
+    await t.pump();
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('Statistiques'), findsWidgets);
+    expect(find.byIcon(Icons.expand_more), findsNothing);
+    expect(find.byType(RecentCourseChip), findsNothing);
+  });
+
+  testWidgets('400 mobile : pastille et récents inactifs pendant une séance', (t) async {
+    final c = await _pump(t, 400, mobile: true);
+    final id = c.store.data.courses.single.id;
+    c.selectCourse(id);
+    c.startPomodoro();
+    await t.pump();
+    expect(c.busy, isTrue);
+    expect(find.byIcon(Icons.expand_more), findsNothing);
+    await t.tap(find.text('Chimie organique').first);
+    await t.pumpAndSettle();
+    expect(find.byType(CoursePickerBody), findsNothing);
+    expect(c.selectedCourseId, id);
+    await t.pumpWidget(const SizedBox());
+    _disposed.add(c);
+    c.dispose();
+  });
+
+  testWidgets('700 mobile : rail, pas de barre du bas', (t) async {
+    await _pump(t, 700, mobile: true);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.text('Réglages'), findsOneWidget);
   });
 }

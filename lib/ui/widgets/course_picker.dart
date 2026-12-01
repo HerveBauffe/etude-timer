@@ -32,7 +32,7 @@ class CoursePickerShortcuts extends StatelessWidget {
 
   void _pickRecent(int i) {
     if (c.busy) return;
-    final ids = recentCourseIds(c.store.data, _listedIds(c));
+    final ids = recentCourseIds(c.store.data, pickerListedIds(c));
     if (i >= ids.length) return;
     c.selectCourse(ids[i]);
     onSelected?.call();
@@ -53,7 +53,8 @@ class CoursePickerShortcuts extends StatelessWidget {
 }
 
 /// Cours listés : ceux du filtre de quadrimestre, plus le cours actif même s'il est masqué.
-Set<String> _listedIds(AppController c) {
+/// Cours listés par le sélecteur : ceux du filtre, plus le cours actif même masqué par le filtre.
+Set<String> pickerListedIds(AppController c) {
   final ids = {...c.visibleIds};
   final active = c.activeCourseId;
   if (active != null && c.store.courseById(active) != null) ids.add(active);
@@ -161,7 +162,7 @@ class _CoursePickerBodyState extends State<CoursePickerBody> {
       listenable: c,
       builder: (context, _) {
         final d = c.store.data;
-        final listed = _listedIds(c);
+        final listed = pickerListedIds(c);
         final today = dateKey(DateTime.now());
         final todaySecs = <String, int>{};
         for (final s in workSessions(d)) {
@@ -214,7 +215,7 @@ class _CoursePickerBodyState extends State<CoursePickerBody> {
                           children: [
                             for (var i = 0; i < recents.length; i++)
                               if (c.store.courseById(recents[i]) case final rc?)
-                                _RecentChip(
+                                RecentCourseChip(
                                   name: rc.name,
                                   id: recents[i],
                                   index: i + 1,
@@ -330,18 +331,23 @@ class _SearchPill extends StatelessWidget {
   }
 }
 
-class _RecentChip extends StatelessWidget {
+/// Puce d'un cours récent. [index] : numéro du raccourci Alt affiché (null = pas d'indication).
+class RecentCourseChip extends StatelessWidget {
   final String name, id;
-  final int index;
+  final int? index;
   final bool selected, enabled;
+  final double height, maxWidth;
   final VoidCallback onTap;
-  const _RecentChip({
+  const RecentCourseChip({
+    super.key,
     required this.name,
     required this.id,
-    required this.index,
+    this.index,
     required this.selected,
     required this.enabled,
     required this.onTap,
+    this.height = 40,
+    this.maxWidth = 264,
   });
 
   @override
@@ -357,8 +363,8 @@ class _RecentChip extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           onTap: enabled ? onTap : null,
           child: Container(
-            height: 40,
-            constraints: const BoxConstraints(maxWidth: 264),
+            height: height,
+            constraints: BoxConstraints(maxWidth: maxWidth),
             padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -377,11 +383,13 @@ class _RecentChip extends StatelessWidget {
                     style: TextStyle(fontSize: 14, color: fg),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  'Alt $index',
-                  style: TextStyle(fontSize: 11, color: selected ? g.ground.withValues(alpha: 0.7) : g.muted),
-                ),
+                if (index != null) ...[
+                  const SizedBox(width: 8),
+                  Text(
+                    'Alt $index',
+                    style: TextStyle(fontSize: 11, color: selected ? g.ground.withValues(alpha: 0.7) : g.muted),
+                  ),
+                ],
               ],
             ),
           ),
