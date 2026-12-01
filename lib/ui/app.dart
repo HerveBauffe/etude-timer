@@ -39,6 +39,12 @@ class EtudeTimerApp extends StatelessWidget {
             DefaultWidgetsLocalizations.delegate,
             FrCupertinoDelegate(),
           ],
+          // Barre de titre Linux aux couleurs du thème effectif (clair, sombre ou système).
+          builder: (context, child) {
+            final g = GaletColors.of(context);
+            controller.window.setTitleBarColors(g.ground, g.ink);
+            return child!;
+          },
           home: Shell(controller: controller),
         );
       },

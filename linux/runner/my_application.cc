@@ -10,7 +10,49 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  // Barre de titre aux couleurs du thème de l'appli (voir apply_titlebar_colors).
+  GtkCssProvider* titlebar_css;
+  FlMethodChannel* titlebar_channel;
 };
+
+// Colore la barre de titre GTK (header bar) : fond, texte et boutons de fenêtre.
+// Les couleurs viennent du thème Flutter via le canal « etude_timer/titlebar ».
+static void apply_titlebar_colors(MyApplication* self, const gchar* bg,
+                                  const gchar* fg) {
+  g_autofree gchar* css = g_strdup_printf(
+      ".galet-titlebar, .galet-titlebar:backdrop {"
+      "  background: %s; background-image: none; color: %s;"
+      "  border-color: %s; box-shadow: none; }"
+      ".galet-titlebar .title { color: %s; }"
+      ".galet-titlebar:backdrop .title { color: alpha(%s, 0.6); }"
+      ".galet-titlebar button { color: %s; background: none; border: none;"
+      "  box-shadow: none; }"
+      ".galet-titlebar button:hover { background: alpha(%s, 0.1); }"
+      ".galet-titlebar button:active { background: alpha(%s, 0.18); }",
+      bg, fg, bg, fg, fg, fg, fg, fg);
+  gtk_css_provider_load_from_data(self->titlebar_css, css, -1, nullptr);
+}
+
+static void titlebar_method_cb(FlMethodChannel* channel, FlMethodCall* call,
+                               gpointer user_data) {
+  MyApplication* self = static_cast<MyApplication*>(user_data);
+  if (g_strcmp0(fl_method_call_get_name(call), "setColors") != 0) {
+    fl_method_call_respond_not_implemented(call, nullptr);
+    return;
+  }
+  FlValue* args = fl_method_call_get_args(call);
+  if (fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
+    FlValue* bg = fl_value_lookup_string(args, "background");
+    FlValue* fg = fl_value_lookup_string(args, "foreground");
+    if (bg != nullptr && fg != nullptr &&
+        fl_value_get_type(bg) == FL_VALUE_TYPE_STRING &&
+        fl_value_get_type(fg) == FL_VALUE_TYPE_STRING) {
+      apply_titlebar_colors(self, fl_value_get_string(bg),
+                            fl_value_get_string(fg));
+    }
+  }
+  fl_method_call_respond_success(call, nullptr, nullptr);
+}
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
@@ -45,14 +87,38 @@ static void my_application_activate(GApplication* application) {
   if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, "etude_timer");
+    gtk_header_bar_set_title(header_bar, "Étude Timer");
     gtk_header_bar_set_show_close_button(header_bar, TRUE);
+    gtk_style_context_add_class(
+        gtk_widget_get_style_context(GTK_WIDGET(header_bar)),
+        "galet-titlebar");
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
   } else {
-    gtk_window_set_title(window, "etude_timer");
+    gtk_window_set_title(window, "Étude Timer");
   }
 
+  // Thème sombre par défaut (comme l'appli) jusqu'à ce que Flutter envoie ses couleurs :
+  // évite une barre blanche au démarrage.
+  self->titlebar_css = gtk_css_provider_new();
+  gtk_style_context_add_provider_for_screen(
+      gdk_screen_get_default(), GTK_STYLE_PROVIDER(self->titlebar_css),
+      GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+  apply_titlebar_colors(self, "#14161D", "#ECEAF2");
+
   gtk_window_set_default_size(window, 1280, 720);
+
+  // Icône de fenêtre (X11, barre des tâches) : data/app_icon.png à côté de l'exécutable.
+  // Sous Wayland, le dock prend l'icône de l'entrée de bureau (install-desktop-entry.sh).
+  g_autofree gchar* exe = g_file_read_link("/proc/self/exe", nullptr);
+  if (exe != nullptr) {
+    g_autofree gchar* dir = g_path_get_dirname(exe);
+    g_autofree gchar* icon =
+        g_build_filename(dir, "data", "app_icon.png", nullptr);
+    if (g_file_test(icon, G_FILE_TEST_EXISTS)) {
+      gtk_window_set_default_icon_from_file(icon, nullptr);
+      gtk_window_set_icon_from_file(window, icon, nullptr);
+    }
+  }
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
@@ -62,7 +128,7 @@ static void my_application_activate(GApplication* application) {
   GdkRGBA background_color;
   // Background defaults to black, override it here if necessary, e.g. #00000000
   // for transparent.
-  gdk_rgba_parse(&background_color, "#000000");
+  gdk_rgba_parse(&background_color, "#14161D");
   fl_view_set_background_color(view, &background_color);
   gtk_widget_show(GTK_WIDGET(view));
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
@@ -74,6 +140,13 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  self->titlebar_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "etude_timer/titlebar", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->titlebar_channel, titlebar_method_cb, self, nullptr);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -121,6 +194,8 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_object(&self->titlebar_channel);
+  g_clear_object(&self->titlebar_css);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 

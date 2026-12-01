@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
 /// Fenêtre de bureau : taille minimale, passage au premier plan, interception de la fermeture.
@@ -65,6 +65,24 @@ class WindowService with WindowListener {
       await windowManager.setAlwaysOnTop(false);
     } catch (_) {
       // sans fenêtre (tests) : ignoré
+    }
+  }
+
+  static const _titleBar = MethodChannel('etude_timer/titlebar');
+  String? _titleBarColors;
+
+  /// Linux : peint la barre de titre GTK aux couleurs du thème (sinon elle reste blanche).
+  /// Sans effet ailleurs, et ignoré si le lanceur natif ne connaît pas le canal (tests).
+  Future<void> setTitleBarColors(Color background, Color foreground) async {
+    if (!Platform.isLinux) return;
+    String hex(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+    final bg = hex(background), fg = hex(foreground);
+    if (_titleBarColors == '$bg/$fg') return;
+    _titleBarColors = '$bg/$fg';
+    try {
+      await _titleBar.invokeMethod<void>('setColors', {'background': bg, 'foreground': fg});
+    } catch (_) {
+      // canal absent (tests, ancien lanceur) : la barre garde son style
     }
   }
 
