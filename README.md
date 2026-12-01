@@ -7,7 +7,7 @@ App for Windows/Linux **and Android** (phone and tablet) that tracks study time 
 data sync over WebDAV (Nextcloud or any other server).
 
 This is a rewrite of the Electron version (1.x) in **Flutter**, with the goal of a much smaller
-package and a simpler interface (Material You, black-and-white dark theme by default). All features
+package and a simpler interface (the "Galet" design: dark theme by default, light or system theme on request). All features
 of 1.1.0 are kept; existing `data.json` files are read as-is.
 
 ## Features
@@ -16,12 +16,24 @@ of 1.1.0 are kept; existing `data.json` files are read as-is.
   every level, move a UE to another folder, archive finished UEs (history is kept; "Archives" section).
 - **Quadrimesters**: each course belongs to **one** quadrimester (Q1 or Q2); a UE can span both (its
   span is derived from its courses). A **Q1 / Q2 / Q1+Q2 toggle** in the side bar, just above the sync
-  button, filters the courses shown in every screen (timer, courses, planning, statistics). The choice
+  button, filters the courses shown in every screen (timer, courses, planning, statistics, motivation cards). The choice
   is remembered per computer (`device.json`).
 - **Courses tab**: manage and reorganize folders, UEs and courses (create, rename, change a course's
   quadrimester, move a course to another UE, archive, delete, "Study this course").
-- **Timer tab**: the courses of the selected quadrimester are always in a side panel, expanded by
-  default and collapsible.
+- **Timer tab**: a large timer disc (digits in Fraunces) with small "planet" bubbles for the pebbles of
+  the day and an overtime halo once the Pomodoro target is passed. The disc shrinks gracefully with the
+  window: motivation cards, then the note and planets, then the disc scales down, and finally only the
+  disc remains (tap it to pause). On desktop the course panel shows from 1000 dp, a narrow rail from
+  720 dp and a drawer below that.
+- **Course selection**: a searchable course picker (**Ctrl+K**) with your recent courses (**Alt+1 … Alt+3**
+  pick the first three). Each course has its own colour, derived from the course id, so it is the same
+  on every device. On phones the course pill and the recents live in the top bar. The history is under
+  **⋯ → Historique**.
+- **Motivation cards**: three cards on the timer screen. *Weekly pebbles* compares your week to a weekly
+  goal; *streak* counts consecutive days reaching a daily minimum; *next exam* shows progress toward the
+  next exam. The weekly goal and the daily minimum are two settings, synced like the other settings.
+- **Theme**: dark (default), light or system. The bundled fonts are Fraunces (timer digits), Bricolage
+  Grotesque (titles) and Atkinson Hyperlegible Next (body text).
 - **Planning**: calendar with **month** and **week** views. A **revision** has a title, a course and an
   optional estimated work duration; an **exam** has a title, a course, a date and a time. Revisions
   can be ticked as done; the next exam is shown with a countdown.
@@ -53,9 +65,9 @@ The same code base builds for Android. The layout adapts to the screen:
 
 | Width | Layout |
 |---|---|
-| < 600 dp (phone) | top bar with the **Q1 / Q2 / Q1+Q2** toggle and the sync button, **bottom navigation bar**; the course list of the timer tab opens in a bottom sheet ("Choisir un cours"); compact month calendar (dots + list of the selected day) |
-| 600–900 dp (tablet portrait) | side navigation bar like on desktop; course list in a bottom sheet |
-| ≥ 900 dp (tablet landscape) | same as desktop: side bar + collapsible course panel next to the timer |
+| < 600 dp (phone) | top bar with the course pill (opens the course picker), recents, the **Q1 / Q2 / Q1+Q2** toggle and the sync button, **bottom navigation bar**; compact month calendar (dots + list of the selected day) |
+| 600–900 dp (tablet portrait) | side navigation bar like on desktop; course picker as a sheet |
+| ≥ 900 dp (tablet landscape) | same as desktop: side bar + course panel next to the timer (the timer screen itself shrinks by width, see Timer tab) |
 
 - Data lives in the app's private storage; there is no folder picker, **the way to move data between
   devices is the WebDAV sync** (same server + same file path as on the computer: the `data.json` format is
@@ -151,8 +163,11 @@ script for [Inno Setup](https://jrsoftware.org/isinfo.php) is in `installer/etud
 **About size.** Flutter always ships its engine (a native library plus the ICU data file), so the
 unpacked folder will not be as tiny as a native app. The app code itself is small: only three plugins
 (`window_manager`, `file_selector`, `path_provider`), no `flutter_localizations` (French strings are a hand-written
-delegate), no charting library (chart and heatmap are drawn with `CustomPaint`). Measure the result
-with the build scripts; the zipped/compressed size is what matters for distribution.
+delegate), no charting library (chart and heatmap are drawn with `CustomPaint`). Fonts are now bundled as
+assets (three OFL families, about 0.9 MB in `assets/fonts/`; no `google_fonts` package). Measured with
+`build_linux.sh` before and after the Galet redesign: archive 9.4 MB → 9.9 MB (+0.5 MB), unpacked folder
+24 MB → 25 MB. Measure the result with the build scripts; the zipped/compressed size is what matters
+for distribution.
 
 ## Data
 
@@ -225,9 +240,10 @@ legacy migration, the planning calendar, the single-instance lock, the backgroun
 
 ```
 lib/core/       pure Dart: models, data_store, quadri, catalog, planning, paths, device_config,
-                webdav_client, sync, pomodoro, flow, session, stats, formatting, single_instance
+                webdav_client, sync, pomodoro, flow, session, stats, motivation, course_colors,
+                formatting, single_instance
 lib/platform/   window management (window_manager), sound/vibration/notifications
-lib/ui/         Material 3 app: theme, controller, screens (timer, courses, planning, stats,
+lib/ui/         Material 3 app: theme (Galet colours), layout, controller, screens (timer, courses, planning, stats,
                 settings), widgets (course sidebar, dialogs, charts)
 test/           unit tests for lib/core
 scripts/        bootstrap + build scripts      installer/   Inno Setup script
@@ -238,6 +254,6 @@ tool/           patch_android.dart (manifest + backup rules for the generated an
 
 - No tray icon, no drag-and-drop reordering, no CSV export, no sync conflict UI (automatic merge only).
 - Android: the background timer was written without a device to test on (see README notes); no iOS build.
-- Desktop has no wallpaper-based dynamic color; Material You is provided through seed palettes
-  (black-and-white by default, plus teal, indigo, rose, amber).
+- No wallpaper-based dynamic color and no colour palettes any more: the theme is Galet dark, light or
+  system. `Settings.palette` is still kept in `data.json` for compatibility with older versions only.
 - Flow Zone breaks are no longer recorded in the data (they never counted in statistics anyway).
