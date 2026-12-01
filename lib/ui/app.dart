@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/models.dart';
+import '../core/motivation.dart';
 import '../core/quadri.dart';
 import 'controller.dart';
 import 'fr_localizations.dart';
@@ -102,7 +104,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     }
   }
 
-  Widget _content(ColorScheme scheme, {required bool sidebar}) {
+  Widget _content(ColorScheme scheme, {required bool sidebar, bool topBarPicker = false}) {
     return switch (c.view) {
       AppView.timer => sidebar
           ? Row(
@@ -118,7 +120,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 ),
               ],
             )
-          : TimerScreen(c: c, sidebarVisible: false),
+          : TimerScreen(c: c, sidebarVisible: false, topBarPicker: topBarPicker),
       AppView.courses => CoursesScreen(c: c),
       AppView.planning => PlanningScreen(c: c),
       AppView.stats => StatsScreen(c: c),
@@ -130,40 +132,60 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
-        final compact = box.maxWidth < compactBreakpoint;
-        final wide = !isMobilePlatform || box.maxWidth >= wideBreakpoint;
+        final layout = shellLayoutFor(box.maxWidth, mobile: shellIsMobile);
         return ScaffoldMessenger(
           key: _messenger,
           child: Builder(
             builder: (context) {
               final scheme = Theme.of(context).colorScheme;
+              final g = GaletColors.of(context);
               final Widget scaffold;
-              if (compact) {
+              if (layout.bottomNav) {
                 scaffold = Scaffold(
-                  appBar: AppBar(
-                    title: Text(_titles[c.view]!),
-                    actions: [
-                      _QuadriToggle(c: c, horizontal: true),
-                      _SyncButton(c: c),
-                      const SizedBox(width: 4),
-                    ],
+                  backgroundColor: g.ground,
+                  body: SafeArea(
+                    bottom: false,
+                    child: Column(
+                      children: [
+                        _PhoneTopBar(c: c, title: _titles[c.view]!),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(4, 0, 4, 0),
+                            child: _content(scheme, sidebar: false, topBarPicker: true),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  body: Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 0),
-                    child: _content(scheme, sidebar: false),
-                  ),
-                  bottomNavigationBar: NavigationBar(
-                    selectedIndex: AppView.values.indexOf(c.view),
-                    onDestinationSelected: (i) => c.setView(AppView.values[i]),
-                    labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-                    destinations: [
-                      for (final (_, icon, selectedIcon, label) in _SideNav.items)
-                        NavigationDestination(icon: Icon(icon), selectedIcon: Icon(selectedIcon), label: label),
-                    ],
+                  bottomNavigationBar: NavigationBarTheme(
+                    data: NavigationBarThemeData(
+                      backgroundColor: g.rail,
+                      indicatorColor: g.selected,
+                      indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      labelTextStyle: WidgetStateProperty.resolveWith((st) => TextStyle(
+                            fontSize: 12,
+                            fontWeight: st.contains(WidgetState.selected) ? FontWeight.w500 : FontWeight.w400,
+                            color: st.contains(WidgetState.selected) ? g.ink : g.muted,
+                          )),
+                      iconTheme: WidgetStateProperty.resolveWith((st) => IconThemeData(
+                            size: 20,
+                            color: st.contains(WidgetState.selected) ? g.ink : g.muted,
+                          )),
+                    ),
+                    child: NavigationBar(
+                      selectedIndex: AppView.values.indexOf(c.view),
+                      onDestinationSelected: (i) => c.setView(AppView.values[i]),
+                      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                      destinations: [
+                        for (final (_, icon, selectedIcon, label) in _SideNav.items)
+                          NavigationDestination(icon: Icon(icon), selectedIcon: Icon(selectedIcon), label: label),
+                      ],
+                    ),
                   ),
                 );
-              } else {
+              } else if (layout.rail) {
                 scaffold = Scaffold(
+                  backgroundColor: g.ground,
                   body: SafeArea(
                     child: Row(
                       children: [
@@ -171,7 +193,45 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                         Expanded(
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(0, 12, 12, 12),
-                            child: _content(scheme, sidebar: wide),
+                            child: _content(scheme, sidebar: layout.coursePanel),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              } else {
+                // Fenêtre étroite sur desktop : pas de rail, un bouton flottant ouvre un tiroir.
+                scaffold = Scaffold(
+                  backgroundColor: g.ground,
+                  drawer: _NavDrawer(c: c),
+                  body: SafeArea(
+                    child: Stack(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(64, 12, 12, 12),
+                          child: _content(scheme, sidebar: false),
+                        ),
+                        Positioned(
+                          left: 12,
+                          top: 12,
+                          child: Builder(
+                            builder: (ctx) => Tooltip(
+                              message: 'Menu',
+                              child: Material(
+                                color: g.raised,
+                                shape: const CircleBorder(),
+                                child: InkWell(
+                                  customBorder: const CircleBorder(),
+                                  onTap: () => Scaffold.of(ctx).openDrawer(),
+                                  child: SizedBox(
+                                    width: 44,
+                                    height: 44,
+                                    child: Icon(Icons.menu, color: g.ink),
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -194,8 +254,270 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   }
 }
 
-/// Barre latérale gauche : navigation, sélecteur de quadrimestre, bouton de synchronisation.
-/// Faite à la main (et non avec NavigationRail) pour rester utilisable sur une fenêtre peu haute :
+/// Barre du haut du téléphone : pastille du cours (ou titre de la vue), puce du quadrimestre, synchro ;
+/// sous elle, sur le minuteur, les cours récents.
+class _PhoneTopBar extends StatelessWidget {
+  final AppController c;
+  final String title;
+  const _PhoneTopBar({required this.c, required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    final g = GaletColors.of(context);
+    final onTimer = c.view == AppView.timer;
+    final course = onTimer ? c.store.courseById(c.activeCourseId) : null;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 8, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: onTimer
+                    ? Align(alignment: Alignment.centerLeft, child: _CoursePill(c: c, course: course))
+                    : Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontFamily: kTitleFont, fontSize: 22, fontWeight: FontWeight.w600, color: g.ink),
+                      ),
+              ),
+              const SizedBox(width: 8),
+              _QuadriChip(c: c),
+              const SizedBox(width: 4),
+              _SyncButton(c: c),
+            ],
+          ),
+        ),
+        if (onTimer) _RecentChips(c: c),
+      ],
+    );
+  }
+}
+
+class _CoursePill extends StatelessWidget {
+  final AppController c;
+  final Course? course;
+  const _CoursePill({required this.c, required this.course});
+
+  @override
+  Widget build(BuildContext context) {
+    final g = GaletColors.of(context);
+    final course = this.course;
+    return Material(
+      color: g.raised,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        // Pas de changement de cours pendant une séance.
+        onTap: c.busy ? null : () => showCoursePickerSheet(context, c),
+        child: Container(
+          height: 44,
+          padding: const EdgeInsets.only(left: 16, right: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (course != null) ...[
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(color: courseColor(course.id), shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Flexible(
+                child: Text(
+                  course?.name ?? 'Choisir un cours',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: kTitleFont,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: course == null ? g.muted : g.ink,
+                  ),
+                ),
+              ),
+              if (!c.busy) Icon(Icons.expand_more, size: 22, color: g.muted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Puce « Q1 » : un appui passe au filtre suivant (Q1 → Q2 → Q1+Q2).
+class _QuadriChip extends StatelessWidget {
+  final AppController c;
+  const _QuadriChip({required this.c});
+
+  @override
+  Widget build(BuildContext context) {
+    final g = GaletColors.of(context);
+    const all = QuadriFilter.values;
+    final next = all[(all.indexOf(c.quadri) + 1) % all.length];
+    return Tooltip(
+      message: 'Quadrimestre affiché : ${c.quadri.label} (toucher pour passer à ${next.label})',
+      child: Material(
+        color: Colors.transparent,
+        shape: StadiumBorder(side: BorderSide(color: g.emptyDot)),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: () => c.setQuadri(next),
+          child: Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            alignment: Alignment.center,
+            child: Text(c.quadri.label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: g.ink)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Rangée défilante des cours récents, sous la barre du haut (vue minuteur).
+class _RecentChips extends StatelessWidget {
+  final AppController c;
+  const _RecentChips({required this.c});
+
+  @override
+  Widget build(BuildContext context) {
+    final g = GaletColors.of(context);
+    final ids = recentCourseIds(c.store.data, c.visibleIds, limit: 6);
+    if (ids.isEmpty) return const SizedBox.shrink();
+    final active = c.activeCourseId;
+    return SizedBox(
+      height: 44,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+        itemCount: ids.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, i) {
+          final course = c.store.courseById(ids[i]);
+          if (course == null) return const SizedBox.shrink();
+          final selected = course.id == active;
+          return Opacity(
+            opacity: c.busy && !selected ? 0.5 : 1,
+            child: Material(
+              color: selected ? g.selected : g.panel,
+              borderRadius: BorderRadius.circular(18),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: c.busy ? null : () => c.selectCourse(course.id),
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(color: courseColor(course.id), shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(course.name, style: TextStyle(fontSize: 14, color: g.ink)),
+                  ]),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Tiroir de navigation (desktop, fenêtre étroite) : mêmes entrées que le rail, plus quadrimestre et synchro.
+class _NavDrawer extends StatelessWidget {
+  final AppController c;
+  const _NavDrawer({required this.c});
+
+  @override
+  Widget build(BuildContext context) {
+    final g = GaletColors.of(context);
+    return Drawer(
+      backgroundColor: g.rail,
+      width: 280,
+      child: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
+                children: [
+                  for (final (view, icon, selectedIcon, _) in _SideNav.items)
+                    _DrawerItem(
+                      icon: c.view == view ? selectedIcon : icon,
+                      label: _ShellState._titles[view]!,
+                      selected: c.view == view,
+                      onTap: () {
+                        c.setView(view);
+                        Navigator.of(context).pop();
+                      },
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Row(
+                children: [
+                  _QuadriToggle(c: c, horizontal: true),
+                  const Spacer(),
+                  _SyncButton(c: c),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DrawerItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _DrawerItem({required this.icon, required this.label, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final g = GaletColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Material(
+        color: selected ? g.selected : Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: SizedBox(
+            height: 48,
+            child: Row(children: [
+              const SizedBox(width: 16),
+              Icon(icon, size: 20, color: selected ? g.ink : g.muted),
+              const SizedBox(width: 14),
+              Text(label,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+                    color: selected ? g.ink : g.muted,
+                  )),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Rail gauche : navigation, sélecteur de quadrimestre, bouton de synchronisation.
+/// Fait à la main (et non avec NavigationRail) pour rester utilisable sur une fenêtre peu haute :
 /// la navigation défile, le sélecteur et la synchro restent collés en bas.
 class _SideNav extends StatelessWidget {
   final AppController c;
@@ -211,13 +533,15 @@ class _SideNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    final g = GaletColors.of(context);
+    return Container(
       width: 88,
+      color: g.rail,
       child: Column(
         children: [
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.only(top: 12, bottom: 8),
+              padding: const EdgeInsets.only(top: 24, bottom: 8),
               children: [
                 for (final (view, icon, selectedIcon, label) in items)
                   _NavItem(
@@ -230,9 +554,9 @@ class _SideNav extends StatelessWidget {
             ),
           ),
           _QuadriToggle(c: c),
-          const SizedBox(height: 4),
-          _SyncButton(c: c),
           const SizedBox(height: 12),
+          _SyncButton(c: c),
+          const SizedBox(height: 20),
         ],
       ),
     );
@@ -248,35 +572,37 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              width: 56,
-              height: 32,
-              decoration: BoxDecoration(
-                color: selected ? scheme.secondaryContainer : Colors.transparent,
-                borderRadius: BorderRadius.circular(16),
+    final g = GaletColors.of(context);
+    return Center(
+      child: SizedBox(
+        width: 64,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                width: 52,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: selected ? g.selected : Colors.transparent,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(icon, size: 20, color: selected ? g.ink : g.muted),
               ),
-              child: Icon(icon, size: 22, color: selected ? scheme.onSecondaryContainer : scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+                  color: selected ? g.ink : g.muted,
+                ),
               ),
-            ),
-          ]),
+            ]),
+          ),
         ),
       ),
     );
@@ -287,7 +613,7 @@ class _NavItem extends StatelessWidget {
 class _QuadriToggle extends StatelessWidget {
   final AppController c;
 
-  /// En ligne (barre du haut sur téléphone) ou en colonne (barre latérale).
+  /// En ligne (tiroir) ou en colonne (rail).
   final bool horizontal;
   const _QuadriToggle({required this.c, this.horizontal = false});
 
@@ -298,7 +624,7 @@ class _QuadriToggle extends StatelessWidget {
   };
 
   Widget _pill(BuildContext context, QuadriFilter f) {
-    final scheme = Theme.of(context).colorScheme;
+    final g = GaletColors.of(context);
     final selected = c.quadri == f;
     return Tooltip(
       message: _tips[f]!,
@@ -306,21 +632,21 @@ class _QuadriToggle extends StatelessWidget {
         button: true,
         selected: selected,
         child: Material(
-          color: selected ? scheme.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(15),
+          color: selected ? g.ink : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
           child: InkWell(
-            borderRadius: BorderRadius.circular(15),
+            borderRadius: BorderRadius.circular(16),
             onTap: () => c.setQuadri(f),
             child: SizedBox(
-              height: horizontal ? 32 : 30,
-              width: horizontal ? (f == QuadriFilter.both ? 56 : 38) : null,
+              height: 32,
+              width: 56,
               child: Center(
                 child: Text(
                   f.label,
                   style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                    color: selected ? g.ground : g.muted,
                   ),
                 ),
               ),
@@ -333,12 +659,11 @@ class _QuadriToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final g = GaletColors.of(context);
     final pills = [for (final f in QuadriFilter.values) _pill(context, f)];
     return Container(
-      width: horizontal ? null : 68,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(18)),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: g.ground, borderRadius: BorderRadius.circular(22)),
       child: horizontal
           ? Row(mainAxisSize: MainAxisSize.min, children: pills)
           : Column(mainAxisSize: MainAxisSize.min, children: pills),
@@ -352,19 +677,25 @@ class _SyncButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final g = GaletColors.of(context);
     final scheme = Theme.of(context).colorScheme;
     final usable = c.device.webdav.isUsable;
     final Widget icon = c.syncing
         ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
         : Icon(
             c.syncFailed ? Icons.sync_problem : (usable ? Icons.sync : Icons.sync_disabled),
-            color: c.syncFailed ? scheme.error : null,
+            color: c.syncFailed ? scheme.error : g.muted,
           );
     return IconButton(
       tooltip: !usable
           ? 'Synchronisation désactivée (voir Réglages)'
           : (c.syncFailed ? 'Échec de la synchro : ${c.syncMessage ?? ''}' : 'Synchroniser maintenant'),
       onPressed: c.syncing ? null : () => c.syncNow(),
+      style: IconButton.styleFrom(
+        fixedSize: const Size(44, 44),
+        backgroundColor: g.raised,
+        disabledBackgroundColor: g.raised,
+      ),
       icon: icon,
     );
   }

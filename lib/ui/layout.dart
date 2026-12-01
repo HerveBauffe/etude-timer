@@ -6,6 +6,12 @@ import 'package:flutter/widgets.dart';
 /// Appareil mobile (téléphone / tablette) : pas de souris, pas de fenêtre redimensionnable.
 bool get isMobilePlatform => Platform.isAndroid || Platform.isIOS;
 
+/// Force (tests) la branche mobile ou desktop du shell ; `null` = la plateforme réelle.
+bool? debugMobileOverride;
+
+/// Mobile pour le choix de la disposition du shell.
+bool get shellIsMobile => debugMobileOverride ?? isMobilePlatform;
+
 /// En dessous : disposition « téléphone » (barre de navigation en bas, liste des cours en feuille).
 const double compactBreakpoint = 600;
 

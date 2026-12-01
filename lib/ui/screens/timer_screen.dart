@@ -24,7 +24,10 @@ class TimerScreen extends StatelessWidget {
   /// La liste des cours est affichée à côté du minuteur. Sinon (téléphone, tablette en portrait),
   /// le choix du cours se fait par un bouton qui ouvre une feuille modale.
   final bool sidebarVisible;
-  const TimerScreen({super.key, required this.c, this.sidebarVisible = true});
+
+  /// Le choix du cours se fait dans la barre du haut (téléphone) : pas de bouton dans l'en-tête.
+  final bool topBarPicker;
+  const TimerScreen({super.key, required this.c, this.sidebarVisible = true, this.topBarPicker = false});
 
   // Début de la phase affiché sur la planète : maintenant − temps écoulé, comme pour la séance
   // enregistrée à la fin du bloc. Après une pause, il est donc décalé d'autant (le moteur ne
@@ -155,7 +158,7 @@ class TimerScreen extends StatelessWidget {
                   SizedBox(
                     height: kHeaderShort,
                     width: double.infinity,
-                    child: _Header(c: c, course: course, sidebarVisible: sidebarVisible),
+                    child: _Header(c: c, course: course, sidebarVisible: sidebarVisible, topBarPicker: topBarPicker),
                   ),
                   if (layout.note && note != null)
                     SizedBox(
@@ -197,7 +200,8 @@ class _Header extends StatelessWidget {
   final AppController c;
   final Course? course;
   final bool sidebarVisible;
-  const _Header({required this.c, required this.course, required this.sidebarVisible});
+  final bool topBarPicker;
+  const _Header({required this.c, required this.course, required this.sidebarVisible, required this.topBarPicker});
 
   @override
   Widget build(BuildContext context) {
@@ -210,9 +214,11 @@ class _Header extends StatelessWidget {
     if (course == null) {
       title = Align(
         alignment: Alignment.centerLeft,
-        child: sidebarVisible
+        child: sidebarVisible || topBarPicker
             ? Text(
-                'Choisis un cours dans la liste pour commencer.',
+                topBarPicker
+                    ? 'Choisis un cours en haut pour commencer.'
+                    : 'Choisis un cours dans la liste pour commencer.',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 15, color: g.muted),
@@ -236,7 +242,7 @@ class _Header extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 14, height: 1.2, color: g.muted)),
             ),
-            if (!sidebarVisible && !busy) ...[
+            if (!sidebarVisible && !topBarPicker && !busy) ...[
               const SizedBox(width: 8),
               Flexible(
                 child: TextButton.icon(
