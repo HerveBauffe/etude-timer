@@ -1,5 +1,6 @@
 import 'formatting.dart';
 import 'models.dart';
+import 'planning.dart';
 import 'stats.dart';
 import 'util.dart';
 
@@ -55,7 +56,8 @@ WeeklyPebbles weeklyPebbles(
       .toList()
     ..sort((a, b) => compareIso(a.start, b.start));
 
-  final block = blockMinutes * 60;
+  final blockMin = blockMinutes < 1 ? 1 : blockMinutes; // garde-fou : jamais de division par 0
+  final block = blockMin * 60;
   final perCourse = <String, int>{}; // l'ordre d'insertion = première séance de la semaine
   var total = 0;
   for (final s in week) {
@@ -71,7 +73,7 @@ WeeklyPebbles weeklyPebbles(
   final missing = ((target - total) / block).ceil();
   return WeeklyPebbles(
     courseIds: ids,
-    goal: (goalMinutes / blockMinutes).ceil(),
+    goal: (goalMinutes / blockMin).ceil(),
     weekSeconds: total,
     blocksToStayOnPace: missing < 0 ? 0 : missing,
   );
@@ -104,8 +106,9 @@ class Streak {
 /// Un jour est atteint si son total de travail est au moins [minMinutes]. La série courante
 /// se termine aujourd'hui si atteint, sinon hier (la journée n'est pas encore perdue).
 Streak studyStreak(Iterable<Session> work, DateTime now, {required int minMinutes}) {
+  final threshold = minMinutes < 1 ? 1 : minMinutes; // un jour vide n'est jamais atteint
   final minutes = minutesByDate(work.where((s) => s.kind == SessionKind.work));
-  bool met(DateTime d) => (minutes[dateKey(d)] ?? 0) >= minMinutes;
+  bool met(DateTime d) => (minutes[dateKey(d)] ?? 0) >= threshold;
   DateTime day(int back) =>
       DateTime(now.year, now.month, now.day - back); // sûr face au changement d'heure
 
@@ -116,7 +119,7 @@ Streak studyStreak(Iterable<Session> work, DateTime now, {required int minMinute
   }
 
   // Plus longue série de tout l'historique : dates atteintes triées, jours calendaires consécutifs.
-  final dates = minutes.entries.where((e) => e.value >= minMinutes).map((e) => e.key).toList()
+  final dates = minutes.entries.where((e) => e.value >= threshold).map((e) => e.key).toList()
     ..sort();
   var best = 0, run = 0;
   String? prev;
@@ -133,4 +136,67 @@ Streak studyStreak(Iterable<Session> work, DateTime now, {required int minMinute
   return Streak(current, best < current ? current : best, [
     for (var i = 6; i >= 0; i--) met(day(i)),
   ], todayMet);
+}
+
+/// Progression vers le prochain examen : temps étudié contre temps de révision planifié.
+class ExamProgress {
+  final PlanItem exam;
+
+  /// Jours restants avant l'examen (0 = aujourd'hui).
+  final int days;
+
+  /// Secondes de travail du cours depuis la première révision (ou 28 jours avant l'examen).
+  final int studiedSeconds;
+
+  /// Somme des durées estimées des révisions planifiées jusqu'à l'examen.
+  final int plannedMinutes;
+
+  const ExamProgress({
+    required this.exam,
+    required this.days,
+    required this.studiedSeconds,
+    required this.plannedMinutes,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      other is ExamProgress &&
+      other.exam == exam &&
+      other.days == days &&
+      other.studiedSeconds == studiedSeconds &&
+      other.plannedMinutes == plannedMinutes;
+
+  @override
+  int get hashCode => Object.hash(exam, days, studiedSeconds, plannedMinutes);
+}
+
+/// Prochain examen d'un cours visible, ou null s'il n'y en a pas.
+ExamProgress? examProgress(AppData d, DateTime now, Set<String> visible) {
+  final exam = nextExam(d, now, courseIds: visible);
+  if (exam == null) return null;
+
+  var planned = 0;
+  String? first; // date de la première révision, bornes incluses
+  for (final p in d.plans) {
+    if (p.isExam || p.courseId != exam.courseId || p.date.compareTo(exam.date) > 0) continue;
+    planned += p.estimatedMinutes ?? 0;
+    if (first == null || p.date.compareTo(first) < 0) first = p.date;
+  }
+  if (first == null) {
+    final e = parseDateKey(exam.date);
+    first = e == null ? exam.date : dateKey(DateTime(e.year, e.month, e.day - 28));
+  }
+
+  final today = dateKey(now);
+  var seconds = 0;
+  for (final s in d.sessions) {
+    if (s.kind != SessionKind.work || s.courseId != exam.courseId) continue;
+    if (s.date.compareTo(first) >= 0 && s.date.compareTo(today) <= 0) seconds += s.seconds;
+  }
+  return ExamProgress(
+    exam: exam,
+    days: daysUntil(exam.date, now),
+    studiedSeconds: seconds,
+    plannedMinutes: planned,
+  );
 }

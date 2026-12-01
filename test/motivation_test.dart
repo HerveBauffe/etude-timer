@@ -141,4 +141,73 @@ void main() {
       expect(s, equals(Streak(0, 0, List.filled(7, false), false)));
     });
   });
+  group('examProgress', () {
+    PlanItem plan(String id, PlanKind kind, String course, String date, {int? minutes}) =>
+        PlanItem(
+            id: id, kind: kind, title: id, courseId: course, date: date, estimatedMinutes: minutes);
+
+    test('examen dans 12 jours : révisions ≤ date, travail depuis la première révision', () {
+      final d = AppData(plans: [
+        plan('e', PlanKind.exam, 'c1', '2026-12-13'),
+        plan('r1', PlanKind.revision, 'c1', '2026-11-28', minutes: 120),
+        plan('r2', PlanKind.revision, 'c1', '2026-12-10', minutes: 360),
+        plan('r3', PlanKind.revision, 'c1', '2026-12-14', minutes: 999), // après l'examen
+        plan('r4', PlanKind.revision, 'c1', '2026-12-05'), // sans estimation : 0
+        plan('r5', PlanKind.revision, 'c2', '2026-11-20', minutes: 50), // autre cours
+      ], sessions: [
+        sess('a', 'c1', '2026-11-27', 100), // avant la fenêtre
+        sess('b', 'c1', '2026-11-28', 180), // borne incluse
+        sess('c', 'c1', '2026-12-01', 90), // aujourd'hui, borne incluse
+        sess('p', 'c1', '2026-11-30', 30, kind: SessionKind.brk),
+        sess('o', 'c2', '2026-11-30', 60),
+        sess('f', 'c1', '2026-12-02', 60), // après aujourd'hui
+      ]);
+      final p = examProgress(d, now, {'c1', 'c2'})!;
+      expect(p.exam.id, equals('e'));
+      expect(p.days, equals(12));
+      expect(p.plannedMinutes, equals(480));
+      expect(p.studiedSeconds, equals(16200));
+    });
+
+    test('sans révision : plannedMinutes 0 et fenêtre de 28 jours', () {
+      final d = AppData(plans: [
+        plan('e', PlanKind.exam, 'c1', '2026-12-13'),
+      ], sessions: [
+        sess('a', 'c1', '2026-11-14', 60), // avant 2026-11-15
+        sess('b', 'c1', '2026-11-15', 60),
+        sess('c', 'c1', '2026-12-01', 30),
+      ]);
+      final p = examProgress(d, now, {'c1'})!;
+      expect(p.plannedMinutes, equals(0));
+      expect(p.studiedSeconds, equals(90 * 60));
+    });
+
+    test('examen d\'un cours masqué ou aucun examen : null', () {
+      final d = AppData(plans: [plan('e', PlanKind.exam, 'c1', '2026-12-13')]);
+      expect(examProgress(d, now, {'c2'}), isNull);
+      expect(examProgress(AppData(), now, {'c1'}), isNull);
+    });
+
+    test('égalité de valeur', () {
+      final e = plan('e', PlanKind.exam, 'c1', '2026-12-13');
+      expect(ExamProgress(exam: e, days: 12, studiedSeconds: 60, plannedMinutes: 30), equals(ExamProgress(exam: e, days: 12, studiedSeconds: 60, plannedMinutes: 30)));
+      expect(ExamProgress(exam: e, days: 12, studiedSeconds: 60, plannedMinutes: 30).hashCode, equals(ExamProgress(exam: e, days: 12, studiedSeconds: 60, plannedMinutes: 30).hashCode));
+      expect(ExamProgress(exam: e, days: 12, studiedSeconds: 60, plannedMinutes: 30), isNot(equals(ExamProgress(exam: e, days: 11, studiedSeconds: 60, plannedMinutes: 30))));
+    });
+  });
+
+  group('garde-fous', () {
+    test('weeklyPebbles : blockMinutes < 1 vaut 1', () {
+      final w = weeklyPebbles([sess('a', 'c1', '2026-12-01', 2)], now,
+          goalMinutes: 10, blockMinutes: 0);
+      expect(w.goal, equals(10));
+      expect(w.courseIds, equals(['c1', 'c1']));
+    });
+
+    test('studyStreak : minMinutes < 1 vaut 1', () {
+      final s = studyStreak(const [], now, minMinutes: 0);
+      expect(s.todayMet, isFalse);
+      expect(s.current, equals(0));
+    });
+  });
 }
