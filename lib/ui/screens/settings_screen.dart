@@ -8,7 +8,7 @@ import '../controller.dart';
 import '../layout.dart';
 import '../widgets/dialogs.dart';
 
-const String appVersion = '2.3.2';
+const String appVersion = '2.4.0';
 
 class SettingsScreen extends StatelessWidget {
   final AppController c;

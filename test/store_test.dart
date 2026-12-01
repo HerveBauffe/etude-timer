@@ -186,6 +186,47 @@ void main() {
       expect(mergeData(a, b).settings.weeklyGoalMinutes, equals(900));
       expect(mergeData(b, a).settings.weeklyGoalMinutes, equals(900));
     });
+
+    // Une ancienne version (2.3.x) réécrit data.json sans la clé `goals`, avec le même
+    // `settingsUpdatedAt` : à égalité, les objectifs personnalisés doivent survivre.
+    const ts = '2026-12-01T10:00:00.000Z';
+    String settingsOf(AppData d) => jsonEncode(d.settings.toJson());
+
+    test('fusion à égalité : les objectifs personnalisés gagnent sur les valeurs par défaut', () {
+      final custom = AppData(
+          settings: Settings(weeklyGoalMinutes: 300, streakMinMinutes: 30), settingsUpdatedAt: ts);
+      final old = AppData(settings: Settings(), settingsUpdatedAt: ts);
+      // « 300 » trie sous « 600 » : l'ancienne règle JSON seule aurait gardé les valeurs par défaut.
+      final ab = mergeData(custom, old);
+      final ba = mergeData(old, custom);
+      expect(ab.settings.weeklyGoalMinutes, equals(300));
+      expect(ab.settings.streakMinMinutes, equals(30));
+      expect(settingsOf(ab), equals(settingsOf(ba)));
+    });
+
+    test('fusion à égalité : un seul objectif changé suffit', () {
+      final custom = AppData(settings: Settings(streakMinMinutes: 45), settingsUpdatedAt: ts);
+      // Le JSON par défaut trierait plus haut (thème « light » > « dark ») : la règle des objectifs prime.
+      final old = AppData(settings: Settings(themeMode: 'light'), settingsUpdatedAt: ts);
+      expect(mergeData(custom, old).settings.streakMinMinutes, equals(45));
+      expect(mergeData(old, custom).settings.streakMinMinutes, equals(45));
+    });
+
+    test('fusion à égalité : deux objectifs personnalisés → règle JSON, symétrique', () {
+      final a = AppData(settings: Settings(weeklyGoalMinutes: 900), settingsUpdatedAt: ts);
+      final b = AppData(settings: Settings(weeklyGoalMinutes: 1200), settingsUpdatedAt: ts);
+      final ab = mergeData(a, b);
+      expect(settingsOf(ab), equals(settingsOf(mergeData(b, a))));
+      final expected = settingsOf(a).compareTo(settingsOf(b)) >= 0 ? 900 : 1200;
+      expect(ab.settings.weeklyGoalMinutes, equals(expected));
+    });
+
+    test('fusion : un horodatage plus récent gagne même avec les objectifs par défaut', () {
+      final custom = AppData(settings: Settings(weeklyGoalMinutes: 900), settingsUpdatedAt: ts);
+      final newer = AppData(settings: Settings(), settingsUpdatedAt: '2026-12-01T11:00:00.000Z');
+      expect(mergeData(custom, newer).settings.weeklyGoalMinutes, equals(600));
+      expect(mergeData(newer, custom).settings.weeklyGoalMinutes, equals(600));
+    });
   });
 
   group('persistance', () {

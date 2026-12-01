@@ -1,6 +1,6 @@
 Application Vibe-coded.
 
-# Étude Timer (Flutter edition, v2.3.2)
+# Étude Timer (Flutter edition, v2.4.0)
 
 App for Windows/Linux **and Android** (phone and tablet) that tracks study time per course, with two timer methods
 (Pomodoro, Flow Zone), statistics (heatmap, graphs, weekly/monthly summary, exam-cram periods) and
@@ -215,6 +215,9 @@ Settings → WebDAV. For Nextcloud the URL looks like
   trusted by the OS.
 - The password is stored **in clear text** in `device.json` (permissions 600 on Linux). Use an app
   password.
+- **Update every device to v2.4.0 or later.** An older version (2.3.x and before) does not know the
+  weekly-goal settings (weekly goal, daily minimum for the streak) and cannot keep them: syncing with it
+  may bring them back to their defaults.
 
 ## Alerts
 
