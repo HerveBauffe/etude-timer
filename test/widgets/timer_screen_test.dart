@@ -37,6 +37,8 @@ Future<AppController> _pump(WidgetTester t, Size size, {bool sidebarVisible = tr
   return c;
 }
 
+String _hhmm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
 /// Démonte l'écran puis libère le contrôleur (arrête son minuteur périodique).
 Future<void> _end(WidgetTester t, AppController c) async {
   await t.pumpWidget(const SizedBox());
@@ -155,14 +157,40 @@ void main() {
     await _end(t, c);
   });
 
-  testWidgets('planètes : heure de début et fin prévue (HH:mm) pendant un bloc', (t) async {
+  testWidgets('planètes Pomodoro : début = maintenant − écoulé, fin = maintenant + restant', (t) async {
     final c = await _pump(t, const Size(1280, 920));
     c.startPomodoro();
     await t.pump();
-    final hhmm = RegExp(r'^\d\d:\d\d$');
-    final planets = find.byWidgetPredicate((w) => w is Text && w.data != null && hhmm.hasMatch(w.data!));
-    // Chiffres « 25:00 » + deux planètes.
-    expect(planets, findsNWidgets(3));
+    final p = c.pomodoro;
+    final now = p.now();
+    final start = now.subtract(Duration(milliseconds: (p.elapsedSeconds * 1000).round()));
+    final end = now.add(Duration(seconds: p.remainingSeconds.ceil()));
+    expect(find.text(_hhmm(start)), findsOneWidget);
+    expect(find.text(_hhmm(end)), findsOneWidget);
+    await _end(t, c);
+  });
+
+  testWidgets('planète Flow : heure exacte de début de séance', (t) async {
+    final c = await _pump(t, const Size(1280, 920));
+    c.setMode(TimerMode.flow);
+    c.startFlow();
+    await t.pump();
+    expect(find.text(_hhmm(c.flow.startedAt!)), findsOneWidget);
+    await _end(t, c);
+  });
+
+  testWidgets('Flow 420×420 : le toucher du disque met en pause puis reprend', (t) async {
+    final c = await _pump(t, const Size(420, 420));
+    c.setMode(TimerMode.flow);
+    c.startFlow();
+    await t.pump();
+    expect(c.flow.paused, isFalse);
+    await t.tap(find.byType(TimerDisc));
+    await t.pump();
+    expect(c.flow.paused, isTrue);
+    await t.tap(find.byType(TimerDisc));
+    await t.pump();
+    expect(c.flow.paused, isFalse);
     await _end(t, c);
   });
 

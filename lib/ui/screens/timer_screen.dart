@@ -17,7 +17,7 @@ import '../widgets/timer_disc.dart';
 /// Écran du minuteur « Galet » : en-tête, note de reprise, disque, points du cycle, commandes et
 /// cartes. Les éléments disparaissent dans l'ordre de [timerLayoutFor] quand la place manque ;
 /// en dessous de 440 dp de haut, seul le disque reste et le toucher met en pause / reprend.
-class TimerScreen extends StatefulWidget {
+class TimerScreen extends StatelessWidget {
   final AppController c;
 
   /// La liste des cours est affichée à côté du minuteur. Sinon (téléphone, tablette en portrait),
@@ -25,41 +25,11 @@ class TimerScreen extends StatefulWidget {
   final bool sidebarVisible;
   const TimerScreen({super.key, required this.c, this.sidebarVisible = true});
 
-  @override
-  State<TimerScreen> createState() => _TimerScreenState();
-}
-
-/// Contenu du disque pour l'état courant des moteurs.
-class _DiscView {
-  final String digits;
-  final String label;
-  final double progress;
-  final DiscPhase phase;
-  final String? startPlanet;
-  final String? endPlanet;
-  const _DiscView(this.digits, this.label, this.progress, this.phase, {this.startPlanet, this.endPlanet});
-}
-
-String _hhmm(DateTime d) => '${pad2(d.hour)}:${pad2(d.minute)}';
-
-class _TimerScreenState extends State<TimerScreen> {
-  // Heure de début de la phase en cours. Les moteurs n'exposent que le temps écoulé : on la déduit
-  // (maintenant − écoulé) au premier affichage de la phase, puis on la garde pour qu'elle ne
-  // glisse pas pendant une pause.
-  String? _phaseKey;
-  DateTime? _phaseStart;
-
-  String _startOf(String key, num elapsedSeconds) {
-    if (key != _phaseKey || _phaseStart == null) {
-      _phaseKey = key;
-      _phaseStart = DateTime.now().subtract(Duration(milliseconds: (elapsedSeconds * 1000).round()));
-    }
-    return _hhmm(_phaseStart!);
-  }
-
-  void _forgetStart() => _phaseKey = null;
-
-  AppController get c => widget.c;
+  // Début de la phase affiché sur la planète : maintenant − temps écoulé, comme pour la séance
+  // enregistrée à la fin du bloc. Après une pause, il est donc décalé d'autant (le moteur ne
+  // garde pas l'heure de début réelle de la phase).
+  String _pomodoroStart(PomodoroEngine p) =>
+      _hhmm(p.now().subtract(Duration(milliseconds: (p.elapsedSeconds * 1000).round())));
 
   _DiscView _pomodoroView() {
     final p = c.pomodoro;
@@ -69,15 +39,14 @@ class _TimerScreenState extends State<TimerScreen> {
     final ready = formatHMS(s.workMin * 60);
     switch (p.phase) {
       case PomoPhase.idle:
-        _forgetStart();
         return _DiscView(ready, 'Prêt à démarrer', 0, DiscPhase.work);
       case PomoPhase.work:
-        final start = _startOf('p:work:${p.blockIndex}:${p.courseId}', p.elapsedSeconds);
+        final start = _pomodoroStart(p);
         final rem = p.remainingSeconds;
         if (rem > 0) {
           return _DiscView(formatHMS(rem.ceil()), 'Bloc ${p.blockIndex} sur $n$paused', p.elapsedSeconds / p.totalSeconds,
               DiscPhase.work,
-              startPlanet: start, endPlanet: _hhmm(DateTime.now().add(Duration(seconds: rem.ceil()))));
+              startPlanet: start, endPlanet: _hhmm(p.now().add(Duration(seconds: rem.ceil()))));
         }
         return _DiscView('+${formatHMS((-rem).floor())}', 'Objectif atteint, le temps continue$paused', 1,
             DiscPhase.overtime,
@@ -87,13 +56,11 @@ class _TimerScreenState extends State<TimerScreen> {
         final rem = p.remainingSeconds;
         return _DiscView(formatHMS(rem.ceil()), '${long ? 'Grande pause' : 'Petite pause'}$paused',
             p.elapsedSeconds / p.totalSeconds, DiscPhase.pause,
-            startPlanet: _startOf('p:${p.phase.name}:${p.blockIndex}:${p.courseId}', p.elapsedSeconds),
-            endPlanet: _hhmm(DateTime.now().add(Duration(seconds: rem.ceil()))));
+            startPlanet: _pomodoroStart(p),
+            endPlanet: _hhmm(p.now().add(Duration(seconds: rem.ceil()))));
       case PomoPhase.breakEnded:
-        _forgetStart();
         return _DiscView(ready, 'Pause terminée', 0, DiscPhase.work);
       case PomoPhase.cycleComplete:
-        _forgetStart();
         return _DiscView(ready, 'Cycle terminé', 0, DiscPhase.work);
     }
   }
@@ -105,14 +72,12 @@ class _TimerScreenState extends State<TimerScreen> {
         final e = f.elapsedSeconds;
         // Un tour d'anneau par heure : minutes écoulées dans l'heure en cours.
         return _DiscView(formatHMS(e), 'Flow Zone${f.paused ? ' · en pause' : ''}', (e % 3600) / 3600, DiscPhase.flow,
-            startPlanet: _startOf('f:${f.courseId}', e));
+            startPlanet: f.startedAt == null ? null : _hhmm(f.startedAt!));
       case FlowPhase.breakTime:
-        _forgetStart();
         final rem = f.breakRemainingSeconds;
         return _DiscView(formatHMS(rem.ceil()), 'Pause méritée',
             f.breakTotalSeconds == 0 ? 0 : 1 - rem / f.breakTotalSeconds, DiscPhase.pause);
       case FlowPhase.idle || FlowPhase.review:
-        _forgetStart();
         return const _DiscView('00:00', 'Flow Zone', 0, DiscPhase.flow);
     }
   }
@@ -176,7 +141,7 @@ class _TimerScreenState extends State<TimerScreen> {
                   SizedBox(
                     height: kHeaderShort,
                     width: double.infinity,
-                    child: _Header(c: c, course: course, sidebarVisible: widget.sidebarVisible),
+                    child: _Header(c: c, course: course, sidebarVisible: sidebarVisible),
                   ),
                   if (layout.note && note != null)
                     SizedBox(
@@ -197,6 +162,19 @@ class _TimerScreenState extends State<TimerScreen> {
     );
   }
 }
+
+/// Contenu du disque pour l'état courant des moteurs.
+class _DiscView {
+  final String digits;
+  final String label;
+  final double progress;
+  final DiscPhase phase;
+  final String? startPlanet;
+  final String? endPlanet;
+  const _DiscView(this.digits, this.label, this.progress, this.phase, {this.startPlanet, this.endPlanet});
+}
+
+String _hhmm(DateTime d) => '${pad2(d.hour)}:${pad2(d.minute)}';
 
 /// Emplacement des cartes de motivation sous les commandes (vide pour l'instant).
 class _MotivationCards extends StatelessWidget {
@@ -327,7 +305,7 @@ class _ModePill extends StatelessWidget {
       return Semantics(
         button: true,
         selected: selected,
-        enabled: !busy || selected,
+        enabled: enabled,
         child: InkWell(
           borderRadius: BorderRadius.circular(999),
           onTap: enabled ? () => c.setMode(m) : null,
@@ -472,7 +450,8 @@ class _Controls extends StatelessWidget {
     final courseId = course?.id;
 
     // Bouton secondaire (gauche) et bouton principal : (icône, info-bulle, action).
-    final (IconData, String, VoidCallback?) side;
+    // null : emplacement vide (Flow Zone hors travail).
+    final (IconData, String, VoidCallback?)? side;
     final (IconData, String, VoidCallback?) main;
     if (c.mode == TimerMode.pomodoro) {
       side = (Icons.skip_next, 'Passer', p.isRunning ? c.skipPomodoroPhase : null);
@@ -491,7 +470,7 @@ class _Controls extends StatelessWidget {
         _ => (p.paused ? Icons.play_arrow : Icons.pause, p.paused ? 'Reprendre' : 'Pause', c.togglePomodoroPause),
       };
     } else {
-      side = f.phase == FlowPhase.working ? (Icons.stop, 'Arrêter', c.stopFlow) : (Icons.skip_next, 'Passer', null);
+      side = f.phase == FlowPhase.working ? (Icons.stop, 'Arrêter', c.stopFlow) : null;
       main = switch (f.phase) {
         FlowPhase.working => (
             f.paused ? Icons.play_arrow : Icons.pause,
@@ -511,7 +490,10 @@ class _Controls extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            _RoundButton(size: 56, icon: side.$1, tooltip: side.$2, onPressed: side.$3),
+            if (side == null)
+              const SizedBox.square(dimension: 56)
+            else
+              _RoundButton(size: 56, icon: side.$1, tooltip: side.$2, onPressed: side.$3),
             const SizedBox(width: 24),
             _RoundButton(size: 80, icon: main.$1, tooltip: main.$2, onPressed: main.$3, primary: true),
             const SizedBox(width: 24),

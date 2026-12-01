@@ -17,6 +17,9 @@ class FlowEngine {
   /// Début de la séance (sert à dater l'enregistrement).
   DateTime? _startedAt;
 
+  /// Début de la séance en cours (lecture seule, pour l'affichage).
+  DateTime? get startedAt => _startedAt;
+
   /// Temps de travail effectif : cumul avant la pause en cours + segment actif depuis `_segmentStart`.
   int _elapsedBeforeMs = 0;
   DateTime? _segmentStart;
