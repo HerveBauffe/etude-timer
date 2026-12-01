@@ -269,11 +269,7 @@ class _Header extends StatelessWidget {
             ],
           ]),
           Row(children: [
-            Container(
-              width: 16,
-              height: 16,
-              decoration: BoxDecoration(color: courseColor(course.id), shape: BoxShape.circle),
-            ),
+            courseDot(course.id, size: 16),
             const SizedBox(width: 10),
             Flexible(
               child: Text(

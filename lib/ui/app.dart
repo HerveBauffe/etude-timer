@@ -319,11 +319,7 @@ class _CoursePill extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (course != null) ...[
-                Container(
-                  width: 12,
-                  height: 12,
-                  decoration: BoxDecoration(color: courseColor(course.id), shape: BoxShape.circle),
-                ),
+                courseDot(course.id, size: 12),
                 const SizedBox(width: 10),
               ],
               Flexible(

@@ -282,12 +282,7 @@ class _StatsScreenState extends State<StatsScreen> {
             Expanded(
               flex: 5,
               child: Row(children: [
-                Container(
-                  key: ValueKey('dot-${r.course.id}'),
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(color: courseColor(r.course.id), shape: BoxShape.circle),
-                ),
+                courseDot(r.course.id, size: 10, key: ValueKey('dot-${r.course.id}')),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(

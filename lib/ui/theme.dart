@@ -182,8 +182,10 @@ const List<Color> _courseColors = [
 /// Couleur stable d'un cours (identique sur tous les appareils).
 Color courseColor(String courseId) => _courseColors[courseColorIndex(courseId)];
 
-/// Pastille de la couleur d'un cours, placée devant son nom.
-Widget courseDot(String courseId, {double size = 8}) => Container(
+/// Pastille de la couleur d'un cours, placée devant son nom (seule façon de dessiner une pastille
+/// de cours dans l'interface).
+Widget courseDot(String courseId, {double size = 8, Key? key}) => Container(
+      key: key,
       width: size,
       height: size,
       decoration: BoxDecoration(color: courseColor(courseId), shape: BoxShape.circle),

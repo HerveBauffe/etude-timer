@@ -323,7 +323,7 @@ class _ExamCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(children: [
-                Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                courseDot(e.exam.courseId, size: 10),
                 const SizedBox(width: 8),
                 Expanded(child: Text(name, style: _headline(g), maxLines: 1, overflow: TextOverflow.ellipsis)),
               ]),

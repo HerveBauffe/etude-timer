@@ -386,11 +386,7 @@ class RecentCourseChip extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(color: courseColor(id), shape: BoxShape.circle),
-                ),
+                courseDot(id, size: 10),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
@@ -456,11 +452,7 @@ class _CourseRow extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               child: Row(
                 children: [
-                  Container(
-                    width: 12,
-                    height: 12,
-                    decoration: BoxDecoration(color: courseColor(course.id), shape: BoxShape.circle),
-                  ),
+                  courseDot(course.id, size: 12),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(

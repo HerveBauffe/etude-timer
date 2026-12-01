@@ -37,4 +37,13 @@ void main() {
       expect(ratio, greaterThanOrEqualTo(4.5), reason: '$b');
     }
   });
+
+  test('courseDot : couleur du cours, taille et clé', () {
+    const k = ValueKey('dot');
+    final dot = courseDot('abc', size: 12, key: k) as Container;
+    expect(dot.key, k);
+    expect((dot.decoration as BoxDecoration).color, courseColor('abc'));
+    expect((dot.decoration as BoxDecoration).shape, BoxShape.circle);
+    expect(dot.constraints, const BoxConstraints.tightFor(width: 12, height: 12));
+  });
 }
