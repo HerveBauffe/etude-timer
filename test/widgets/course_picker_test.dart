@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:etude_timer/core/models.dart';
 import 'package:etude_timer/core/quadri.dart';
+import 'package:etude_timer/core/timetable.dart';
 import 'package:etude_timer/ui/controller.dart';
 import 'package:etude_timer/ui/fr_localizations.dart';
 import 'package:etude_timer/ui/screens/timer_screen.dart';
@@ -16,7 +17,7 @@ import '../helpers.dart';
 late Device _d;
 
 /// Données : Chimie (2 cours), Biologie (Anatomie II, Évaluation), avec des séances pour les récents.
-Future<AppController> _pump(WidgetTester t) async {
+Future<AppController> _pump(WidgetTester t, {bool withTimetable = false}) async {
   t.view.physicalSize = const Size(1280, 920);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
@@ -38,6 +39,17 @@ Future<AppController> _pump(WidgetTester t) async {
   }
   final c = buildTestController(_d);
   c.setQuadri(QuadriFilter.q1);
+  if (withTimetable) {
+    // Aujourd'hui (horloge de test : 23/10/2026) : deux cours de Chimie générale (lié) et un cours non lié.
+    s.setTimetableLink('CH1C', courseId: b.id);
+    TimetableEvent ev(String title, int h, String code) => TimetableEvent(
+        start: DateTime(2026, 10, 23, h).toUtc(), end: DateTime(2026, 10, 23, h + 2).toUtc(), title: title, code: code);
+    c.timetable = Timetable(fetchedAt: 'x', names: const {}, events: [
+      ev('Chimie – théorie', 8, 'CH1C'),
+      ev('Projet atelier', 11, 'XX3B'),
+      ev('Chimie – labo', 14, 'CH1C'),
+    ]);
+  }
   await t.pumpWidget(
     MaterialApp(
       theme: buildTheme(Brightness.dark),
@@ -233,6 +245,39 @@ void main() {
     await t.tap(find.text('Gérer les cours'));
     await t.pump();
     expect(c.view, AppView.courses);
+    await _end(t, c);
+  });
+
+  testWidgets("« Aujourd'hui » : un cours lié une seule fois, sélectionnable", (t) async {
+    final c = await _pump(t, withTimetable: true);
+    expect(find.text("Aujourd'hui"), findsOneWidget);
+    final id = _id(c, 'Chimie générale');
+    expect(find.byKey(ValueKey('today-$id')), findsOneWidget);
+    await t.tap(find.byKey(ValueKey('today-$id')));
+    await t.pump();
+    expect(c.activeCourseId, id);
+    await _end(t, c);
+  });
+
+  testWidgets("« Aujourd'hui » : cours non lié grisé, sans heure ni local", (t) async {
+    final c = await _pump(t, withTimetable: true);
+    expect(find.text('Projet atelier'), findsOneWidget);
+    expect(find.text('(non lié)'), findsOneWidget);
+    expect(find.textContaining('08:00'), findsNothing);
+    await _end(t, c);
+  });
+
+  testWidgets("« Aujourd'hui » masqué pendant une recherche", (t) async {
+    final c = await _pump(t, withTimetable: true);
+    await t.enterText(find.byType(TextField), 'chimie');
+    await t.pump();
+    expect(find.text("Aujourd'hui"), findsNothing);
+    await _end(t, c);
+  });
+
+  testWidgets("sans horaire : pas de section « Aujourd'hui »", (t) async {
+    final c = await _pump(t);
+    expect(find.text("Aujourd'hui"), findsNothing);
     await _end(t, c);
   });
 }

@@ -5,8 +5,10 @@ import '../../core/models.dart';
 import '../../core/motivation.dart';
 import '../../core/planning.dart';
 import '../../core/stats.dart';
+import '../../core/timetable.dart';
 import '../../core/util.dart';
 import '../controller.dart';
+import '../screens/timetable_links_screen.dart';
 import '../theme.dart';
 
 const _kExamDays = 30;
@@ -181,6 +183,8 @@ class _CoursePickerBodyState extends State<CoursePickerBody> {
           builder: (context, value, _) {
             final q = foldAccents(value.text.trim());
             final recents = recentCourseIds(d, listed);
+            // Cours d'aujourd'hui selon l'horaire ECAM (sans filtre de quadrimestre).
+            final today = q.isEmpty ? todayRows(c.timetable, d, now) : const <TodayRow>[];
             final active = _groups(listed, q, archived: false);
             final archived = _groups(listed, q, archived: true);
             // En recherche, les archives sont dépliées d'office.
@@ -204,6 +208,21 @@ class _CoursePickerBodyState extends State<CoursePickerBody> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                     children: [
+                      if (today.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(6, 8, 6, 4),
+                          child: Text("Aujourd'hui", style: TextStyle(fontSize: 13, color: g.muted)),
+                        ),
+                        for (final r in today)
+                          if (r.courseId case final id? when c.store.courseById(id) != null)
+                            KeyedSubtree(key: ValueKey('today-$id'), child: row(c.store.courseById(id)!))
+                          else
+                            _UnlinkedTodayRow(
+                              label: r.label,
+                              onTap: r.code == null ? null : () => TimetableLinksScreen.open(context, c, focusCode: r.code),
+                            ),
+                        const SizedBox(height: 4),
+                      ],
                       if (q.isEmpty && recents.isNotEmpty) ...[
                         Padding(
                           padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
@@ -281,6 +300,41 @@ class _CoursePickerBodyState extends State<CoursePickerBody> {
           },
         );
       },
+    );
+  }
+}
+
+/// Cours du jour non lié à un cours de l'appli : grisé ; ouvre l'écran de liaison s'il a un code.
+class _UnlinkedTodayRow extends StatelessWidget {
+  final String label;
+  final VoidCallback? onTap;
+  const _UnlinkedTodayRow({required this.label, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final g = GaletColors.of(context);
+    return InkWell(
+      borderRadius: BorderRadius.circular(22),
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          child: Row(children: [
+            Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: g.muted)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: g.muted)),
+            ),
+            const SizedBox(width: 8),
+            Text('(non lié)', style: TextStyle(fontSize: 13, color: g.muted)),
+          ]),
+        ),
+      ),
     );
   }
 }

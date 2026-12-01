@@ -194,6 +194,26 @@ already does it for the portable zip). Remove it to switch back to the default l
 Data format version is **3**. Files from the old Electron app (1.x) are no longer read: convert them
 once by hand before opening them with this app.
 
+## ECAM timetable
+
+Settings → **Horaire ECAM**: paste the ICS link of your ECAM timetable (the same one `ecam-sync` sends to
+Google Calendar). The link contains a personal token: it stays in `device.json` on this device, is never
+synced, never backed up and never shown in error messages. Paste it once on each device.
+
+- The app downloads the timetable at start-up, every 6 hours while it stays open, and on **Actualiser**.
+  The last copy is kept in `timetable.json` (local, not synced); a failed or empty download keeps it and
+  touches nothing.
+- **Lier les cours**: each course code found in the timetable (`TH2C`) is linked once to one of your
+  courses, used to create a new course (name and quadrimester suggested), or ignored. Links are synced.
+- **Exams** (`CODE:Name[ECRIT]` / `[ORAL]`) of linked codes become planning exams ("Thermo (écrit)"),
+  so they feed the countdown and the next-exam card. A new download updates their time; an exam that
+  disappears from the timetable is removed. An exam you edit by hand is left alone; an exam you delete
+  stays deleted. Past exams are never touched.
+- The course picker shows **Aujourd'hui**: today's courses from the timetable (ignored codes hidden,
+  unlinked ones greyed; tapping one opens the linking screen).
+- Update the app on every device before setting the link: an older build rewriting `data.json` would drop
+  the links and the import information.
+
 ## WebDAV sync
 
 Settings → WebDAV. For Nextcloud the URL looks like
