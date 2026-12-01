@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:etude_timer/ui/theme.dart';
@@ -45,5 +47,21 @@ void main() {
     expect((dot.decoration as BoxDecoration).color, courseColor('abc'));
     expect((dot.decoration as BoxDecoration).shape, BoxShape.circle);
     expect(dot.constraints, const BoxConstraints.tightFor(width: 12, height: 12));
+  });
+
+  // Disque crème : moins lumineux que le blanc, teinte chaude, texte toujours lisible.
+  test('disque crème, lisible', () {
+    double ratio(Color a, Color b) {
+      final l1 = a.computeLuminance(), l2 = b.computeLuminance();
+      return (math.max(l1, l2) + 0.05) / (math.min(l1, l2) + 0.05);
+    }
+
+    for (final g in [GaletColors.dark, GaletColors.light]) {
+      expect(g.disc, isNot(const Color(0xFFFFFFFF)));
+      expect(g.disc.r, greaterThan(g.disc.b)); // chaud
+      expect(ratio(g.disc, g.discInk), greaterThanOrEqualTo(7));
+      expect(ratio(g.disc, g.discLabel), greaterThanOrEqualTo(4.5));
+    }
+    expect(GaletColors.dark.disc.computeLuminance(), lessThan(0.8));
   });
 }
