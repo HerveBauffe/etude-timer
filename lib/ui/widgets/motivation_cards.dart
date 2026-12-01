@@ -347,15 +347,19 @@ class _ExamCard extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
+        // Pendant une session, le cours ne peut pas changer : ▶ désactivé, comme les puces récentes.
         Tooltip(
           message: 'Réviser $name',
-          child: Material(
-            color: g.selected,
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: () => c.selectCourse(e.exam.courseId),
-              child: SizedBox(width: 44, height: 44, child: Icon(Icons.play_arrow_rounded, color: g.ink)),
+          child: Opacity(
+            opacity: c.busy ? 0.5 : 1,
+            child: Material(
+              color: g.selected,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: c.busy ? null : () => c.selectCourse(e.exam.courseId),
+                child: SizedBox(width: 44, height: 44, child: Icon(Icons.play_arrow_rounded, color: g.ink)),
+              ),
             ),
           ),
         ),

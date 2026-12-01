@@ -36,7 +36,12 @@ Future<(AppController, Device)> _pump(WidgetTester t, {bool withData = true, boo
       DefaultWidgetsLocalizations.delegate,
       FrCupertinoDelegate(),
     ],
-    home: Scaffold(body: Center(child: MotivationCards(c: c, compact: compact))),
+    home: Scaffold(
+      body: ListenableBuilder(
+        listenable: c,
+        builder: (_, __) => Center(child: MotivationCards(c: c, compact: compact)),
+      ),
+    ),
   ));
   return (c, d);
 }
@@ -71,6 +76,21 @@ void main() {
     await t.pump();
     final b = d.store.data.courses.firstWhere((x) => x.name == 'Algèbre');
     expect(c.selectedCourseId, b.id);
+    await _end(t, c);
+  });
+
+  testWidgets('carte examen : ▶ désactivé pendant une session', (t) async {
+    final (c, d) = await _pump(t, exam: true);
+    final a = d.store.data.courses.firstWhere((x) => x.name == 'Analyse');
+    c.selectCourse(a.id);
+    c.startPomodoro();
+    await t.pump();
+    await t.tap(find.byTooltip('Réviser Algèbre'), warnIfMissed: false);
+    await t.pump();
+    expect(c.selectedCourseId, a.id);
+    final ink = t.widget<InkWell>(
+        find.descendant(of: find.byTooltip('Réviser Algèbre'), matching: find.byType(InkWell)));
+    expect(ink.onTap, isNull);
     await _end(t, c);
   });
 
