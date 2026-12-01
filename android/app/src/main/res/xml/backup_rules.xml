@@ -3,4 +3,5 @@
 <full-backup-content>
     <exclude domain="file" path="etude-timer/device.json"/>
     <exclude domain="file" path="etude-timer/session.json"/>
+    <exclude domain="file" path="etude-timer/timetable.json"/>
 </full-backup-content>

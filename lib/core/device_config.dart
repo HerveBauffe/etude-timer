@@ -56,6 +56,9 @@ class DeviceConfig {
   /// Filtre Q1 / Q2 / Q1+Q2 de la barre latérale (propre à cette machine) : 'q1' | 'q2' | 'both'.
   String quadriFilter = 'q1';
 
+  /// Lien ICS de l'horaire ECAM (contient un jeton personnel : jamais synchronisé). Vide = désactivé.
+  String ecamIcsUrl = '';
+
   DeviceConfig(this.paths);
 
   bool get exists => File(paths.deviceFile).existsSync();
@@ -70,6 +73,7 @@ class DeviceConfig {
         if (m['webdav'] is Map) webdav = WebdavConfig.fromJson((m['webdav'] as Map).cast<String, Object?>());
         lastSyncedAt = m['lastSyncedAt'] is String ? m['lastSyncedAt'] as String : null;
         if (m['quadriFilter'] is String) quadriFilter = m['quadriFilter'] as String;
+        if (m['ecamIcsUrl'] is String) ecamIcsUrl = m['ecamIcsUrl'] as String;
       }
     } catch (_) {
       // fichier illisible : on repart d'une config vide, sans rien casser
@@ -80,7 +84,7 @@ class DeviceConfig {
     Directory(paths.bootstrapDir).createSync(recursive: true);
     final tmp = File('${paths.deviceFile}.tmp');
     final text =
-        const JsonEncoder.withIndent('  ').convert({'webdav': webdav.toJson(), 'lastSyncedAt': lastSyncedAt, 'quadriFilter': quadriFilter});
+        const JsonEncoder.withIndent('  ').convert({'webdav': webdav.toJson(), 'lastSyncedAt': lastSyncedAt, 'quadriFilter': quadriFilter, 'ecamIcsUrl': ecamIcsUrl});
     if (Platform.isLinux || Platform.isMacOS) {
       // Le mot de passe ne doit jamais être lisible par les autres utilisateurs, même un instant :
       // on crée le fichier temporaire vide, on le passe en 600, puis seulement on y écrit

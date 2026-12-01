@@ -18,6 +18,7 @@ class AppPaths {
   static const String locationFileName = 'location.json';
   static const String deviceFileName = 'device.json';
   static const String sessionFileName = 'session.json';
+  static const String timetableFileName = 'timetable.json';
 
   final String bootstrapDir;
   final bool isPortable;
@@ -74,6 +75,9 @@ class AppPaths {
 
   /// Séance en cours (mobile) : permet de la retrouver si le système tue l'appli. Local à l'appareil.
   String get sessionFile => join(bootstrapDir, sessionFileName);
+
+  /// Dernier horaire ECAM téléchargé (cache). Local à l'appareil, jamais synchronisé ni sauvegardé.
+  String get timetableFile => join(bootstrapDir, timetableFileName);
   String dataFileIn(String dir) => join(dir, dataFileName);
 
   /// Dossier personnalisé nommé par `location.json` mais introuvable lors du dernier
