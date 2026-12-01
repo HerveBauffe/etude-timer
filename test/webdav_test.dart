@@ -18,6 +18,10 @@ class FakeDav {
   /// `false` : le serveur n'envoie pas d'ETag (et n'applique donc pas If-Match).
   bool sendEtag = true;
 
+  /// `true` : se comporte comme Apache + mod_deflate. Si le client accepte gzip, la réponse est
+  /// compressée et son ETag reçoit le suffixe `-gzip` ; If-Match est comparé à l'ETag réel.
+  bool apacheGzip = false;
+
   Future<void> start() async {
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen(_handle);
@@ -51,8 +55,14 @@ class FakeDav {
         }
       case 'GET':
         if (files.containsKey(path)) {
-          if (sendEtag) r.response.headers.set('ETag', '"${versions[path]}"');
-          r.response.write(files[path]);
+          final gzipped = apacheGzip && (r.headers.value('accept-encoding') ?? '').contains('gzip');
+          if (sendEtag) r.response.headers.set('ETag', gzipped ? '"${versions[path]}-gzip"' : '"${versions[path]}"');
+          if (gzipped) {
+            r.response.headers.set('Content-Encoding', 'gzip');
+            r.response.add(gzip.encode(utf8.encode(files[path]!)));
+          } else {
+            r.response.write(files[path]);
+          }
         } else {
           r.response.statusCode = 404;
         }
@@ -113,6 +123,17 @@ void main() {
       await c.write('v2', basedOn: f1);
       await expectLater(c.write('v3', basedOn: f1), throwsA(isA<RemotePreconditionFailed>()));
       expect((await c.read())!.text, equals('v2'));
+      await dav.stop();
+    });
+
+    test('Apache + gzip (ETag suffixé « -gzip ») : la mise à jour passe', () async {
+      dav.apacheGzip = true;
+      final c = WebDavClient(cfg);
+      await c.write('v1');
+      final f1 = await c.read();
+      expect(f1!.text, 'v1');
+      await c.write('v2', basedOn: f1);
+      expect(dav.files['/dav/EtudeTimer/sub/data.json'], 'v2');
       await dav.stop();
     });
 

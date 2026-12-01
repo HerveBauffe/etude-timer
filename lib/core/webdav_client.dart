@@ -103,6 +103,9 @@ class WebDavClient implements RemoteStorage {
       final req = await client.openUrl(method, uri).timeout(timeout);
       req.followRedirects = false;
       req.headers.set(HttpHeaders.authorizationHeader, _auth);
+      // Pas de compression : Apache (mod_deflate) suffixe alors l'ETag (« …-gzip ») et nginx le rend
+      // « faible » (W/…) ; renvoyé dans If-Match, il ne correspond jamais et chaque envoi est refusé (412).
+      req.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
       headers?.forEach(req.headers.set);
       if (body != null) {
         req.headers.contentLength = body.length;
