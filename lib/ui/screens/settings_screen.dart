@@ -6,7 +6,6 @@ import '../../core/device_config.dart';
 import '../../core/formatting.dart';
 import '../controller.dart';
 import '../layout.dart';
-import '../theme.dart';
 import '../widgets/dialogs.dart';
 
 const String appVersion = '2.3.2';
@@ -197,10 +196,9 @@ class _AppearanceSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = c.store.data.settings;
-    final scheme = Theme.of(context).colorScheme;
     return _Section(
       title: 'Apparence',
-      subtitle: 'Material You. Ces réglages sont synchronisés entre tes machines.',
+      subtitle: 'Ces réglages sont synchronisés entre tes machines.',
       children: [
         SegmentedButton<String>(
           showSelectedIcon: false,
@@ -212,18 +210,6 @@ class _AppearanceSection extends StatelessWidget {
           selected: {s.themeMode},
           onSelectionChanged: (v) => c.store.updateSettings((x) => x.themeMode = v.first),
         ),
-        const SizedBox(height: 16),
-        Text('Palette', style: Theme.of(context).textTheme.labelLarge),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final p in appPalettes)
-            ChoiceChip(
-              selected: s.palette == p.id,
-              avatar: CircleAvatar(backgroundColor: p.monochrome ? scheme.onSurface : p.seed, radius: 8),
-              label: Text(p.label),
-              onSelected: (_) => c.store.updateSettings((x) => x.palette = p.id),
-            ),
-        ]),
       ],
     );
   }

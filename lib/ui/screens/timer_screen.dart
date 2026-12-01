@@ -314,7 +314,7 @@ class _PomodoroRing extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(digits, style: timerDigitsStyle(context, size: digits.length > 5 ? 54 : 64)),
+          Text(digits, style: legacyTimerDigitsStyle(context, size: digits.length > 5 ? 54 : 64)),
           const SizedBox(height: 4),
           Text(label, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
           if (chip != null) ...[
@@ -397,7 +397,7 @@ class _FlowCore extends StatelessWidget {
             return TimerRing(
               progress: progress,
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(digits, style: timerDigitsStyle(context, size: digits.length > 5 ? 54 : 64)),
+                Text(digits, style: legacyTimerDigitsStyle(context, size: digits.length > 5 ? 54 : 64)),
                 const SizedBox(height: 4),
                 Text(label, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
               ]),
@@ -443,7 +443,7 @@ class _FlowReviewState extends State<_FlowReview> {
           children: [
             Text('Séance terminée', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
-            Text(formatHMS(secs), style: timerDigitsStyle(context, size: 48)),
+            Text(formatHMS(secs), style: legacyTimerDigitsStyle(context, size: 48)),
             Text('de travail', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
             const SizedBox(height: 8),
             Text('+ ${formatHMS(earned)} de pause méritée ($pct %)', style: Theme.of(context).textTheme.titleSmall),

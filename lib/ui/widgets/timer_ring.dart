@@ -101,8 +101,8 @@ class _RingPainter extends CustomPainter {
       o.progress != progress || o.track != track || o.bar != bar || o.overtime != overtime;
 }
 
-/// Style des chiffres du minuteur.
-TextStyle timerDigitsStyle(BuildContext context, {double size = 64}) => TextStyle(
+/// Ancien style des chiffres (transitoire, remplacé par `timerDigitsStyle` du thème dans les tâches suivantes).
+TextStyle legacyTimerDigitsStyle(BuildContext context, {double size = 64}) => TextStyle(
       fontSize: size,
       fontWeight: FontWeight.w300,
       letterSpacing: -1,

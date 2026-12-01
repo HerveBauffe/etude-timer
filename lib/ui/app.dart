@@ -27,8 +27,8 @@ class EtudeTimerApp extends StatelessWidget {
         return MaterialApp(
           title: 'Étude Timer',
           debugShowCheckedModeBanner: false,
-          theme: buildTheme(s.palette, Brightness.light),
-          darkTheme: buildTheme(s.palette, Brightness.dark),
+          theme: buildTheme(Brightness.light),
+          darkTheme: buildTheme(Brightness.dark),
           themeMode: themeModeFrom(s.themeMode),
           locale: const Locale('fr'),
           supportedLocales: const [Locale('fr')],
