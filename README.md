@@ -23,8 +23,8 @@ of 1.1.0 are kept; existing `data.json` files are read as-is.
 - **Timer tab**: a large timer disc (digits in Fraunces) with small "planet" bubbles for the pebbles of
   the day and an overtime halo once the Pomodoro target is passed. The disc shrinks gracefully with the
   window: motivation cards, then the note and planets, then the disc scales down, and finally only the
-  disc remains (tap it to pause). On desktop the course panel shows from 1000 dp, a narrow rail from
-  720 dp and a drawer below that.
+  disc remains (tap it to pause). On desktop the course panel shows from 1000 px, a narrow rail from
+  720 px and a drawer below that.
 - **Course selection**: a searchable course picker (**Ctrl+K**) with your recent courses (**Alt+1 … Alt+3**
   pick the first three). Each course has its own colour, derived from the course id, so it is the same
   on every device. On phones the course pill and the recents live in the top bar. The history is under
@@ -32,6 +32,7 @@ of 1.1.0 are kept; existing `data.json` files are read as-is.
 - **Motivation cards**: three cards on the timer screen. *Weekly pebbles* compares your week to a weekly
   goal; *streak* counts consecutive days reaching a daily minimum; *next exam* shows progress toward the
   next exam. The weekly goal and the daily minimum are two settings, synced like the other settings.
+- **Statistics tab**: only recoloured for the Galet theme; same sections, same order.
 - **Theme**: dark (default), light or system. The bundled fonts are Fraunces (timer digits), Bricolage
   Grotesque (titles) and Atkinson Hyperlegible Next (body text).
 - **Planning**: calendar with **month** and **week** views. A **revision** has a title, a course and an
@@ -66,8 +67,10 @@ The same code base builds for Android. The layout adapts to the screen:
 | Width | Layout |
 |---|---|
 | < 600 dp (phone) | top bar with the course pill (opens the course picker), recents, the **Q1 / Q2 / Q1+Q2** toggle and the sync button, **bottom navigation bar**; compact month calendar (dots + list of the selected day) |
-| 600–900 dp (tablet portrait) | side navigation bar like on desktop; course picker as a sheet |
-| ≥ 900 dp (tablet landscape) | same as desktop: side bar + course panel next to the timer (the timer screen itself shrinks by width, see Timer tab) |
+| 600–900 dp (tablet portrait) | side navigation bar like on desktop; course picker as a sheet (no course panel below 900 dp) |
+| ≥ 900 dp (tablet landscape) | side bar + course panel next to the timer (the timer screen itself shrinks by width, see Timer tab) |
+
+On **desktop windows** the thresholds differ: the course panel shows from 1000 px, a narrow rail from 720 px, and a drawer below that (no bottom bar).
 
 - Data lives in the app's private storage; there is no folder picker, **the way to move data between
   devices is the WebDAV sync** (same server + same file path as on the computer: the `data.json` format is
@@ -234,7 +237,7 @@ flutter test
 They cover the store (including reading a 1.x `data.json`), sync/merge (two simulated machines with an
 in-memory server, plans included), the WebDAV client (against a local fake server), Pomodoro/Flow state
 machines (fake clock), statistics (including per-course totals), blocus, the quadrimester filter and
-legacy migration, the planning calendar, the single-instance lock, the background-session logic (notification plan, alarms, restore, headless Pause/Resume) and the Android project patch (about 150 tests).
+legacy migration, the planning calendar, the single-instance lock, the background-session logic (notification plan, alarms, restore, headless Pause/Resume) and the Android project patch (about 270 tests).
 
 ## Project layout
 
