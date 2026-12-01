@@ -150,7 +150,8 @@ void main() {
   testWidgets('badge d\'examen J‑N pour un examen dans les 30 jours', (t) async {
     final c = await _pump(t);
     final id = _id(c, 'Anatomie II');
-    final d = DateTime.now().add(const Duration(days: 5));
+    // Le sélecteur suit l'horloge de l'appli (FakeClock), pas DateTime.now().
+    final d = _d.store.now().add(const Duration(days: 5));
     _d.store.addPlan(
       kind: PlanKind.exam,
       title: 'Examen',
@@ -205,6 +206,33 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
     expect(t.widget<EditableText>(find.byType(EditableText)).focusNode.hasPrimaryFocus, isTrue);
+    await _end(t, c);
+  });
+
+  testWidgets("temps d'aujourd'hui selon l'horloge de l'appli", (t) async {
+    final c = await _pump(t);
+    final now = _d.store.now();
+    final st = DateTime(now.year, now.month, now.day, 8);
+    _d.store.addSession(
+        courseId: _id(c, 'Chimie organique'), start: st, end: st.add(const Duration(minutes: 45)), mode: 'pomodoro');
+    await t.pump();
+    expect(find.text('45 min'), findsOneWidget);
+    await _end(t, c);
+  });
+
+  testWidgets('aucun cours : message et bouton « Gérer les cours » vers l\'onglet Cours', (t) async {
+    t.view.physicalSize = const Size(1280, 920);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final c = buildTestController(Device.create(FakeClock()));
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.dark),
+      home: Scaffold(body: Row(children: [CoursePickerPanel(c: c)])),
+    ));
+    expect(find.textContaining('Aucun cours en'), findsOneWidget);
+    await t.tap(find.text('Gérer les cours'));
+    await t.pump();
+    expect(c.view, AppView.courses);
     await _end(t, c);
   });
 }

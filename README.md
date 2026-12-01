@@ -20,10 +20,10 @@ of 1.1.0 are kept; existing `data.json` files are read as-is.
   is remembered per computer (`device.json`).
 - **Courses tab**: manage and reorganize folders, UEs and courses (create, rename, change a course's
   quadrimester, move a course to another UE, archive, delete, "Study this course").
-- **Timer tab**: a large timer disc (digits in Fraunces) with small "planet" bubbles for the pebbles of
-  the day and an overtime halo once the Pomodoro target is passed. The disc shrinks gracefully with the
-  window: motivation cards, then the note and planets, then the disc scales down, and finally only the
-  disc remains (tap it to pause). On desktop the course panel shows from 1000 px, a narrow rail from
+- **Timer tab**: a large timer disc (digits in Fraunces) with two small "planet" bubbles showing when
+  the current phase started and when it is planned to end, and an overtime halo once the Pomodoro
+  target is passed. The disc shrinks gracefully with the window: motivation cards, then the note and
+  planets, then the disc scales down, and finally only the disc remains (tap it to pause). On desktop the course panel shows from 1000 px, a narrow rail from
   720 px and a drawer below that.
 - **Course selection**: a searchable course picker (**Ctrl+K**) with your recent courses (**Alt+1 … Alt+3**
   pick the first three). Each course has its own colour, derived from the course id, so it is the same

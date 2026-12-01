@@ -52,7 +52,6 @@ class CoursePickerShortcuts extends StatelessWidget {
   }
 }
 
-/// Cours listés : ceux du filtre de quadrimestre, plus le cours actif même s'il est masqué.
 /// Cours listés par le sélecteur : ceux du filtre, plus le cours actif même masqué par le filtre.
 Set<String> pickerListedIds(AppController c) {
   final ids = {...c.visibleIds};
@@ -163,12 +162,13 @@ class _CoursePickerBodyState extends State<CoursePickerBody> {
       builder: (context, _) {
         final d = c.store.data;
         final listed = pickerListedIds(c);
-        final today = dateKey(DateTime.now());
+        // Horloge de l'appli (injectable), comme les cartes de motivation.
+        final now = c.store.now();
+        final today = dateKey(now);
         final todaySecs = <String, int>{};
         for (final s in workSessions(d)) {
           if (s.date == today) todaySecs[s.courseId] = (todaySecs[s.courseId] ?? 0) + s.seconds;
         }
-        final now = DateTime.now();
         final examDays = <String, int>{};
         for (final id in listed) {
           final e = nextExam(d, now, courseIds: {id});
@@ -229,9 +229,26 @@ class _CoursePickerBodyState extends State<CoursePickerBody> {
                       if (active.isEmpty && archived.isEmpty)
                         Padding(
                           padding: const EdgeInsets.all(16),
-                          child: Text(
-                            q.isEmpty ? 'Aucun cours en ${c.quadri.label} pour le moment.' : 'Aucun cours trouvé.',
-                            style: TextStyle(fontSize: 15, color: g.muted),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                q.isEmpty ? 'Aucun cours en ${c.quadri.label} pour le moment.' : 'Aucun cours trouvé.',
+                                style: TextStyle(fontSize: 15, color: g.muted),
+                              ),
+                              // Aucun cours listé : raccourci vers l'onglet Cours (ferme la feuille).
+                              if (q.isEmpty) ...[
+                                const SizedBox(height: 12),
+                                FilledButton.tonalIcon(
+                                  onPressed: () {
+                                    c.setView(AppView.courses);
+                                    widget.onSelected?.call();
+                                  },
+                                  icon: const Icon(Icons.school_outlined, size: 18),
+                                  label: const Text('Gérer les cours'),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                       for (final (u, cs) in active) ...[_UeHeading(u.name), for (final x in cs) row(x)],
