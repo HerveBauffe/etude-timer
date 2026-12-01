@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
@@ -13,4 +14,156 @@ const double compactBreakpoint = 600;
 const double wideBreakpoint = 900;
 
 /// Largeur de la fenêtre entière (pas de la zone de contenu).
-bool isCompactWidth(BuildContext context) => MediaQuery.sizeOf(context).width < compactBreakpoint;
+bool isCompactWidth(BuildContext context) =>
+    MediaQuery.sizeOf(context).width < compactBreakpoint;
+
+/// Largeur à partir de laquelle le rail de navigation latéral apparaît sur desktop.
+const double railBreakpoint = 720;
+
+/// Largeur à partir de laquelle le panneau des cours apparaît à côté du rail sur desktop.
+const double desktopPanelBreakpoint = 1000;
+
+/// Éléments de l'interface de l'écran principal visibles pour une taille donnée.
+class ShellLayout {
+  const ShellLayout({
+    required this.bottomNav,
+    required this.rail,
+    required this.coursePanel,
+  });
+
+  /// Barre de navigation en bas (téléphone uniquement).
+  final bool bottomNav;
+
+  /// Rail de navigation latéral.
+  final bool rail;
+
+  /// Panneau des cours à côté de la zone de contenu.
+  final bool coursePanel;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ShellLayout &&
+      other.bottomNav == bottomNav &&
+      other.rail == rail &&
+      other.coursePanel == coursePanel;
+
+  @override
+  int get hashCode => Object.hash(bottomNav, rail, coursePanel);
+
+  @override
+  String toString() =>
+      'ShellLayout(bottomNav: $bottomNav, rail: $rail, coursePanel: $coursePanel)';
+}
+
+/// Calcule la disposition de l'interface selon la largeur de la fenêtre.
+///
+/// Mobile : barre du bas sous 600 dp, rail entre 600 et 900 dp, rail et panneau à partir de 900 dp.
+/// Desktop : rail à partir de 720 dp, panneau à partir de 1000 dp, jamais de barre du bas.
+ShellLayout shellLayoutFor(double windowWidth, {required bool mobile}) {
+  if (mobile) {
+    if (windowWidth < compactBreakpoint) {
+      return const ShellLayout(
+        bottomNav: true,
+        rail: false,
+        coursePanel: false,
+      );
+    }
+    return ShellLayout(
+      bottomNav: false,
+      rail: true,
+      coursePanel: windowWidth >= wideBreakpoint,
+    );
+  }
+  return ShellLayout(
+    bottomNav: false,
+    rail: windowWidth >= railBreakpoint,
+    coursePanel: windowWidth >= desktopPanelBreakpoint,
+  );
+}
+
+// Hauteurs fixes de l'écran minuteur, utilisées pour dimensionner le disque.
+
+/// Disque maximal (dp).
+const double kDiscMax = 420;
+
+/// Disque minimal (dp), sauf si la zone est plus petite.
+const double kDiscMin = 160;
+
+/// En-tête avec note affichée.
+const double kHeaderTall = 150;
+
+/// En-tête sans note.
+const double kHeaderShort = 70;
+
+/// Hauteur des commandes (boutons) sous le disque.
+const double kControlsHeight = 114;
+
+/// Hauteur de la rangée de cartes de statistiques.
+const double kCardsHeight = 128;
+
+/// Éléments de l'écran minuteur visibles pour une zone donnée, et taille du disque.
+class TimerLayout {
+  const TimerLayout({
+    required this.cards,
+    required this.note,
+    required this.planets,
+    required this.chrome,
+    required this.discSize,
+  });
+
+  /// Rangée de cartes de statistiques.
+  final bool cards;
+
+  /// Note de l'utilisateur dans l'en-tête.
+  final bool note;
+
+  /// Planètes décoratives autour du disque.
+  final bool planets;
+
+  /// En-tête et commandes.
+  final bool chrome;
+
+  /// Diamètre du disque (dp), jamais plus grand que la zone.
+  final double discSize;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TimerLayout &&
+      other.cards == cards &&
+      other.note == note &&
+      other.planets == planets &&
+      other.chrome == chrome &&
+      other.discSize == discSize;
+
+  @override
+  int get hashCode => Object.hash(cards, note, planets, chrome, discSize);
+
+  @override
+  String toString() =>
+      'TimerLayout(cards: $cards, note: $note, planets: $planets, chrome: $chrome, discSize: $discSize)';
+}
+
+/// Calcule les éléments visibles de l'écran minuteur et la taille du disque pour [area].
+TimerLayout timerLayoutFor(Size area, {required bool hasNote}) {
+  final w = area.width;
+  final h = area.height;
+  final cards = h >= 800;
+  final note = h >= 660;
+  final planets = note;
+  final chrome = h >= 440;
+  final header = !chrome ? 0.0 : (note && hasNote ? kHeaderTall : kHeaderShort);
+  final available =
+      h - header - (chrome ? kControlsHeight : 0) - (cards ? kCardsHeight : 0);
+  // Le disque ne dépasse jamais la zone, même si cela passe sous kDiscMin.
+  final discSize = math
+      .min(math.min(kDiscMax, w), available)
+      .clamp(math.min(math.min(kDiscMin, w), h), kDiscMax)
+      .toDouble();
+  return TimerLayout(
+    cards: cards,
+    note: note,
+    planets: planets,
+    chrome: chrome,
+    discSize: discSize,
+  );
+}
