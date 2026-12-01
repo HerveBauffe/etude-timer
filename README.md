@@ -151,6 +151,7 @@ sample widget test and runs `flutter pub get`.
 
 ```bash
 ./scripts/build_linux.sh                                              # Linux  → dist/*.tar.gz
+./scripts/build_rpm.sh                                               # Fedora → dist/*.rpm (installs to /opt/etude-timer, menu entry + icon)
 powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1    # Windows → dist\*.zip (portable)
 ```
 

@@ -16,6 +16,7 @@ flutter test                      # all tests (~270, mostly lib/core)
 flutter test test/sync_test.dart  # one file
 flutter test test/sync_test.dart --name "tombstone"   # tests whose name matches
 ./scripts/build_linux.sh          # → dist/EtudeTimer-linux-x64.tar.gz
+./scripts/build_rpm.sh            # → dist/etude-timer-<version>.x86_64.rpm (installs to /opt/etude-timer; needs rpm-build)
 ./scripts/build_android.sh [--aab]  # builds APKs per ABI → dist/
 python3 tool/make_icons.py        # regenerate every app icon (Android, Windows .ico, Linux PNG) from one drawing (needs Pillow)
 ```
