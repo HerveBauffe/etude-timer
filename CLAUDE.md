@@ -18,6 +18,7 @@ flutter test test/sync_test.dart --name "tombstone"   # tests whose name matches
 ./scripts/build_linux.sh          # → dist/EtudeTimer-linux-x64.tar.gz
 ./scripts/build_android.sh [--aab]  # re-applies tool/patch_android.dart, then builds APKs per ABI → dist/
 dart tool/patch_android.dart .    # idempotent patch of android/ (permissions, notif service, backup rules, desugaring, icon keep rule)
+python3 tool/make_icons.py        # regenerate every app icon (Android, Windows .ico, Linux PNG) from one drawing (needs Pillow)
 ```
 
 Windows uses the matching `scripts/*.ps1`. The installer script is `installer/etude_timer.iss` (Inno Setup).

@@ -163,6 +163,15 @@ powershell -ExecutionPolicy Bypass -File scripts\build_windows.ps1    # Windows 
 Both scripts print the real size of the build folder and of the archive. An optional Windows installer
 script for [Inno Setup](https://jrsoftware.org/isinfo.php) is in `installer/etude_timer.iss`.
 
+**Linux menu and dock icon.** The window shows the app icon on X11. On Wayland (GNOME, KDE…) the dock
+takes the icon from a desktop entry instead: run `./install-desktop-entry.sh` once from the unpacked
+folder (it only writes to `~/.local/share`; run it again if you move the folder).
+
+**App icon.** All icons (Android legacy + adaptive + monochrome, Windows `.ico`, Linux PNG) are drawn by
+`python3 tool/make_icons.py` (needs Pillow) from one design: the timer disc with its ember arc on a dark
+tile with a light rim, so it stays visible on light and dark backgrounds. Edit the script and re-run it
+to change the icon.
+
 **About size.** Flutter always ships its engine (a native library plus the ICU data file), so the
 unpacked folder will not be as tiny as a native app. The app code itself is small: only three plugins
 (`window_manager`, `file_selector`, `path_provider`), no `flutter_localizations` (French strings are a hand-written
