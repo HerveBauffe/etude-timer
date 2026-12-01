@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/course_colors.dart';
+
 /// Familles de polices embarquées (assets/fonts, licence OFL).
 const kDigitsFont = 'Fraunces';
 const kTitleFont = 'Bricolage Grotesque';
@@ -156,6 +158,21 @@ TextStyle timerDigitsStyle(BuildContext c, {double size = 86}) => TextStyle(
       color: GaletColors.of(c).discInk,
       height: 1,
     );
+
+/// Les 8 teintes de cours, dans l'ordre de [courseColorIndex].
+const List<Color> _courseColors = [
+  Color(0xFFB9A4F2),
+  Color(0xFF8DB0F5),
+  Color(0xFFF0B47D),
+  Color(0xFF93D3AE),
+  Color(0xFFE3D27A),
+  Color(0xFF7FC8D6),
+  Color(0xFFE9A0A0),
+  Color(0xFFC7B8A0),
+];
+
+/// Couleur stable d'un cours (identique sur tous les appareils).
+Color courseColor(String courseId) => _courseColors[courseColorIndex(courseId)];
 
 final Map<Brightness, ThemeData> _themeCache = {};
 
