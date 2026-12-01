@@ -12,6 +12,7 @@ import '../layout.dart';
 import '../theme.dart';
 import '../widgets/course_picker.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/motivation_cards.dart';
 import '../widgets/timer_disc.dart';
 
 /// Écran du minuteur « Galet » : en-tête, note de reprise, disque, points du cycle, commandes et
@@ -165,7 +166,8 @@ class TimerScreen extends StatelessWidget {
                   disc,
                   SizedBox(height: kControlsHeight, child: _Controls(c: c, course: course)),
                   const Spacer(),
-                  if (layout.cards) const SizedBox(height: kCardsHeight, child: _MotivationCards()),
+                  if (layout.cards)
+                    SizedBox(height: kCardsHeight, child: MotivationCards(c: c, compact: isCompactWidth(context))),
                 ],
               ),
             ),
@@ -188,14 +190,6 @@ class _DiscView {
 }
 
 String _hhmm(DateTime d) => '${pad2(d.hour)}:${pad2(d.minute)}';
-
-/// Emplacement des cartes de motivation sous les commandes (vide pour l'instant).
-class _MotivationCards extends StatelessWidget {
-  const _MotivationCards();
-
-  @override
-  Widget build(BuildContext context) => const SizedBox.shrink();
-}
 
 // ───────────────────────── En-tête ─────────────────────────
 
