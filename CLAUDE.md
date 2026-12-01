@@ -9,15 +9,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-./scripts/bootstrap.sh            # run `flutter create` for the platforms, pub get, patch android/ (pass --no-ndk if the NDK install fails)
+./scripts/bootstrap.sh            # run `flutter create` (fills missing platform files only) and pub get
 flutter run -d linux              # desktop dev run (or -d windows, or a connected Android device)
 flutter analyze                   # strict analyzer + lints from analysis_options.yaml
 flutter test                      # all tests (~270, mostly lib/core)
 flutter test test/sync_test.dart  # one file
 flutter test test/sync_test.dart --name "tombstone"   # tests whose name matches
 ./scripts/build_linux.sh          # → dist/EtudeTimer-linux-x64.tar.gz
-./scripts/build_android.sh [--aab]  # re-applies tool/patch_android.dart, then builds APKs per ABI → dist/
-dart tool/patch_android.dart .    # idempotent patch of android/ (permissions, notif service, backup rules, desugaring, icon keep rule)
+./scripts/build_android.sh [--aab]  # builds APKs per ABI → dist/
 python3 tool/make_icons.py        # regenerate every app icon (Android, Windows .ico, Linux PNG) from one drawing (needs Pillow)
 ```
 
@@ -47,5 +46,5 @@ Three layers under `lib/`:
 - Fonts are allowed as assets (Fraunces, Bricolage Grotesque, Atkinson Hyperlegible Next, OFL, in `assets/fonts/`; no `google_fonts` package). Measured size cost: about +0.5 MB archive on Linux.
 - No hex colours outside `lib/ui/theme.dart`: use `GaletColors` (`Theme.of(context).extension<GaletColors>()`) and `courseColor(...)`. `Settings.palette` is kept in `data.json` for compatibility only; it no longer drives the theme.
 - Breaks are never recorded as study time. Only work sessions count in stats.
-- Tests use `test/helpers.dart` (`FakeClock`, `Device.create` with a temporary data dir). `test/android_test.dart` imports `tool/patch_android.dart` directly.
-- The platform folders (`android/`, `linux/`, `windows/`) are now tracked in git, although the README says they are generated. Changes to the Android manifest or Gradle setup belong in `tool/patch_android.dart` so they survive a re-bootstrap. The Android namespace/applicationId is `be.etudetimer.etude_timer` (changed from `com.example.etude_timer`; an old install is a different app).
+- Tests use `test/helpers.dart` (`FakeClock`, `Device.create` with a temporary data dir).
+- The platform folders (`android/`, `linux/`, `windows/`) are tracked in git. Changes to the Android manifest, Gradle setup or backup rules are made directly in `android/` (the old `tool/patch_android.dart` was removed on 2026-12-01). The Android namespace/applicationId is `be.etudetimer.etude_timer` (changed from `com.example.etude_timer`; an old install is a different app).

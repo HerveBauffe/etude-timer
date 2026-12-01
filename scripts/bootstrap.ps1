@@ -1,4 +1,4 @@
-# Génère les dossiers de plate-forme (windows/, linux/, android/), adapte le projet Android puis installe les dépendances.
+# Complète les dossiers de plate-forme (versionnés : `flutter create` n'ajoute que les fichiers manquants) puis installe les dépendances.
 # À lancer UNE fois :  powershell -ExecutionPolicy Bypass -File scripts\bootstrap.ps1
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
@@ -13,8 +13,5 @@ if ($LASTEXITCODE -ne 0) { Write-Error "flutter create a echoue." }
 Remove-Item -Force -ErrorAction SilentlyContinue test\widget_test.dart
 flutter pub get
 if ($LASTEXITCODE -ne 0) { Write-Error "flutter pub get a echoue." }
-# Sans cette etape, l'APK release n'a pas la permission INTERNET (la synchro WebDAV echouerait).
-dart tool/patch_android.dart . @args
-if ($LASTEXITCODE -ne 0) { Write-Error "patch_android a echoue." }
 Write-Host ""
 Write-Host "Pret. Pour lancer en developpement :  flutter run -d windows"
