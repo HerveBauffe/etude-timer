@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:etude_timer/core/data_store.dart';
 import 'package:etude_timer/core/device_config.dart';
+import 'package:etude_timer/core/merge.dart';
 import 'package:etude_timer/core/models.dart';
 import 'package:etude_timer/core/paths.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -154,6 +155,36 @@ void main() {
       store.deleteBlocus(b.id);
       expect(store.data.blocus, isEmpty);
       expect(store.data.sessions, hasLength(1));
+    });
+  });
+
+  group('objectifs', () {
+    test('valeurs par défaut et bornes', () {
+      final d = Settings.fromJson({});
+      expect(d.weeklyGoalMinutes, equals(600));
+      expect(d.streakMinMinutes, equals(60));
+      final lo = Settings.fromJson({'goals': {'weeklyMinutes': 1, 'streakMinMinutes': 0}});
+      expect(lo.weeklyGoalMinutes, equals(60));
+      expect(lo.streakMinMinutes, equals(5));
+      final hi = Settings.fromJson({'goals': {'weeklyMinutes': 99999, 'streakMinMinutes': 9999}});
+      expect(hi.weeklyGoalMinutes, equals(6000));
+      expect(hi.streakMinMinutes, equals(600));
+    });
+
+    test('aller-retour JSON, palette inchangée', () {
+      final s = Settings(weeklyGoalMinutes: 900, streakMinMinutes: 30, palette: 'teal');
+      final r = Settings.fromJson(s.toJson());
+      expect(r.weeklyGoalMinutes, equals(900));
+      expect(r.streakMinMinutes, equals(30));
+      expect(r.palette, equals('teal'));
+      expect((s.toJson()['goals'] as Map)['weeklyMinutes'], equals(900));
+    });
+
+    test('fusion : le réglage le plus récent gagne', () {
+      final a = AppData(settings: Settings(), settingsUpdatedAt: '2026-12-01T10:00:00.000Z');
+      final b = AppData(settings: Settings(weeklyGoalMinutes: 900), settingsUpdatedAt: '2026-12-01T12:00:00.000Z');
+      expect(mergeData(a, b).settings.weeklyGoalMinutes, equals(900));
+      expect(mergeData(b, a).settings.weeklyGoalMinutes, equals(900));
     });
   });
 

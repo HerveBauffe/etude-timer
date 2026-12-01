@@ -336,6 +336,12 @@ class Settings {
   /// 'mono' (noir et blanc, défaut) | 'teal' | 'indigo' | 'rose' | 'amber'
   String palette;
 
+  /// Objectif hebdomadaire de travail, en minutes (60..6000).
+  int weeklyGoalMinutes;
+
+  /// Minutes minimum d'une journée pour compter dans la série (5..600).
+  int streakMinMinutes;
+
   Settings({
     this.workMin = 25,
     this.shortBreakMin = 5,
@@ -344,6 +350,8 @@ class Settings {
     this.flowBreakPercent = 20,
     this.themeMode = 'dark',
     this.palette = 'mono',
+    this.weeklyGoalMinutes = 600,
+    this.streakMinMinutes = 60,
   });
 
   /// `legacy` : réglages d'un fichier 1.x (Electron). L'ancien thème par défaut était « système » ;
@@ -351,6 +359,7 @@ class Settings {
   factory Settings.fromJson(Map<String, Object?> j, {bool legacy = false}) {
     final p = (j['pomodoro'] as Map?)?.cast<String, Object?>() ?? const {};
     final f = (j['flow'] as Map?)?.cast<String, Object?>() ?? const {};
+    final g = (j['goals'] as Map?)?.cast<String, Object?>() ?? const {};
     final mode = _str(j['theme'], 'dark');
     return Settings(
       workMin: _int(p['workMin'], 25).clamp(1, 240),
@@ -360,6 +369,8 @@ class Settings {
       flowBreakPercent: _int(f['breakPercent'], 20).clamp(1, 100),
       themeMode: !legacy && const ['dark', 'light', 'system'].contains(mode) ? mode : 'dark',
       palette: _str(j['palette'], 'mono'),
+      weeklyGoalMinutes: _int(g['weeklyMinutes'], 600).clamp(60, 6000),
+      streakMinMinutes: _int(g['streakMinMinutes'], 60).clamp(5, 600),
     );
   }
 
@@ -373,6 +384,7 @@ class Settings {
         'flow': {'breakPercent': flowBreakPercent},
         'theme': themeMode,
         'palette': palette,
+        'goals': {'weeklyMinutes': weeklyGoalMinutes, 'streakMinMinutes': streakMinMinutes},
       };
 
   Settings copy() => Settings.fromJson(toJson());
