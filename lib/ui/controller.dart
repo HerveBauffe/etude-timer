@@ -68,9 +68,6 @@ class AppController extends ChangeNotifier {
   /// Filtre Q1 / Q2 / Q1+Q2 : restreint les cours affichés partout (liste, cours, planning, stats).
   late QuadriFilter quadri = QuadriFilter.parse(device.quadriFilter);
 
-  /// Liste des cours du minuteur : développée par défaut, réductible.
-  bool sidebarOpen = true;
-
   /// Champ de recherche du sélecteur de cours (panneau du bureau) ; Ctrl+K lui donne le focus.
   final FocusNode courseSearchFocus = FocusNode(debugLabel: 'recherche de cours');
 
@@ -314,11 +311,6 @@ class AppController extends ChangeNotifier {
     device.quadriFilter = f.name;
     device.save();
     _dropHiddenSelections();
-    _notifySafe();
-  }
-
-  void toggleSidebar() {
-    sidebarOpen = !sidebarOpen;
     _notifySafe();
   }
 

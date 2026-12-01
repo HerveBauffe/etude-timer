@@ -45,11 +45,19 @@ int compareIso(String a, String b) {
   return da.compareTo(db);
 }
 
+// Lettres accentuées du français (et voisines) → lettres de base, par groupes de voyelles
+// puis consonnes et ligatures. Les majuscules passent par toLowerCase() avant la table.
+// dart format off
 const _accents = {
-  'à': 'a', 'â': 'a', 'ä': 'a', 'á': 'a', 'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e',
-  'î': 'i', 'ï': 'i', 'í': 'i', 'ô': 'o', 'ö': 'o', 'ó': 'o', 'ù': 'u', 'û': 'u', 'ü': 'u',
-  'ú': 'u', 'ç': 'c', 'ñ': 'n', 'œ': 'oe', 'æ': 'ae', //
+  'à': 'a', 'â': 'a', 'ä': 'a', 'á': 'a', 'ã': 'a',
+  'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e',
+  'î': 'i', 'ï': 'i', 'í': 'i', 'ì': 'i',
+  'ô': 'o', 'ö': 'o', 'ó': 'o', 'ò': 'o', 'õ': 'o',
+  'ù': 'u', 'û': 'u', 'ü': 'u', 'ú': 'u',
+  'ý': 'y', 'ÿ': 'y',
+  'ç': 'c', 'ñ': 'n', 'œ': 'oe', 'æ': 'ae',
 };
+// dart format on
 
 /// Minuscules sans accents, pour une recherche insensible à la casse et aux accents.
 String foldAccents(String s) {

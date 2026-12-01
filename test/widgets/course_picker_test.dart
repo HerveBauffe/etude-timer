@@ -4,6 +4,7 @@ import 'package:etude_timer/core/models.dart';
 import 'package:etude_timer/core/quadri.dart';
 import 'package:etude_timer/ui/controller.dart';
 import 'package:etude_timer/ui/fr_localizations.dart';
+import 'package:etude_timer/ui/screens/timer_screen.dart';
 import 'package:etude_timer/ui/theme.dart';
 import 'package:etude_timer/ui/widgets/course_picker.dart';
 import 'package:flutter/material.dart';
@@ -15,7 +16,7 @@ import '../helpers.dart';
 late Device _d;
 
 /// Données : Chimie (2 cours), Biologie (Anatomie II, Évaluation), avec des séances pour les récents.
-Future<AppController> _pump(WidgetTester t, ) async {
+Future<AppController> _pump(WidgetTester t) async {
   t.view.physicalSize = const Size(1280, 920);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
@@ -23,11 +24,11 @@ Future<AppController> _pump(WidgetTester t, ) async {
   final s = _d.store;
   final chim = s.addUE('Chimie');
   final bio = s.addUE('Biologie');
-  final a = s.addCourse('Chimie organique', chim.id);
+  s.addCourse('Chimie organique', chim.id);
   final b = s.addCourse('Chimie générale', chim.id);
   final c1 = s.addCourse('Anatomie II', bio.id);
   final c2 = s.addCourse('Évaluation', bio.id);
-  final q2 = s.addCourse('Zoologie', bio.id, quadri: 2);
+  s.addCourse('Zoologie', bio.id, quadri: 2);
   final base = DateTime.now().subtract(const Duration(hours: 5));
   var i = 0;
   // Récents : Évaluation (le plus récent), Anatomie II, Chimie générale.
@@ -59,8 +60,6 @@ Future<AppController> _pump(WidgetTester t, ) async {
       ),
     ),
   );
-  expect(a.id, isNotEmpty);
-  expect(q2.quadri, 2);
   return c;
 }
 
@@ -167,13 +166,17 @@ void main() {
   testWidgets('la feuille : choisir un cours la ferme, champ de recherche focalisé sur demande', (t) async {
     final c = await _pump(t);
     late BuildContext ctx;
-    await t.pumpWidget(MaterialApp(
-      theme: buildTheme(Brightness.dark),
-      home: Builder(builder: (context) {
-        ctx = context;
-        return const Scaffold();
-      }),
-    ));
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.dark),
+        home: Builder(
+          builder: (context) {
+            ctx = context;
+            return const Scaffold();
+          },
+        ),
+      ),
+    );
     unawaited(showCoursePickerSheet(ctx, c, searchFocused: true));
     await t.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
@@ -183,6 +186,25 @@ void main() {
     await t.pumpAndSettle();
     expect(c.selectedCourseId, _id(c, 'Anatomie II'));
     expect(find.byType(TextField), findsNothing);
+    await _end(t, c);
+  });
+
+  testWidgets('TimerScreen sans panneau : Ctrl+K ouvre la feuille, champ de recherche focalisé', (t) async {
+    final c = await _pump(t);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.dark),
+        home: Scaffold(body: TimerScreen(c: c, sidebarVisible: false)),
+      ),
+    );
+    await t.pump();
+    expect(find.byType(TextField), findsNothing);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await t.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(t.widget<EditableText>(find.byType(EditableText)).focusNode.hasPrimaryFocus, isTrue);
     await _end(t, c);
   });
 }

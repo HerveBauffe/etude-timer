@@ -43,12 +43,9 @@ class CoursePickerShortcuts extends StatelessWidget {
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyK, control: true): onSearch,
-        const SingleActivator(LogicalKeyboardKey.digit1, alt: true): () =>
-            _pickRecent(0),
-        const SingleActivator(LogicalKeyboardKey.digit2, alt: true): () =>
-            _pickRecent(1),
-        const SingleActivator(LogicalKeyboardKey.digit3, alt: true): () =>
-            _pickRecent(2),
+        const SingleActivator(LogicalKeyboardKey.digit1, alt: true): () => _pickRecent(0),
+        const SingleActivator(LogicalKeyboardKey.digit2, alt: true): () => _pickRecent(1),
+        const SingleActivator(LogicalKeyboardKey.digit3, alt: true): () => _pickRecent(2),
       },
       child: child,
     );
@@ -76,10 +73,7 @@ class CoursePickerPanel extends StatelessWidget {
       onSearch: c.courseSearchFocus.requestFocus,
       child: Container(
         width: 296,
-        decoration: BoxDecoration(
-          color: g.panel,
-          borderRadius: BorderRadius.circular(24),
-        ),
+        decoration: BoxDecoration(color: g.panel, borderRadius: BorderRadius.circular(24)),
         child: CoursePickerBody(c: c, searchFocus: c.courseSearchFocus),
       ),
     );
@@ -87,11 +81,7 @@ class CoursePickerPanel extends StatelessWidget {
 }
 
 /// Feuille modale du sélecteur (téléphone, fenêtre étroite). [searchFocused] : champ focalisé à l'ouverture.
-Future<void> showCoursePickerSheet(
-  BuildContext context,
-  AppController c, {
-  bool searchFocused = false,
-}) {
+Future<void> showCoursePickerSheet(BuildContext context, AppController c, {bool searchFocused = false}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -105,11 +95,7 @@ Future<void> showCoursePickerSheet(
         onSelected: close,
         child: SizedBox(
           height: MediaQuery.sizeOf(sheetContext).height * 0.85,
-          child: CoursePickerBody(
-            c: c,
-            autofocusSearch: searchFocused,
-            onSelected: close,
-          ),
+          child: CoursePickerBody(c: c, autofocusSearch: searchFocused, onSelected: close),
         ),
       );
     },
@@ -122,13 +108,7 @@ class CoursePickerBody extends StatefulWidget {
   final FocusNode? searchFocus;
   final bool autofocusSearch;
   final VoidCallback? onSelected;
-  const CoursePickerBody({
-    super.key,
-    required this.c,
-    this.searchFocus,
-    this.autofocusSearch = false,
-    this.onSelected,
-  });
+  const CoursePickerBody({super.key, required this.c, this.searchFocus, this.autofocusSearch = false, this.onSelected});
 
   @override
   State<CoursePickerBody> createState() => _CoursePickerBodyState();
@@ -153,11 +133,7 @@ class _CoursePickerBodyState extends State<CoursePickerBody> {
   }
 
   /// UE avec leurs cours listés (filtrés par la recherche), triées par nom.
-  List<(UE, List<Course>)> _groups(
-    Set<String> listed,
-    String q, {
-    required bool archived,
-  }) {
+  List<(UE, List<Course>)> _groups(Set<String> listed, String q, {required bool archived}) {
     final d = c.store.data;
     final out = <(UE, List<Course>)>[];
     for (final u in d.ues.where((u) => u.archived == archived)) {
@@ -171,14 +147,10 @@ class _CoursePickerBodyState extends State<CoursePickerBody> {
                     (q.isEmpty || ueMatch || foldAccents(x.name).contains(q)),
               )
               .toList()
-            ..sort(
-              (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-            );
+            ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
       if (cs.isNotEmpty) out.add((u, cs));
     }
-    out.sort(
-      (a, b) => a.$1.name.toLowerCase().compareTo(b.$1.name.toLowerCase()),
-    );
+    out.sort((a, b) => a.$1.name.toLowerCase().compareTo(b.$1.name.toLowerCase()));
     return out;
   }
 
@@ -193,8 +165,7 @@ class _CoursePickerBodyState extends State<CoursePickerBody> {
         final today = dateKey(DateTime.now());
         final todaySecs = <String, int>{};
         for (final s in workSessions(d)) {
-          if (s.date == today)
-            todaySecs[s.courseId] = (todaySecs[s.courseId] ?? 0) + s.seconds;
+          if (s.date == today) todaySecs[s.courseId] = (todaySecs[s.courseId] ?? 0) + s.seconds;
         }
         final now = DateTime.now();
         final examDays = <String, int>{};
@@ -226,11 +197,7 @@ class _CoursePickerBodyState extends State<CoursePickerBody> {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: _SearchPill(
-                    controller: _query,
-                    focus: widget.searchFocus,
-                    autofocus: widget.autofocusSearch,
-                  ),
+                  child: _SearchPill(controller: _query, focus: widget.searchFocus, autofocus: widget.autofocusSearch),
                 ),
                 Expanded(
                   child: ListView(
@@ -239,19 +206,16 @@ class _CoursePickerBodyState extends State<CoursePickerBody> {
                       if (q.isEmpty && recents.isNotEmpty) ...[
                         Padding(
                           padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
-                          child: Text(
-                            'Récents',
-                            style: TextStyle(fontSize: 13, color: g.muted),
-                          ),
+                          child: Text('Récents', style: TextStyle(fontSize: 13, color: g.muted)),
                         ),
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
                           children: [
                             for (var i = 0; i < recents.length; i++)
-                              if (d.courses.any((x) => x.id == recents[i]))
+                              if (c.store.courseById(recents[i]) case final rc?)
                                 _RecentChip(
-                                  name: c.store.courseById(recents[i])!.name,
+                                  name: rc.name,
                                   id: recents[i],
                                   index: i + 1,
                                   selected: c.activeCourseId == recents[i],
@@ -265,52 +229,31 @@ class _CoursePickerBodyState extends State<CoursePickerBody> {
                         Padding(
                           padding: const EdgeInsets.all(16),
                           child: Text(
-                            q.isEmpty
-                                ? 'Aucun cours en ${c.quadri.label} pour le moment.'
-                                : 'Aucun cours trouvé.',
+                            q.isEmpty ? 'Aucun cours en ${c.quadri.label} pour le moment.' : 'Aucun cours trouvé.',
                             style: TextStyle(fontSize: 15, color: g.muted),
                           ),
                         ),
-                      for (final (u, cs) in active) ...[
-                        _UeHeading(u.name),
-                        for (final x in cs) row(x),
-                      ],
+                      for (final (u, cs) in active) ...[_UeHeading(u.name), for (final x in cs) row(x)],
                       if (archived.isNotEmpty) ...[
                         InkWell(
                           borderRadius: BorderRadius.circular(12),
-                          onTap: q.isEmpty
-                              ? () => setState(
-                                  () => _archivesOpen = !_archivesOpen,
-                                )
-                              : null,
+                          onTap: q.isEmpty ? () => setState(() => _archivesOpen = !_archivesOpen) : null,
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(6, 16, 6, 6),
                             child: Row(
                               children: [
-                                Icon(
-                                  showArchives
-                                      ? Icons.expand_more
-                                      : Icons.chevron_right,
-                                  size: 16,
-                                  color: g.muted,
-                                ),
+                                Icon(showArchives ? Icons.expand_more : Icons.chevron_right, size: 16, color: g.muted),
                                 const SizedBox(width: 4),
                                 Text(
                                   'Archives (${archived.fold<int>(0, (n, e) => n + e.$2.length)})',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: g.muted,
-                                  ),
+                                  style: TextStyle(fontSize: 13, color: g.muted),
                                 ),
                               ],
                             ),
                           ),
                         ),
                         if (showArchives)
-                          for (final (u, cs) in archived) ...[
-                            _UeHeading(u.name),
-                            for (final x in cs) row(x),
-                          ],
+                          for (final (u, cs) in archived) ...[_UeHeading(u.name), for (final x in cs) row(x)],
                       ],
                     ],
                   ),
@@ -344,11 +287,7 @@ class _SearchPill extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode? focus;
   final bool autofocus;
-  const _SearchPill({
-    required this.controller,
-    required this.focus,
-    required this.autofocus,
-  });
+  const _SearchPill({required this.controller, required this.focus, required this.autofocus});
 
   @override
   Widget build(BuildContext context) {
@@ -356,10 +295,7 @@ class _SearchPill extends StatelessWidget {
     return Container(
       height: 44,
       padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-        color: g.raised,
-        borderRadius: BorderRadius.circular(22),
-      ),
+      decoration: BoxDecoration(color: g.raised, borderRadius: BorderRadius.circular(22)),
       child: Row(
         children: [
           Icon(Icons.search, size: 18, color: g.muted),
@@ -385,14 +321,8 @@ class _SearchPill extends StatelessWidget {
           const SizedBox(width: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: g.selected,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              'Ctrl K',
-              style: TextStyle(fontSize: 11, color: g.muted),
-            ),
+            decoration: BoxDecoration(color: g.selected, borderRadius: BorderRadius.circular(8)),
+            child: Text('Ctrl K', style: TextStyle(fontSize: 11, color: g.muted)),
           ),
         ],
       ),
@@ -436,10 +366,7 @@ class _RecentChip extends StatelessWidget {
                 Container(
                   width: 10,
                   height: 10,
-                  decoration: BoxDecoration(
-                    color: courseColor(id),
-                    shape: BoxShape.circle,
-                  ),
+                  decoration: BoxDecoration(color: courseColor(id), shape: BoxShape.circle),
                 ),
                 const SizedBox(width: 8),
                 Flexible(
@@ -453,10 +380,7 @@ class _RecentChip extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   'Alt $index',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: selected ? g.ground.withValues(alpha: 0.7) : g.muted,
-                  ),
+                  style: TextStyle(fontSize: 11, color: selected ? g.ground.withValues(alpha: 0.7) : g.muted),
                 ),
               ],
             ),
@@ -510,10 +434,7 @@ class _CourseRow extends StatelessWidget {
                   Container(
                     width: 12,
                     height: 12,
-                    decoration: BoxDecoration(
-                      color: courseColor(course.id),
-                      shape: BoxShape.circle,
-                    ),
+                    decoration: BoxDecoration(color: courseColor(course.id), shape: BoxShape.circle),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -527,21 +448,14 @@ class _CourseRow extends StatelessWidget {
                   if (examDays != null) ...[
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                       decoration: BoxDecoration(
                         color: g.petale.withValues(alpha: 0.18),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
                         'J‑$examDays',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: g.petaleText,
-                        ),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: g.petaleText),
                       ),
                     ),
                   ],
