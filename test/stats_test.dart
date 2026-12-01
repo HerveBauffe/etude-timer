@@ -128,4 +128,24 @@ void main() {
       expect(g.first.first.weekday, equals(DateTime.monday));
     });
   });
+
+  group('weeklyAverages', () {
+    test('weeklyAverages : semaines du lundi, semaines partielles moyennées sur leurs jours', () {
+      const minutes = [10, 20, 30, 40, 50, 60, 0, 0, 0, 10];
+      final days = [
+        for (var i = 0; i < minutes.length; i++)
+          DayPoint('2026-11-${(4 + i).toString().padLeft(2, '0')}', minutes[i]),
+      ];
+      final weeks = weeklyAverages(days);
+      expect(weeks.length, 2);
+      expect(weeks[0].date, '2026-11-04');
+      expect(weeks[0].minutes, 30); // mer.–dim. : 150 / 5
+      expect(weeks[1].date, '2026-11-09');
+      expect(weeks[1].minutes, 14); // lun.–ven. : 70 / 5
+    });
+
+    test('weeklyAverages : liste vide → vide', () {
+      expect(weeklyAverages(const []), isEmpty);
+    });
+  });
 }

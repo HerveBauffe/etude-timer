@@ -66,6 +66,32 @@ List<DayPoint> dailySeries(Iterable<Session> sessions, int days, DateTime now) {
   return out;
 }
 
+/// Regroupe des jours consécutifs en semaines du lundi au dimanche : chaque point porte la date
+/// du premier jour de la semaine présent dans [days] et la moyenne arrondie des minutes par jour,
+/// calculée sur les jours présents (une semaine partielle n'est pas divisée par 7).
+List<DayPoint> weeklyAverages(List<DayPoint> days) {
+  final out = <DayPoint>[];
+  String? start;
+  var sum = 0, count = 0;
+  void flush() {
+    if (start != null && count > 0) out.add(DayPoint(start, (sum / count).round()));
+  }
+
+  for (final p in days) {
+    final d = parseDateKey(p.date);
+    if (start == null || d?.weekday == DateTime.monday) {
+      flush();
+      start = p.date;
+      sum = 0;
+      count = 0;
+    }
+    sum += p.minutes;
+    count++;
+  }
+  flush();
+  return out;
+}
+
 class WeekRow {
   final String label;
   final DateTime from;

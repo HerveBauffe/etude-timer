@@ -12,7 +12,7 @@ import '../layout.dart';
 import '../theme.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/heatmap.dart';
-import '../widgets/line_chart.dart';
+import '../widgets/bar_chart.dart';
 
 class StatsScreen extends StatefulWidget {
   final AppController c;
@@ -71,7 +71,10 @@ class _StatsScreenState extends State<StatsScreen> {
     final sessions = workSessions(c.store.data, courseId: c.statsCourseId, courseIds: visible);
     final cards = summaryCards(sessions, now);
     final byDate = minutesByDate(sessions);
-    final series = dailySeries(sessions, _rangeDays, now);
+    // Sur 365 jours, une barre par semaine (moyenne par jour) : 365 barres seraient trop fines.
+    final weekly = _rangeDays > 90;
+    final days = dailySeries(sessions, _rangeDays, now);
+    final series = weekly ? weeklyAverages(days) : days;
     final weeks = monthWeeks(sessions, _year, _month);
     final monthTotal = monthTotalSeconds(sessions, _year, _month);
     final blocus = blocusRows(sessions, c.store.data.blocus);
@@ -188,7 +191,7 @@ class _StatsScreenState extends State<StatsScreen> {
                   selected: {_rangeDays},
                   onSelectionChanged: (s) => setState(() => _rangeDays = s.first),
                 ),
-                child: MinutesLineChart(points: series),
+                child: MinutesBarChart(points: series, weekly: weekly),
               ),
               section(
                 'Détail mensuel',
