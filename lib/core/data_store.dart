@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'exam_import.dart';
 import 'merge.dart';
 import 'models.dart';
 import 'paths.dart';
@@ -467,6 +468,37 @@ class DataStore {
         ..courseId = ignored ? null : courseId
         ..ignored = ignored
         ..updatedAt = t;
+    }
+    _touch();
+  }
+
+  /// Applique un import d'examens (voir `planExamImport`) en une seule écriture.
+  void applyExamImport(ExamImportPlan plan) {
+    if (plan.isEmpty) return;
+    final t = _stamp();
+    for (final p in plan.create) {
+      p
+        ..createdAt = t
+        ..updatedAt = t;
+      data.plans.add(p);
+    }
+    for (final u in plan.update) {
+      for (final p in data.plans) {
+        if (p.id != u.id) continue;
+        p
+          ..title = u.title
+          ..courseId = u.courseId
+          ..date = u.date
+          ..time = u.time
+          ..importKey = u.importKey
+          ..importedFingerprint = u.importedFingerprint
+          ..feedFetchedAt = u.feedFetchedAt
+          ..updatedAt = t;
+      }
+    }
+    for (final id in plan.delete) {
+      data.plans.removeWhere((p) => p.id == id);
+      data.tombstones[id] = t;
     }
     _touch();
   }
