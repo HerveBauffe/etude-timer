@@ -13,3 +13,4 @@ build/
 # Données locales de test
 EtudeTimerData/
 dist/
+.superpowers/
