@@ -26,6 +26,12 @@ import '../platform/window_service.dart';
 
 enum TimerMode { pomodoro, flow }
 
+/// Lecture de l'horaire hors de l'isolate de l'interface. Fonction de premier niveau : la fermeture
+/// envoyée à l'isolate ne capture que ces trois valeurs (une fermeture créée dans une méthode du
+/// contrôleur emporterait aussi son contexte, qui n'est pas transférable).
+Future<Timetable> _parseInIsolate(String text, DateTime now, String fetchedAt) =>
+    Isolate.run(() => parseTimetable(text, now: now, fetchedAt: fetchedAt));
+
 enum AppView { timer, courses, planning, stats, settings }
 
 /// Chef d'orchestre : relie données, minuteurs, synchronisation, alertes et fenêtre.
@@ -80,6 +86,7 @@ class AppController extends ChangeNotifier {
   Timetable? timetable;
   String? timetableError;
   bool timetableRefreshing = false;
+  bool _timetableAgain = false; // lien changé pendant un téléchargement : recommencer ensuite
   Timer? _timetableTimer;
   final Future<String> Function(String url) _downloadIcs;
 
@@ -156,10 +163,13 @@ class AppController extends ChangeNotifier {
       );
     }
     _restartSyncTimer();
-    if (device.webdav.isUsable) unawaited(syncNow(silent: true));
-    // Horaire ECAM : le cache s'affiche tout de suite, le téléchargement suit en arrière-plan.
+    // Horaire ECAM : le cache s'affiche tout de suite ; le téléchargement suit la première synchro,
+    // pour que l'import voie les suppressions faites sur les autres machines.
     timetable = source.loadTimetableCache(paths);
-    unawaited(refreshTimetable());
+    unawaited(() async {
+      if (device.webdav.isUsable) await syncNow(silent: true);
+      await refreshTimetable();
+    }());
     _timetableTimer = Timer.periodic(const Duration(hours: 6), (_) => unawaited(refreshTimetable()));
   }
 
@@ -176,16 +186,34 @@ class AppController extends ChangeNotifier {
   /// Télécharge l'horaire, le lit hors de l'interface (isolate), l'enregistre et importe les examens.
   /// En cas d'échec, l'horaire précédent est conservé et aucun examen n'est touché.
   Future<void> refreshTimetable() async {
-    final url = device.ecamIcsUrl.trim();
-    if (url.isEmpty || timetableRefreshing) return;
+    if (device.ecamIcsUrl.trim().isEmpty) return;
+    if (timetableRefreshing) {
+      _timetableAgain = true; // lien changé pendant un téléchargement : on recommencera
+      return;
+    }
     timetableRefreshing = true;
     _notifySafe();
+    try {
+      do {
+        _timetableAgain = false;
+        final url = device.ecamIcsUrl.trim();
+        if (url.isEmpty) break;
+        await _refreshTimetableOnce(url);
+      } while (_timetableAgain && !_disposed);
+    } finally {
+      timetableRefreshing = false;
+      _notifySafe();
+    }
+  }
+
+  Future<void> _refreshTimetableOnce(String url) async {
+    bool current() => !_disposed && device.ecamIcsUrl.trim() == url;
     try {
       final text = await _downloadIcs(url);
       final now = store.now();
       final fetchedAt = isoUtc(now);
-      final t = await Isolate.run(() => parseTimetable(text, now: now, fetchedAt: fetchedAt));
-      if (_disposed) return;
+      final t = await _parseInIsolate(text, now, fetchedAt);
+      if (!current()) return; // lien changé entre-temps : résultat ignoré
       if (t.events.isEmpty && (timetable?.events.isNotEmpty ?? false)) {
         throw const TimetableException("Le calendrier reçu est vide ; l'ancien est conservé.");
       }
@@ -194,12 +222,9 @@ class AppController extends ChangeNotifier {
       timetableError = null;
       store.applyExamImport(planExamImport(store.data, t, now: now, fresh: true));
     } on TimetableException catch (e) {
-      timetableError = e.message;
+      if (current()) timetableError = e.message;
     } catch (_) {
-      timetableError = "Impossible de mettre à jour l'horaire.";
-    } finally {
-      timetableRefreshing = false;
-      _notifySafe();
+      if (current()) timetableError = "Impossible de mettre à jour l'horaire.";
     }
   }
 

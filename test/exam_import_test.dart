@@ -193,4 +193,19 @@ void main() {
     expect(canonicalJson(ab), canonicalJson(ba));
     expect(ab.plans.where((p) => p.importKey != null), hasLength(1));
   });
+
+  test('un examen supprimé ailleurs n\'est pas ressuscité par un appareil pas encore synchronisé', () {
+    final b = Device.create(clock);
+    dev.store.setTimetableLink('TH2C', courseId: thermo);
+    b.store.replaceAll(AppData.fromJson(dev.store.data.toJson())); // B : le lien, pas encore l'examen
+    final t = tt([exam('TH2C', dec1)]);
+    run(t);
+    clock.advance(minutes: 1);
+    dev.store.deletePlan(examId('TH2C', '2026-12-01')); // supprimé sur A
+    clock.advance(hours: 1);
+    b.store.applyExamImport(planExamImport(b.store.data, t, now: clock.t, fresh: true)); // B l'importe plus tard
+    final merged = mergeData(dev.store.data, b.store.data, now: clock.t);
+    expect(merged.plans.where((p) => p.importKey != null), isEmpty);
+    expect(canonicalJson(merged), canonicalJson(mergeData(b.store.data, dev.store.data, now: clock.t)));
+  });
 }

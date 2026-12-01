@@ -476,10 +476,13 @@ class DataStore {
   void applyExamImport(ExamImportPlan plan) {
     if (plan.isEmpty) return;
     final t = _stamp();
+    // Création : horodatage le plus ancien possible, identique sur toutes les machines. Une suppression
+    // (pierre tombale) faite ailleurs l'emporte donc toujours, même si cette machine n'est pas encore
+    // synchronisée ; et une création ne « ressuscite » jamais un cours supprimé.
     for (final p in plan.create) {
       p
-        ..createdAt = t
-        ..updatedAt = t;
+        ..createdAt = epochIso
+        ..updatedAt = epochIso;
       data.plans.add(p);
     }
     for (final u in plan.update) {

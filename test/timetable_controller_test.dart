@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:etude_timer/core/timetable.dart';
@@ -70,6 +71,27 @@ void main() {
     dev.config.ecamIcsUrl = '';
     await c.refreshTimetable();
     expect(c.timetable, isNull);
+    expect(c.timetableError, isNull);
+  });
+
+  test('lien corrigé pendant un téléchargement : le nouveau lien est téléchargé, l\'ancien résultat ignoré', () async {
+    final first = Completer<String>();
+    final asked = <String>[];
+    download = (u) {
+      asked.add(u);
+      return asked.length == 1 ? first.future : Future.value(ics);
+    };
+    final running = c.refreshTimetable();
+    c.setEcamUrl('https://example.test/nouveau?token=SECRET');
+    first.complete('BEGIN:VCALENDAR\nVERSION:2.0\nEND:VCALENDAR\n');
+    await running;
+    await Future<void>.delayed(Duration.zero);
+    while (c.timetableRefreshing) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(asked, ['https://example.test/ics?token=SECRET', 'https://example.test/nouveau?token=SECRET']);
+    expect(c.timetableError, isNull);
+    expect(c.timetable!.events, isNotEmpty); // résultat du nouveau lien, pas l'horaire vide de l'ancien
     expect(c.timetableError, isNull);
   });
 }
