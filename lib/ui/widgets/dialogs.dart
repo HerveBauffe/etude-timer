@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/formatting.dart';
 import '../../core/models.dart';
 import '../../core/util.dart';
+import '../theme.dart';
 
 /// Boîtes de dialogue Material 3 communes à toute l'appli.
 
@@ -663,7 +664,14 @@ class _PlanDialogState extends State<_PlanDialog> {
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Cours'),
                 items: [
-                  for (final c in widget.courses) DropdownMenuItem(value: c.id, child: Text(c.label, overflow: TextOverflow.ellipsis)),
+                  for (final c in widget.courses) DropdownMenuItem(
+                      value: c.id,
+                      child: Row(children: [
+                        courseDot(c.id),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(c.label, overflow: TextOverflow.ellipsis)),
+                      ]),
+                    ),
                 ],
                 onChanged: (v) => setState(() => _courseId = v),
               ),

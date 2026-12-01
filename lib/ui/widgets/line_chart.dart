@@ -4,6 +4,7 @@ import '../../core/formatting.dart';
 import '../../core/stats.dart';
 import '../../core/util.dart';
 import '../layout.dart';
+import '../theme.dart';
 
 /// Courbe « minutes étudiées par jour » dessinée à la main (aucune dépendance).
 class MinutesLineChart extends StatefulWidget {
@@ -26,7 +27,7 @@ class _MinutesLineChartState extends State<MinutesLineChart> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final g = GaletColors.of(context);
     final pts = widget.points;
     if (pts.isEmpty) {
       return const SizedBox(height: 80, child: Center(child: Text('Pas encore de données pour cette période.')));
@@ -42,7 +43,7 @@ class _MinutesLineChartState extends State<MinutesLineChart> {
             hover == null || hoverDate == null
                 ? (isMobilePlatform ? 'Touche la courbe pour voir le détail' : 'Survole la courbe pour voir le détail')
                 : '${hoverDate.day} ${monthsFrShort[hoverDate.month - 1]} ${hoverDate.year} — ${formatMinutesLabel(hover.minutes * 60)}',
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(color: g.muted),
           ),
         ),
         LayoutBuilder(builder: (context, c) {
@@ -66,10 +67,10 @@ class _MinutesLineChartState extends State<MinutesLineChart> {
                   points: pts,
                   niceMax: _niceMax(),
                   hoverIndex: _hoverIndex,
-                  line: scheme.primary,
-                  grid: scheme.outlineVariant,
-                  fill: scheme.primary.withValues(alpha: 0.14),
-                  labelStyle: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant),
+                  line: g.chart,
+                  grid: g.track,
+                  fill: g.chart.withValues(alpha: 0.12),
+                  labelStyle: TextStyle(fontSize: 10, color: g.muted),
                 ),
               ),
             ),
@@ -168,10 +169,6 @@ class _LinePainter extends CustomPainter {
         Paint()..color = line.withValues(alpha: 0.35)..strokeWidth = 1,
       );
       canvas.drawCircle(Offset(x(hi), y(points[hi].minutes)), 4.5, Paint()..color = line);
-    } else if (points.length <= 60) {
-      for (var i = 0; i < points.length; i++) {
-        canvas.drawCircle(Offset(x(i), y(points[i].minutes)), 2.2, Paint()..color = line);
-      }
     }
   }
 

@@ -21,6 +21,9 @@ class GaletColors extends ThemeExtension<GaletColors> {
   final Color ground, rail, panel, raised, selected, track, emptyDot, ink, muted;
   final Color disc, discInk, discLabel, braise, petale, petaleText;
 
+  /// Bleu des graphiques (courbe et carte thermique des statistiques).
+  final Color chart;
+
   const GaletColors({
     required this.ground,
     required this.rail,
@@ -37,6 +40,7 @@ class GaletColors extends ThemeExtension<GaletColors> {
     required this.braise,
     required this.petale,
     required this.petaleText,
+    required this.chart,
   });
 
   static const GaletColors dark = GaletColors(
@@ -55,6 +59,7 @@ class GaletColors extends ThemeExtension<GaletColors> {
     braise: Color(0xFFFF6A4A),
     petale: Color(0xFFE9B8CB),
     petaleText: Color(0xFFF2C6D6),
+    chart: Color(0xFF8DB0F5),
   );
 
   static const GaletColors light = GaletColors(
@@ -73,20 +78,21 @@ class GaletColors extends ThemeExtension<GaletColors> {
     braise: Color(0xFFE24A2B),
     petale: Color(0xFFC9799A),
     petaleText: Color(0xFF9E3F66),
+    chart: Color(0xFF5B7FD0),
   );
 
   static GaletColors of(BuildContext c) => Theme.of(c).extension<GaletColors>() ?? dark;
 
   List<Color> get _all => [
         ground, rail, panel, raised, selected, track, emptyDot, ink, muted,
-        disc, discInk, discLabel, braise, petale, petaleText, //
+        disc, discInk, discLabel, braise, petale, petaleText, chart, //
       ];
 
   @override
   GaletColors copyWith({
     Color? ground, Color? rail, Color? panel, Color? raised, Color? selected, Color? track,
     Color? emptyDot, Color? ink, Color? muted, Color? disc, Color? discInk, Color? discLabel,
-    Color? braise, Color? petale, Color? petaleText, //
+    Color? braise, Color? petale, Color? petaleText, Color? chart, //
   }) =>
       GaletColors(
         ground: ground ?? this.ground,
@@ -104,6 +110,7 @@ class GaletColors extends ThemeExtension<GaletColors> {
         braise: braise ?? this.braise,
         petale: petale ?? this.petale,
         petaleText: petaleText ?? this.petaleText,
+        chart: chart ?? this.chart,
       );
 
   @override
@@ -126,6 +133,7 @@ class GaletColors extends ThemeExtension<GaletColors> {
       braise: l(braise, other.braise),
       petale: l(petale, other.petale),
       petaleText: l(petaleText, other.petaleText),
+      chart: l(chart, other.chart),
     );
   }
 
@@ -173,6 +181,13 @@ const List<Color> _courseColors = [
 
 /// Couleur stable d'un cours (identique sur tous les appareils).
 Color courseColor(String courseId) => _courseColors[courseColorIndex(courseId)];
+
+/// Pastille de la couleur d'un cours, placée devant son nom.
+Widget courseDot(String courseId, {double size = 8}) => Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: courseColor(courseId), shape: BoxShape.circle),
+    );
 
 final Map<Brightness, ThemeData> _themeCache = {};
 

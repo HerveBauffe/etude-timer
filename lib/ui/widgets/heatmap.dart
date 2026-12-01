@@ -4,6 +4,7 @@ import '../../core/formatting.dart';
 import '../../core/stats.dart';
 import '../../core/util.dart';
 import '../layout.dart';
+import '../theme.dart';
 
 /// Carte thermique façon « calendrier de contributions » (53 semaines, lundi en haut).
 class Heatmap extends StatefulWidget {
@@ -16,7 +17,7 @@ class Heatmap extends StatefulWidget {
 }
 
 class _HeatmapState extends State<Heatmap> {
-  static const double cell = 13, gap = 3, leftGutter = 30, topGutter = 18;
+  static const double cell = 11, gap = 4, leftGutter = 30, topGutter = 18;
   String? _hover;
   final ScrollController _scroll = ScrollController();
 
@@ -35,15 +36,15 @@ class _HeatmapState extends State<Heatmap> {
     super.dispose();
   }
 
-  Color _levelColor(ColorScheme s, int level) {
-    if (level == 0) return s.surfaceContainerHighest;
-    const mix = [0.0, 0.28, 0.5, 0.75, 1.0];
-    return Color.lerp(s.surfaceContainerHighest, s.primary, mix[level])!;
+  Color _levelColor(GaletColors g, int level) {
+    if (level == 0) return g.track;
+    const opacity = [0.0, 0.30, 0.55, 0.80, 1.0];
+    return g.chart.withValues(alpha: opacity[level]);
   }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final g = GaletColors.of(context);
     final grid = heatmapGrid(widget.now);
     final today = DateTime(widget.now.year, widget.now.month, widget.now.day);
     final width = leftGutter + grid.length * (cell + gap);
@@ -75,7 +76,7 @@ class _HeatmapState extends State<Heatmap> {
         SizedBox(
           height: 20,
           child: Text(_hover ?? (isMobilePlatform ? 'Touche une case pour voir le détail' : 'Survole une case pour voir le détail'),
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(color: g.muted)),
         ),
         const SizedBox(height: 4),
         SingleChildScrollView(
@@ -92,8 +93,8 @@ class _HeatmapState extends State<Heatmap> {
                   grid: grid,
                   today: today,
                   minutes: widget.minutesByDate,
-                  colorFor: (l) => _levelColor(scheme, l),
-                  labelStyle: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant),
+                  colorFor: (l) => _levelColor(g, l),
+                  labelStyle: TextStyle(fontSize: 10, color: g.muted),
                 ),
               ),
             ),
@@ -103,17 +104,17 @@ class _HeatmapState extends State<Heatmap> {
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            Text('Moins', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+            Text('Moins', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: g.muted)),
             const SizedBox(width: 6),
             for (var l = 0; l <= 4; l++)
               Container(
-                width: 12,
-                height: 12,
-                margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                decoration: BoxDecoration(color: _levelColor(scheme, l), borderRadius: BorderRadius.circular(3)),
+                width: 11,
+                height: 11,
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                decoration: BoxDecoration(color: _levelColor(g, l), shape: BoxShape.circle),
               ),
             const SizedBox(width: 6),
-            Text('Plus', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+            Text('Plus', style: Theme.of(context).textTheme.labelSmall?.copyWith(color: g.muted)),
           ],
         ),
       ],
@@ -160,11 +161,8 @@ class _HeatPainter extends CustomPainter {
         final day = grid[w][d];
         if (day.isAfter(today)) continue;
         final level = heatLevel(minutes[dateKey(day)] ?? 0);
-        final rect = RRect.fromRectAndRadius(
-          Rect.fromLTWH(lg + w * (cell + gap), tg + d * (cell + gap), cell, cell),
-          const Radius.circular(3),
-        );
-        canvas.drawRRect(rect, Paint()..color = colorFor(level));
+        final centre = Offset(lg + w * (cell + gap) + cell / 2, tg + d * (cell + gap) + cell / 2);
+        canvas.drawCircle(centre, cell / 2, Paint()..color = colorFor(level));
       }
     }
   }

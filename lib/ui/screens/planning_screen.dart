@@ -5,6 +5,7 @@ import '../../core/models.dart';
 import '../../core/planning.dart';
 import '../../core/util.dart';
 import '../controller.dart';
+import '../theme.dart';
 import '../widgets/dialogs.dart';
 
 /// Onglet « Planning » : révisions et examens sur un calendrier (vue mois ou semaine),
@@ -151,6 +152,8 @@ class _PlanningScreenState extends State<PlanningScreen> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
               child: Row(children: [
+                courseDot(p.courseId, size: 7),
+                const SizedBox(width: 4),
                 Icon(exam ? Icons.assignment_outlined : (p.done ? Icons.check_circle_outline : Icons.edit_note), size: 13, color: fg),
                 const SizedBox(width: 4),
                 Expanded(
@@ -207,12 +210,18 @@ class _PlanningScreenState extends State<PlanningScreen> {
                       decoration: p.done ? TextDecoration.lineThrough : null,
                     ),
                   ),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.bodySmall?.copyWith(color: exam ? scheme.onPrimary : scheme.onSecondaryContainer),
-                  ),
+                  Row(children: [
+                    courseDot(p.courseId, size: 7),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall?.copyWith(color: exam ? scheme.onPrimary : scheme.onSecondaryContainer),
+                      ),
+                    ),
+                  ]),
                 ]),
               ),
               if (!exam)
@@ -428,7 +437,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
     return Padding(
       padding: const EdgeInsets.all(2),
       child: Material(
-        color: isSel ? scheme.primaryContainer : (inMonth ? scheme.surfaceContainerLow : Colors.transparent),
+        color: isSel ? GaletColors.of(context).selected : (inMonth ? scheme.surfaceContainerLow : Colors.transparent),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: isToday ? BorderSide(color: scheme.primary, width: 1.5) : BorderSide.none,
@@ -443,7 +452,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
                 fontSize: 14,
                 fontWeight: isToday || isSel ? FontWeight.w700 : FontWeight.w400,
                 color: isSel
-                    ? scheme.onPrimaryContainer
+                    ? scheme.onSurface
                     : (inMonth ? scheme.onSurface : scheme.onSurfaceVariant.withValues(alpha: 0.5)),
               ),
             ),

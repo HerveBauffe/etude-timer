@@ -65,7 +65,7 @@ class _StatsScreenState extends State<StatsScreen> {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    final scheme = Theme.of(context).colorScheme;
+    final g = GaletColors.of(context);
     final text = Theme.of(context).textTheme;
     final visible = c.visibleIds;
     final sessions = workSessions(c.store.data, courseId: c.statsCourseId, courseIds: visible);
@@ -89,12 +89,16 @@ class _StatsScreenState extends State<StatsScreen> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   runSpacing: 6,
                   children: [
-                    Text(title, style: text.titleMedium),
+                    Text(title, style: text.titleMedium?.copyWith(fontSize: 17, fontWeight: FontWeight.w700)),
                     if (trailing != null) trailing,
                   ],
                 ),
               ),
-              Card(color: scheme.surfaceContainerLow, child: Padding(padding: const EdgeInsets.all(16), child: child)),
+              Card(
+                color: g.panel,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                child: Padding(padding: const EdgeInsets.all(16), child: child),
+              ),
             ],
           ),
         );
@@ -110,7 +114,7 @@ class _StatsScreenState extends State<StatsScreen> {
               Text('Statistiques', style: text.headlineSmall),
               const SizedBox(height: 4),
               Text('Ton temps de travail effectif (les pauses ne sont pas comptées). Cours affichés : ${c.quadri.label}.',
-                  style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                  style: text.bodyMedium?.copyWith(color: g.muted)),
               const SizedBox(height: 16),
               DropdownMenu<String?>(
                 key: ValueKey(c.statsCourseId),
@@ -130,14 +134,21 @@ class _StatsScreenState extends State<StatsScreen> {
                 Widget card(String label, int secs) => SizedBox(
                       width: w,
                       child: Card(
-                        color: scheme.secondaryContainer,
+                        color: g.panel,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                         child: Padding(
                           padding: const EdgeInsets.all(18),
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(label, style: text.labelLarge?.copyWith(color: scheme.onSecondaryContainer)),
+                            Text(label, style: TextStyle(fontSize: 14, color: g.muted)),
                             const SizedBox(height: 6),
                             Text(formatMinutesLabel(secs),
-                                style: text.headlineMedium?.copyWith(color: scheme.onSecondaryContainer, fontFeatures: tabularFigures)),
+                                style: TextStyle(
+                                  fontFamily: kTitleFont,
+                                  fontSize: 30,
+                                  fontWeight: FontWeight.w500,
+                                  color: g.ink,
+                                  fontFeatures: tabularFigures,
+                                )),
                           ]),
                         ),
                       ),
@@ -152,7 +163,7 @@ class _StatsScreenState extends State<StatsScreen> {
                 'Temps par cours',
                 trailing: SegmentedButton<String>(
                   showSelectedIcon: false,
-                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                  style: _pillStyle(g),
                   segments: const [
                     ButtonSegment(value: 'all', label: Text('Tout')),
                     ButtonSegment(value: 'month', label: Text('Ce mois')),
@@ -168,7 +179,7 @@ class _StatsScreenState extends State<StatsScreen> {
                 'Minutes étudiées par jour',
                 trailing: SegmentedButton<int>(
                   showSelectedIcon: false,
-                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                  style: _pillStyle(g),
                   segments: const [
                     ButtonSegment(value: 30, label: Text('30 j')),
                     ButtonSegment(value: 90, label: Text('90 j')),
@@ -191,12 +202,12 @@ class _StatsScreenState extends State<StatsScreen> {
                 ]),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text.rich(TextSpan(children: [
-                    TextSpan(text: 'Total du mois : ', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                    TextSpan(text: 'Total du mois : ', style: text.bodyMedium?.copyWith(color: g.muted)),
                     TextSpan(text: formatMinutesLabel(monthTotal), style: text.titleMedium),
                   ])),
                   const SizedBox(height: 12),
                   if (weeks.isEmpty)
-                    Text('Aucune activité ce mois-ci.', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant))
+                    Text('Aucune activité ce mois-ci.', style: text.bodyMedium?.copyWith(color: g.muted))
                   else
                     Table(
                       columnWidths: const {0: FixedColumnWidth(80), 2: IntrinsicColumnWidth()},
@@ -236,7 +247,7 @@ class _StatsScreenState extends State<StatsScreen> {
                       child: Text(
                         "Aucun blocus défini pour l'instant. Un blocus = une période (début → fin) ; chaque blocus a son propre total, "
                         'calculé pour le cours choisi ci-dessus.',
-                        style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                        style: text.bodySmall?.copyWith(color: g.muted),
                       ),
                     ),
                 ]),
@@ -250,7 +261,7 @@ class _StatsScreenState extends State<StatsScreen> {
 
   /// Tableau « temps d'étude séparé par cours » : suit le filtre de quadrimestre, pas le filtre de cours.
   Widget _perCourse(BuildContext context, Set<String> visible, DateTime now) {
-    final scheme = Theme.of(context).colorScheme;
+    final g = GaletColors.of(context);
     final text = Theme.of(context).textTheme;
     final from = switch (_perCoursePeriod) {
       'month' => '${now.year.toString().padLeft(4, '0')}-${pad2(now.month)}-01',
@@ -259,27 +270,32 @@ class _StatsScreenState extends State<StatsScreen> {
     };
     final rows = courseTotals(c.store.data, visible, fromKey: from, toKey: from == null ? null : dateKey(now));
     if (rows.isEmpty) {
-      return Text('Aucun cours en ${c.quadri.label}.', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant));
+      return Text('Aucun cours en ${c.quadri.label}.', style: text.bodyMedium?.copyWith(color: g.muted));
     }
     final maxSecs = rows.first.seconds;
     final total = rows.fold<int>(0, (a, r) => a + r.seconds);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       for (final r in rows)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
+        SizedBox(
+          height: 44,
           child: Row(children: [
             Expanded(
               flex: 5,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(r.course.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text(
-                  [
-                    c.store.ueById(r.course.ueId)?.name ?? '',
-                    if (c.quadri == QuadriFilter.both) 'Q${r.course.quadri}',
-                  ].where((e) => e.isNotEmpty).join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              child: Row(children: [
+                Container(
+                  key: ValueKey('dot-${r.course.id}'),
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(color: courseColor(r.course.id), shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    c.quadri == QuadriFilter.both ? '${r.course.name} · Q${r.course.quadri}' : r.course.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 15, color: g.ink),
+                  ),
                 ),
               ]),
             ),
@@ -287,11 +303,15 @@ class _StatsScreenState extends State<StatsScreen> {
             Expanded(
               flex: 4,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: LinearProgressIndicator(
-                  value: maxSecs == 0 ? 0 : r.seconds / maxSecs,
-                  minHeight: 8,
-                  backgroundColor: scheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(3),
+                child: Container(
+                  height: 6,
+                  color: g.track,
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: maxSecs == 0 ? 0 : (r.seconds / maxSecs).clamp(0.0, 1.0),
+                    child: ColoredBox(color: courseColor(r.course.id), child: const SizedBox(height: 6)),
+                  ),
                 ),
               ),
             ),
@@ -300,21 +320,36 @@ class _StatsScreenState extends State<StatsScreen> {
               child: Text(
                 formatMinutesLabel(r.seconds),
                 textAlign: TextAlign.right,
-                style: const TextStyle(fontFeatures: tabularFigures),
+                style: TextStyle(fontSize: 15, color: g.ink, fontFeatures: tabularFigures),
               ),
             ),
           ]),
         ),
-      const Divider(height: 20),
-      Row(children: [
-        const Expanded(child: Text('Total', style: TextStyle(fontWeight: FontWeight.w600))),
-        Text(formatMinutesLabel(total), style: const TextStyle(fontWeight: FontWeight.w600, fontFeatures: tabularFigures)),
-      ]),
+      Container(
+        height: 44,
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: g.track))),
+        child: Row(children: [
+          const Expanded(child: Text('Total', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
+          Text(formatMinutesLabel(total),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFeatures: tabularFigures)),
+        ]),
+      ),
     ]);
   }
 
+  /// Choix segmentés en pilules : sélection `ink` sur `ground`, en gras.
+  ButtonStyle _pillStyle(GaletColors g) => ButtonStyle(
+        visualDensity: VisualDensity.compact,
+        shape: const WidgetStatePropertyAll(StadiumBorder()),
+        side: const WidgetStatePropertyAll(BorderSide.none),
+        backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? g.ink : g.track),
+        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? g.ground : g.muted),
+        textStyle: WidgetStateProperty.resolveWith(
+            (s) => TextStyle(fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w400)),
+      );
+
   Widget _cell(BuildContext context, String t, {bool bold = false, bool right = false, bool muted = false}) {
-    final scheme = Theme.of(context).colorScheme;
+    final g = GaletColors.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
       child: Text(
@@ -322,7 +357,7 @@ class _StatsScreenState extends State<StatsScreen> {
         textAlign: right ? TextAlign.right : TextAlign.left,
         style: TextStyle(
           fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
-          color: muted ? scheme.onSurfaceVariant : null,
+          color: muted ? g.muted : g.ink,
           fontFeatures: tabularFigures,
         ),
       ),
@@ -330,7 +365,7 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 
   TableRow _headerRow(BuildContext context, List<String> cols) => TableRow(
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Theme.of(context).colorScheme.outlineVariant))),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: GaletColors.of(context).track))),
         children: [
           for (var i = 0; i < cols.length; i++) _cell(context, cols[i], muted: true, right: i == 2),
         ],

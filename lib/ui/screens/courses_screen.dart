@@ -4,6 +4,7 @@ import '../../core/catalog.dart';
 import '../../core/models.dart';
 import '../controller.dart';
 import '../layout.dart';
+import '../theme.dart';
 import '../widgets/dialogs.dart';
 
 /// Onglet « Cours » : créer, renommer, déplacer, archiver et supprimer dossiers, UE et cours,
@@ -245,6 +246,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     VoidCallback? onTap,
     Widget? expandIcon,
     String? badge,
+    String? dotCourseId,
   }) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
@@ -259,7 +261,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
             padding: const EdgeInsets.only(left: 8),
             child: Row(children: [
               if (expandIcon != null) expandIcon else const SizedBox(width: 4),
-              Icon(icon, size: 18, color: scheme.onSurfaceVariant),
+              if (dotCourseId != null)
+                courseDot(dotCourseId, size: 10)
+              else
+                Icon(icon, size: 18, color: scheme.onSurfaceVariant),
               const SizedBox(width: 10),
               Expanded(
                 child: Padding(
@@ -285,6 +290,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
             icon: Icons.menu_book_outlined,
             title: x.name,
             badge: 'Q${x.quadri}',
+            dotCourseId: x.id,
             onTap: () => _study(x),
             menu: _menu(const [
               ('study', 'Étudier ce cours', Icons.play_arrow_outlined),
@@ -392,6 +398,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
               icon: Icons.menu_book_outlined,
               title: x.name,
               badge: 'Q${x.quadri}',
+            dotCourseId: x.id,
               onTap: () => _study(x),
               menu: const SizedBox(width: 8),
             ),
