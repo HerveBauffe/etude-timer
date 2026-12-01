@@ -44,3 +44,20 @@ int compareIso(String a, String b) {
   final db = DateTime.tryParse(b)?.millisecondsSinceEpoch ?? 0;
   return da.compareTo(db);
 }
+
+const _accents = {
+  'à': 'a', 'â': 'a', 'ä': 'a', 'á': 'a', 'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e',
+  'î': 'i', 'ï': 'i', 'í': 'i', 'ô': 'o', 'ö': 'o', 'ó': 'o', 'ù': 'u', 'û': 'u', 'ü': 'u',
+  'ú': 'u', 'ç': 'c', 'ñ': 'n', 'œ': 'oe', 'æ': 'ae', //
+};
+
+/// Minuscules sans accents, pour une recherche insensible à la casse et aux accents.
+String foldAccents(String s) {
+  final lower = s.toLowerCase();
+  final b = StringBuffer();
+  for (final r in lower.runes) {
+    final ch = String.fromCharCode(r);
+    b.write(_accents[ch] ?? ch);
+  }
+  return b.toString();
+}

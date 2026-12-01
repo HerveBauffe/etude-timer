@@ -10,7 +10,7 @@ import '../../core/util.dart';
 import '../controller.dart';
 import '../layout.dart';
 import '../theme.dart';
-import '../widgets/course_sidebar.dart';
+import '../widgets/course_picker.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/timer_disc.dart';
 
@@ -124,6 +124,19 @@ class TimerScreen extends StatelessWidget {
     final course = c.store.courseById(c.activeCourseId);
     final note = course == null ? null : c.store.lastNoteFor(course.id);
     final inReview = c.mode == TimerMode.flow && c.flow.phase == FlowPhase.review;
+    return CoursePickerShortcuts(
+      c: c,
+      onSearch: () => sidebarVisible ? c.courseSearchFocus.requestFocus() : showCoursePickerSheet(context, c, searchFocused: true),
+      // Focus de repli pour que les raccourcis marchent même sans champ focalisé.
+      child: Focus(
+        autofocus: true,
+        skipTraversal: true,
+        child: _body(compact, course, note, inReview),
+      ),
+    );
+  }
+
+  Widget _body(bool compact, Course? course, Session? note, bool inReview) {
     return Padding(
       padding: EdgeInsets.fromLTRB(compact ? 14 : 24, 12, compact ? 14 : 24, 12),
       child: LayoutBuilder(
@@ -211,7 +224,7 @@ class _Header extends StatelessWidget {
                 style: TextStyle(fontSize: 15, color: g.muted),
               )
             : FilledButton.tonalIcon(
-                onPressed: () => showCoursePicker(context, c),
+                onPressed: () => showCoursePickerSheet(context, c),
                 icon: const Icon(Icons.menu_book_outlined, size: 18),
                 label: Text('Choisir un cours · ${c.quadri.label}', overflow: TextOverflow.ellipsis),
               ),
@@ -233,7 +246,7 @@ class _Header extends StatelessWidget {
               const SizedBox(width: 8),
               Flexible(
                 child: TextButton.icon(
-                  onPressed: () => showCoursePicker(context, c),
+                  onPressed: () => showCoursePickerSheet(context, c),
                   style: TextButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     minimumSize: const Size(0, 22),

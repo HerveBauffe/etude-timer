@@ -6,13 +6,13 @@ import '../core/quadri.dart';
 import 'controller.dart';
 import 'fr_localizations.dart';
 import 'layout.dart';
+import 'widgets/course_picker.dart';
 import 'screens/courses_screen.dart';
 import 'screens/planning_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/stats_screen.dart';
 import 'screens/timer_screen.dart';
 import 'theme.dart';
-import 'widgets/course_sidebar.dart';
 
 class EtudeTimerApp extends StatelessWidget {
   final AppController controller;
@@ -108,7 +108,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                CourseSidebar(c: c),
+                CoursePickerPanel(c: c),
                 const SizedBox(width: 12),
                 Expanded(
                   child: DecoratedBox(

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show FocusNode;
 
 import '../core/catalog.dart';
 import '../core/close_log.dart';
@@ -69,6 +70,9 @@ class AppController extends ChangeNotifier {
 
   /// Liste des cours du minuteur : développée par défaut, réductible.
   bool sidebarOpen = true;
+
+  /// Champ de recherche du sélecteur de cours (panneau du bureau) ; Ctrl+K lui donne le focus.
+  final FocusNode courseSearchFocus = FocusNode(debugLabel: 'recherche de cours');
 
   // État de la synchronisation
   bool syncing = false;
@@ -276,6 +280,7 @@ class AppController extends ChangeNotifier {
     store.removeListener(_onStoreChanged);
     _messages.close();
     tick.dispose();
+    courseSearchFocus.dispose();
     super.dispose();
   }
 
