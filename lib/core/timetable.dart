@@ -3,6 +3,8 @@ import 'package:timezone/data/latest_10y.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'ecam_transform.dart';
+import 'models.dart';
+import 'util.dart';
 
 /// Horaire ECAM : lecture du fichier ICS (format RFC 5545), dépliage des récurrences, et cache local
 /// (`timetable.json`, propre à la machine). Les cours ne sont jamais synchronisés ; seuls les liens
@@ -91,6 +93,58 @@ class Timetable {
       ],
     );
   }
+}
+
+// ───────────── Cours du jour ─────────────
+
+/// Ligne de la section « Aujourd'hui » du sélecteur de cours.
+class TodayRow {
+  final String label;
+
+  /// Cours lié (null : code non lié, cours disparu, ou événement sans code).
+  final String? courseId;
+  final String? code;
+
+  /// Le dernier cours de la journée pour cette ligne est terminé.
+  final bool ended;
+
+  const TodayRow({required this.label, this.courseId, this.code, required this.ended});
+}
+
+/// Cours d'aujourd'hui : un par cours lié (libellé = nom du cours), sinon un par titre ; codes
+/// ignorés retirés. Ordre : lignes terminées d'abord, puis les autres, chacune par premier début.
+List<TodayRow> todayRows(Timetable? t, AppData d, DateTime now) {
+  if (t == null) return const [];
+  final today = dateKey(now);
+  final links = {for (final l in d.timetableLinks) l.id: l};
+  final courses = {for (final c in d.courses) c.id: c};
+  final groups = <String, ({String label, String? courseId, String? code, DateTime first, DateTime last})>{};
+  for (final e in t.events) {
+    if (dateKey(e.start.toLocal()) != today) continue;
+    final link = e.code == null ? null : links[e.code];
+    if (link != null && link.ignored) continue;
+    final course = link?.courseId == null ? null : courses[link!.courseId];
+    final key = course != null ? 'c:${course.id}' : 't:${e.title}';
+    final g = groups[key];
+    groups[key] = (
+      label: course?.name ?? e.title,
+      courseId: course?.id,
+      code: g?.code ?? e.code,
+      first: g == null || e.start.isBefore(g.first) ? e.start : g.first,
+      last: g == null || e.end.isAfter(g.last) ? e.end : g.last,
+    );
+  }
+  final nowUtc = now.toUtc();
+  final list = groups.values.toList()
+    ..sort((a, b) {
+      final ea = !a.last.isAfter(nowUtc), eb = !b.last.isAfter(nowUtc);
+      if (ea != eb) return ea ? -1 : 1;
+      return a.first.compareTo(b.first);
+    });
+  return [
+    for (final g in list)
+      TodayRow(label: g.label, courseId: g.courseId, code: g.code, ended: !g.last.isAfter(nowUtc)),
+  ];
 }
 
 /// Fuseau des heures « flottantes » et des TZID inconnus.
@@ -247,9 +301,11 @@ tz.Location _location(String? tzid) {
   }
 }
 
-/// Instant réel (UTC) d'une heure murale dans un fuseau.
-DateTime _instant(DateTime wall, tz.Location loc) =>
-    tz.TZDateTime(loc, wall.year, wall.month, wall.day, wall.hour, wall.minute, wall.second).toUtc();
+/// Instant réel (UTC) d'une heure murale dans un fuseau. Renvoie un `DateTime` ordinaire : un
+/// `TZDateTime` ferait dépendre `toLocal()` du fuseau local du paquet timezone (jamais initialisé).
+DateTime _instant(DateTime wall, tz.Location loc) => DateTime.fromMillisecondsSinceEpoch(
+    tz.TZDateTime(loc, wall.year, wall.month, wall.day, wall.hour, wall.minute, wall.second).millisecondsSinceEpoch,
+    isUtc: true);
 
 /// Date-heure d'une propriété (DTSTART, DTEND, EXDATE…) : null si date seule (« journée entière »).
 ({DateTime wall, tz.Location loc})? _dateProp(_Prop? p, String value) {

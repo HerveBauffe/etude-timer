@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show FocusNode;
@@ -7,6 +8,7 @@ import '../core/catalog.dart';
 import '../core/close_log.dart';
 import '../core/data_store.dart';
 import '../core/device_config.dart';
+import '../core/exam_import.dart';
 import '../core/flow.dart';
 import '../core/models.dart';
 import '../core/paths.dart';
@@ -15,6 +17,9 @@ import '../core/quadri.dart';
 import '../core/session.dart';
 import '../core/single_instance.dart';
 import '../core/sync.dart';
+import '../core/timetable.dart';
+import '../core/timetable_source.dart' as source;
+import '../core/util.dart' show isoUtc;
 import '../core/webdav_client.dart';
 import '../platform/alerts.dart';
 import '../platform/window_service.dart';
@@ -71,6 +76,13 @@ class AppController extends ChangeNotifier {
   /// Champ de recherche du sélecteur de cours (panneau du bureau) ; Ctrl+K lui donne le focus.
   final FocusNode courseSearchFocus = FocusNode(debugLabel: 'recherche de cours');
 
+  // Horaire ECAM (cache local ; voir core/timetable.dart)
+  Timetable? timetable;
+  String? timetableError;
+  bool timetableRefreshing = false;
+  Timer? _timetableTimer;
+  final Future<String> Function(String url) _downloadIcs;
+
   // État de la synchronisation
   bool syncing = false;
   String? syncMessage;
@@ -86,7 +98,8 @@ class AppController extends ChangeNotifier {
     SessionStore? sessionStore,
     this.sessionPermissions,
     String? sessionInitError,
-  }) {
+    Future<String> Function(String url)? downloadIcs,
+  }) : _downloadIcs = downloadIcs ?? source.downloadIcs {
     _restoreMessage = sessionInitError == null
         ? null
         : 'Notification du chrono indisponible : $sessionInitError (relance le build avec scripts/build_android).';
@@ -144,6 +157,69 @@ class AppController extends ChangeNotifier {
     }
     _restartSyncTimer();
     if (device.webdav.isUsable) unawaited(syncNow(silent: true));
+    // Horaire ECAM : le cache s'affiche tout de suite, le téléchargement suit en arrière-plan.
+    timetable = source.loadTimetableCache(paths);
+    unawaited(refreshTimetable());
+    _timetableTimer = Timer.periodic(const Duration(hours: 6), (_) => unawaited(refreshTimetable()));
+  }
+
+  // ───────────── Horaire ECAM ─────────────
+
+  /// Codes de l'horaire sans décision (ni lien ni « ignorer ») : badge de « Lier les cours ».
+  int get undecidedCodes {
+    final t = timetable;
+    if (t == null) return 0;
+    final decided = {for (final l in store.data.timetableLinks) if (!store.data.tombstones.containsKey(l.id)) l.id};
+    return t.codes.where((c) => !decided.contains(c)).length;
+  }
+
+  /// Télécharge l'horaire, le lit hors de l'interface (isolate), l'enregistre et importe les examens.
+  /// En cas d'échec, l'horaire précédent est conservé et aucun examen n'est touché.
+  Future<void> refreshTimetable() async {
+    final url = device.ecamIcsUrl.trim();
+    if (url.isEmpty || timetableRefreshing) return;
+    timetableRefreshing = true;
+    _notifySafe();
+    try {
+      final text = await _downloadIcs(url);
+      final now = store.now();
+      final fetchedAt = isoUtc(now);
+      final t = await Isolate.run(() => parseTimetable(text, now: now, fetchedAt: fetchedAt));
+      if (_disposed) return;
+      if (t.events.isEmpty && (timetable?.events.isNotEmpty ?? false)) {
+        throw const TimetableException("Le calendrier reçu est vide ; l'ancien est conservé.");
+      }
+      source.saveTimetableCache(paths, t);
+      timetable = t;
+      timetableError = null;
+      store.applyExamImport(planExamImport(store.data, t, now: now, fresh: true));
+    } on TimetableException catch (e) {
+      timetableError = e.message;
+    } catch (_) {
+      timetableError = "Impossible de mettre à jour l'horaire.";
+    } finally {
+      timetableRefreshing = false;
+      _notifySafe();
+    }
+  }
+
+  /// Enregistre le lien ECAM de cette machine (device.json) puis actualise.
+  void setEcamUrl(String url) {
+    device.ecamIcsUrl = url.trim();
+    device.save();
+    timetableError = null;
+    if (device.ecamIcsUrl.isEmpty) {
+      _notifySafe();
+      return;
+    }
+    unawaited(refreshTimetable());
+  }
+
+  /// Lie un code ECAM à un cours (ou l'ignore), puis met les examens à jour depuis le cache.
+  void linkCode(String code, {String? courseId, bool ignored = false}) {
+    store.setTimetableLink(code, courseId: courseId, ignored: ignored);
+    final t = timetable;
+    if (t != null) store.applyExamImport(planExamImport(store.data, t, now: store.now(), fresh: false));
   }
 
   bool _shuttingDown = false;
@@ -274,6 +350,7 @@ class AppController extends ChangeNotifier {
     _disposed = true;
     _ticker?.cancel();
     _syncTimer?.cancel();
+    _timetableTimer?.cancel();
     store.removeListener(_onStoreChanged);
     _messages.close();
     tick.dispose();

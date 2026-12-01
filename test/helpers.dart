@@ -58,10 +58,11 @@ class _NoWindow extends WindowService {
 
 /// Contrôleur d'application sur un appareil de test, sans alertes ni fenêtre réelles.
 /// À libérer avec `dispose()` en fin de test (le minuteur périodique est alors arrêté).
-AppController buildTestController(Device d) => AppController(
+AppController buildTestController(Device d, {Future<String> Function(String url)? downloadIcs}) => AppController(
       paths: d.paths,
       store: d.store,
       device: d.config,
       alerts: _SilentAlerts(),
       window: _NoWindow(),
+      downloadIcs: downloadIcs,
     );
