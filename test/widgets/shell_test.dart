@@ -10,7 +10,7 @@ import '../helpers.dart';
 
 final _disposed = <AppController>{};
 
-Future<AppController> _pump(WidgetTester t, double width, {bool? mobile}) async {
+Future<AppController> _pump(WidgetTester t, double width, {bool? mobile, bool twoCourses = false}) async {
   t.view.physicalSize = Size(width, 900);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
@@ -21,6 +21,12 @@ Future<AppController> _pump(WidgetTester t, double width, {bool? mobile}) async 
   final course = d.store.addCourse('Chimie organique', ue.id);
   final st = DateTime.now().subtract(const Duration(hours: 2));
   d.store.addSession(courseId: course.id, start: st, end: st.add(const Duration(minutes: 30)), mode: 'pomodoro');
+  if (twoCourses) {
+    // Second cours récent (séance plus ancienne) : il a aussi sa puce dans la barre du haut.
+    final other = d.store.addCourse('Chimie générale', ue.id);
+    final st2 = st.subtract(const Duration(hours: 1));
+    d.store.addSession(courseId: other.id, start: st2, end: st2.add(const Duration(minutes: 30)), mode: 'pomodoro');
+  }
   final c = buildTestController(d);
   await t.pumpWidget(EtudeTimerApp(controller: c));
   await t.pump();
@@ -92,14 +98,19 @@ void main() {
   });
 
   testWidgets('400 mobile : pastille et récents inactifs pendant une séance', (t) async {
-    final c = await _pump(t, 400, mobile: true);
-    final id = c.store.data.courses.single.id;
+    final c = await _pump(t, 400, mobile: true, twoCourses: true);
+    final id = c.store.data.courses.firstWhere((x) => x.name == 'Chimie organique').id;
+    final other = c.store.data.courses.firstWhere((x) => x.name == 'Chimie générale').id;
     c.selectCourse(id);
     c.startPomodoro();
     await t.pump();
     expect(c.busy, isTrue);
     expect(find.byIcon(Icons.expand_more), findsNothing);
-    await t.tap(find.text('Chimie organique').first);
+    // La puce de l'AUTRE cours récent est inactive : la toucher ne change pas la sélection.
+    final otherChip = find.byWidgetPredicate((w) => w is RecentCourseChip && w.id == other);
+    expect(otherChip, findsOneWidget);
+    expect(t.widget<RecentCourseChip>(otherChip).enabled, isFalse);
+    await t.tap(otherChip, warnIfMissed: false);
     await t.pumpAndSettle();
     expect(find.byType(CoursePickerBody), findsNothing);
     expect(c.selectedCourseId, id);
