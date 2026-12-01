@@ -1,17 +1,23 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/flow.dart';
 import '../../core/formatting.dart';
 import '../../core/models.dart';
 import '../../core/pomodoro.dart';
+import '../../core/util.dart';
 import '../controller.dart';
-import '../theme.dart';
 import '../layout.dart';
+import '../theme.dart';
 import '../widgets/course_sidebar.dart';
 import '../widgets/dialogs.dart';
-import '../widgets/timer_ring.dart';
+import '../widgets/timer_disc.dart';
 
-class TimerScreen extends StatelessWidget {
+/// Écran du minuteur « Galet » : en-tête, note de reprise, disque, points du cycle, commandes et
+/// cartes. Les éléments disparaissent dans l'ordre de [timerLayoutFor] quand la place manque ;
+/// en dessous de 440 dp de haut, seul le disque reste et le toucher met en pause / reprend.
+class TimerScreen extends StatefulWidget {
   final AppController c;
 
   /// La liste des cours est affichée à côté du minuteur. Sinon (téléphone, tablette en portrait),
@@ -20,33 +26,391 @@ class TimerScreen extends StatelessWidget {
   const TimerScreen({super.key, required this.c, this.sidebarVisible = true});
 
   @override
+  State<TimerScreen> createState() => _TimerScreenState();
+}
+
+/// Contenu du disque pour l'état courant des moteurs.
+class _DiscView {
+  final String digits;
+  final String label;
+  final double progress;
+  final DiscPhase phase;
+  final String? startPlanet;
+  final String? endPlanet;
+  const _DiscView(this.digits, this.label, this.progress, this.phase, {this.startPlanet, this.endPlanet});
+}
+
+String _hhmm(DateTime d) => '${pad2(d.hour)}:${pad2(d.minute)}';
+
+class _TimerScreenState extends State<TimerScreen> {
+  // Heure de début de la phase en cours. Les moteurs n'exposent que le temps écoulé : on la déduit
+  // (maintenant − écoulé) au premier affichage de la phase, puis on la garde pour qu'elle ne
+  // glisse pas pendant une pause.
+  String? _phaseKey;
+  DateTime? _phaseStart;
+
+  String _startOf(String key, num elapsedSeconds) {
+    if (key != _phaseKey || _phaseStart == null) {
+      _phaseKey = key;
+      _phaseStart = DateTime.now().subtract(Duration(milliseconds: (elapsedSeconds * 1000).round()));
+    }
+    return _hhmm(_phaseStart!);
+  }
+
+  void _forgetStart() => _phaseKey = null;
+
+  AppController get c => widget.c;
+
+  _DiscView _pomodoroView() {
+    final p = c.pomodoro;
+    final s = c.store.data.settings;
+    final n = s.blocksBeforeLongBreak;
+    final paused = p.paused ? ' · en pause' : '';
+    final ready = formatHMS(s.workMin * 60);
+    switch (p.phase) {
+      case PomoPhase.idle:
+        _forgetStart();
+        return _DiscView(ready, 'Prêt à démarrer', 0, DiscPhase.work);
+      case PomoPhase.work:
+        final start = _startOf('p:work:${p.blockIndex}:${p.courseId}', p.elapsedSeconds);
+        final rem = p.remainingSeconds;
+        if (rem > 0) {
+          return _DiscView(formatHMS(rem.ceil()), 'Bloc ${p.blockIndex} sur $n$paused', p.elapsedSeconds / p.totalSeconds,
+              DiscPhase.work,
+              startPlanet: start, endPlanet: _hhmm(DateTime.now().add(Duration(seconds: rem.ceil()))));
+        }
+        return _DiscView('+${formatHMS((-rem).floor())}', 'Objectif atteint, le temps continue$paused', 1,
+            DiscPhase.overtime,
+            startPlanet: start, endPlanet: 'prête');
+      case PomoPhase.shortBreak || PomoPhase.longBreak:
+        final long = p.phase == PomoPhase.longBreak;
+        final rem = p.remainingSeconds;
+        return _DiscView(formatHMS(rem.ceil()), '${long ? 'Grande pause' : 'Petite pause'}$paused',
+            p.elapsedSeconds / p.totalSeconds, DiscPhase.pause,
+            startPlanet: _startOf('p:${p.phase.name}:${p.blockIndex}:${p.courseId}', p.elapsedSeconds),
+            endPlanet: _hhmm(DateTime.now().add(Duration(seconds: rem.ceil()))));
+      case PomoPhase.breakEnded:
+        _forgetStart();
+        return _DiscView(ready, 'Pause terminée', 0, DiscPhase.work);
+      case PomoPhase.cycleComplete:
+        _forgetStart();
+        return _DiscView(ready, 'Cycle terminé', 0, DiscPhase.work);
+    }
+  }
+
+  _DiscView _flowView() {
+    final f = c.flow;
+    switch (f.phase) {
+      case FlowPhase.working:
+        final e = f.elapsedSeconds;
+        // Un tour d'anneau par heure : minutes écoulées dans l'heure en cours.
+        return _DiscView(formatHMS(e), 'Flow Zone${f.paused ? ' · en pause' : ''}', (e % 3600) / 3600, DiscPhase.flow,
+            startPlanet: _startOf('f:${f.courseId}', e));
+      case FlowPhase.breakTime:
+        _forgetStart();
+        final rem = f.breakRemainingSeconds;
+        return _DiscView(formatHMS(rem.ceil()), 'Pause méritée',
+            f.breakTotalSeconds == 0 ? 0 : 1 - rem / f.breakTotalSeconds, DiscPhase.pause);
+      case FlowPhase.idle || FlowPhase.review:
+        _forgetStart();
+        return const _DiscView('00:00', 'Flow Zone', 0, DiscPhase.flow);
+    }
+  }
+
+  /// Action du toucher sur le disque quand les commandes sont masquées : pause / reprise, ou
+  /// démarrage au repos.
+  VoidCallback? _discTap() {
+    final hasCourse = c.selectedCourseId != null;
+    if (c.mode == TimerMode.pomodoro) {
+      if (c.pomodoro.isRunning) return c.toggleSessionPause;
+      return hasCourse ? c.startPomodoro : null;
+    }
+    return switch (c.flow.phase) {
+      FlowPhase.working => c.toggleSessionPause,
+      FlowPhase.idle => hasCourse ? c.startFlow : null,
+      _ => null,
+    };
+  }
+
+  Widget _disc(TimerLayout layout) {
+    return ValueListenableBuilder<int>(
+      valueListenable: c.tick,
+      builder: (context, _, __) {
+        final v = c.mode == TimerMode.pomodoro ? _pomodoroView() : _flowView();
+        return TimerDisc(
+          size: layout.discSize,
+          progress: v.progress,
+          phase: v.phase,
+          digits: v.digits,
+          label: v.label,
+          startPlanet: v.startPlanet,
+          endPlanet: v.endPlanet,
+          showPlanets: layout.planets,
+          onTap: layout.chrome ? null : _discTap(),
+          semanticsLabel: '${v.digits}, ${v.label}',
+        );
+      },
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final courseId = c.activeCourseId;
-    final course = c.store.courseById(courseId);
-    final busy = c.busy;
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(isCompactWidth(context) ? 14 : 24, 8, isCompactWidth(context) ? 14 : 24, 32),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 620),
-          child: Column(
-            children: [
-              SegmentedButton<TimerMode>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: TimerMode.pomodoro, label: Text('Pomodoro'), icon: Icon(Icons.timer_outlined)),
-                  ButtonSegment(value: TimerMode.flow, label: Text('Flow Zone'), icon: Icon(Icons.all_inclusive)),
+    final compact = isCompactWidth(context);
+    final course = c.store.courseById(c.activeCourseId);
+    final note = course == null ? null : c.store.lastNoteFor(course.id);
+    final inReview = c.mode == TimerMode.flow && c.flow.phase == FlowPhase.review;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(compact ? 14 : 24, 12, compact ? 14 : 24, 12),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          if (inReview) return _FlowReview(c: c);
+          final layout = timerLayoutFor(box.biggest, hasNote: note != null);
+          final disc = SizedBox.square(dimension: layout.discSize, child: _disc(layout));
+          if (!layout.chrome) return Center(child: disc);
+          return Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              width: math.min(box.maxWidth, 760),
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: kHeaderShort,
+                    width: double.infinity,
+                    child: _Header(c: c, course: course, sidebarVisible: widget.sidebarVisible),
+                  ),
+                  if (layout.note && note != null)
+                    SizedBox(
+                      height: kHeaderTall - kHeaderShort,
+                      width: double.infinity,
+                      child: _NoteBubble(note: note),
+                    ),
+                  disc,
+                  SizedBox(height: kControlsHeight, child: _Controls(c: c, course: course)),
+                  const Spacer(),
+                  if (layout.cards) const SizedBox(height: kCardsHeight, child: _MotivationCards()),
                 ],
-                selected: {c.mode},
-                onSelectionChanged: busy ? null : (s) => c.setMode(s.first),
               ),
-              const SizedBox(height: 20),
-              _CourseHeader(c: c, courseId: courseId, hasCourse: course != null, busy: busy, sidebarVisible: sidebarVisible),
-              if (course != null && !busy) _ResumeBanner(c: c, courseId: courseId!),
-              const SizedBox(height: 12),
-              if (c.mode == TimerMode.pomodoro) _PomodoroCore(c: c) else _FlowCore(c: c),
-              if (course != null) _History(c: c, courseId: courseId!),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Emplacement des cartes de motivation sous les commandes (vide pour l'instant).
+class _MotivationCards extends StatelessWidget {
+  const _MotivationCards();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+// ───────────────────────── En-tête ─────────────────────────
+
+class _Header extends StatelessWidget {
+  final AppController c;
+  final Course? course;
+  final bool sidebarVisible;
+  const _Header({required this.c, required this.course, required this.sidebarVisible});
+
+  @override
+  Widget build(BuildContext context) {
+    final g = GaletColors.of(context);
+    final compact = isCompactWidth(context);
+    final course = this.course;
+    final busy = c.busy;
+
+    Widget title;
+    if (course == null) {
+      title = Align(
+        alignment: Alignment.centerLeft,
+        child: sidebarVisible
+            ? Text(
+                'Choisis un cours dans la liste pour commencer.',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 15, color: g.muted),
+              )
+            : FilledButton.tonalIcon(
+                onPressed: () => showCoursePicker(context, c),
+                icon: const Icon(Icons.menu_book_outlined, size: 18),
+                label: Text('Choisir un cours · ${c.quadri.label}', overflow: TextOverflow.ellipsis),
+              ),
+      );
+    } else {
+      final ue = c.store.ueById(course.ueId);
+      title = Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Flexible(
+              child: Text(ue?.name ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 14, height: 1.2, color: g.muted)),
+            ),
+            if (!sidebarVisible && !busy) ...[
+              const SizedBox(width: 8),
+              Flexible(
+                child: TextButton.icon(
+                  onPressed: () => showCoursePicker(context, c),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    minimumSize: const Size(0, 22),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  icon: const Icon(Icons.swap_horiz, size: 16),
+                  label: const Text('Changer',
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13)),
+                ),
+              ),
             ],
+          ]),
+          Row(children: [
+            Container(
+              width: 16,
+              height: 16,
+              decoration: BoxDecoration(color: courseColor(course.id), shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                course.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: kTitleFont,
+                  fontSize: compact ? 28 : 40,
+                  height: 1.1,
+                  fontWeight: FontWeight.w600,
+                  color: g.ink,
+                ),
+              ),
+            ),
+          ]),
+        ],
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, box) => Row(
+        children: [
+          Expanded(child: title),
+          const SizedBox(width: 12),
+          // Le sélecteur de mode se réduit plutôt que de pousser le titre hors de l'écran.
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+            child: FittedBox(fit: BoxFit.scaleDown, child: _ModePill(c: c)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Interrupteur Pomodoro / Flow Zone, bloqué pendant une séance.
+class _ModePill extends StatelessWidget {
+  final AppController c;
+  const _ModePill({required this.c});
+
+  @override
+  Widget build(BuildContext context) {
+    final g = GaletColors.of(context);
+    final busy = c.busy;
+
+    Widget segment(String label, TimerMode m) {
+      final selected = c.mode == m;
+      final enabled = !busy && !selected;
+      return Semantics(
+        button: true,
+        selected: selected,
+        enabled: !busy || selected,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: enabled ? () => c.setMode(m) : null,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: selected ? g.selected : Colors.transparent,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                color: selected ? g.ink : g.muted.withValues(alpha: busy ? 0.5 : 1),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: g.raised, borderRadius: BorderRadius.circular(999)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          segment('Pomodoro', TimerMode.pomodoro),
+          segment('Flow Zone', TimerMode.flow),
+        ],
+      ),
+    );
+  }
+}
+
+/// Dernière note du cours, en bulle de dialogue.
+class _NoteBubble extends StatelessWidget {
+  final Session note;
+  const _NoteBubble({required this.note});
+
+  @override
+  Widget build(BuildContext context) {
+    final g = GaletColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Tooltip(
+            message: note.note,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+              decoration: BoxDecoration(
+                color: g.raised,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(18),
+                  topRight: Radius.circular(18),
+                  bottomRight: Radius.circular(18),
+                  bottomLeft: Radius.circular(6),
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Note de reprise, ${relativeDate(note.end)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, height: 1.25, color: g.muted),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    note.note,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 14, height: 1.25, color: g.ink),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -54,23 +418,14 @@ class TimerScreen extends StatelessWidget {
   }
 }
 
-// ───────────────────────── En-tête cours ─────────────────────────
+// ───────────────────────── Commandes ─────────────────────────
 
-class _CourseHeader extends StatelessWidget {
+class _Controls extends StatelessWidget {
   final AppController c;
-  final String? courseId;
-  final bool hasCourse;
-  final bool busy;
-  final bool sidebarVisible;
-  const _CourseHeader({
-    required this.c,
-    required this.courseId,
-    required this.hasCourse,
-    required this.busy,
-    required this.sidebarVisible,
-  });
+  final Course? course;
+  const _Controls({required this.c, required this.course});
 
-  Future<void> _quickNote(BuildContext context) async {
+  Future<void> _quickNote(BuildContext context, String courseId) async {
     final text = await promptText(
       context,
       title: 'Ajouter une note',
@@ -79,116 +434,17 @@ class _CourseHeader extends StatelessWidget {
       multiline: true,
       confirmLabel: 'Enregistrer',
     );
-    if (text != null && text.isNotEmpty) c.addNote(courseId!, text);
+    if (text != null && text.isNotEmpty) c.addNote(courseId, text);
   }
 
-  Future<void> _quickTime(BuildContext context) async {
+  Future<void> _quickTime(BuildContext context, String courseId) async {
     final r = await promptDuration(
       context,
       title: 'Ajouter du temps manuellement',
       message: "Utile si tu as oublié de lancer ou d'arrêter le minuteur.",
     );
-    if (r != null) c.store.addManualTime(courseId: courseId!, seconds: r.minutes * 60, date: r.date);
+    if (r != null) c.store.addManualTime(courseId: courseId, seconds: r.minutes * 60, date: r.date);
   }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    if (!hasCourse) {
-      return Card(
-        color: scheme.surfaceContainerLow,
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: sidebarVisible
-              ? Row(children: [
-                  Icon(Icons.arrow_back, color: scheme.onSurfaceVariant),
-                  const SizedBox(width: 12),
-                  const Expanded(child: Text('Choisis un cours dans la liste de gauche (bouton ‹ › pour la replier ou la rouvrir) pour commencer.')),
-                ])
-              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Choisis un cours pour commencer.'),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: () => showCoursePicker(context, c),
-                    icon: const Icon(Icons.menu_book_outlined, size: 18),
-                    label: Text('Choisir un cours · ${c.quadri.label}'),
-                  ),
-                ]),
-        ),
-      );
-    }
-    return Wrap(
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        Text(c.courseLabel(courseId), style: Theme.of(context).textTheme.titleMedium),
-        if (!busy) ...[
-          if (!sidebarVisible)
-            OutlinedButton.icon(
-              onPressed: () => showCoursePicker(context, c),
-              icon: const Icon(Icons.swap_horiz, size: 18),
-              label: const Text('Changer'),
-            ),
-          FilledButton.tonalIcon(
-            onPressed: () => _quickNote(context),
-            icon: const Icon(Icons.sticky_note_2_outlined, size: 18),
-            label: const Text('Note'),
-          ),
-          FilledButton.tonalIcon(
-            onPressed: () => _quickTime(context),
-            icon: const Icon(Icons.more_time, size: 18),
-            label: const Text('Temps'),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _ResumeBanner extends StatelessWidget {
-  final AppController c;
-  final String courseId;
-  const _ResumeBanner({required this.c, required this.courseId});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final last = c.store.lastNoteFor(courseId);
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: last == null
-          ? Text('Pas encore de note de reprise pour ce cours.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant))
-          : Card(
-              color: scheme.secondaryContainer,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(children: [
-                      Icon(Icons.bookmark_outline, size: 18, color: scheme.onSecondaryContainer),
-                      const SizedBox(width: 8),
-                      Text('Reprise · ${relativeDate(last.end)}',
-                          style: Theme.of(context).textTheme.labelLarge?.copyWith(color: scheme.onSecondaryContainer)),
-                    ]),
-                    const SizedBox(height: 6),
-                    SelectableText(last.note, style: TextStyle(color: scheme.onSecondaryContainer)),
-                  ],
-                ),
-              ),
-            ),
-    );
-  }
-}
-
-// ───────────────────────── Pomodoro ─────────────────────────
-
-class _PomodoroCore extends StatelessWidget {
-  final AppController c;
-  const _PomodoroCore({required this.c});
 
   Future<void> _endSession(BuildContext context) async {
     final course = c.endPomodoroSession();
@@ -207,209 +463,181 @@ class _PomodoroCore extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = c.pomodoro;
+    final g = GaletColors.of(context);
+    final hasCourse = c.selectedCourseId != null;
     final s = c.store.data.settings;
     final n = s.blocksBeforeLongBreak;
-    final hasCourse = c.selectedCourseId != null;
+    final p = c.pomodoro;
+    final f = c.flow;
+    final courseId = course?.id;
 
-    Widget controls;
-    switch (p.phase) {
-      case PomoPhase.idle:
-        controls = FilledButton.icon(
-          onPressed: hasCourse ? c.startPomodoro : null,
-          icon: const Icon(Icons.play_arrow),
-          label: Text('Démarrer le bloc 1/$n (${s.workMin} min)'),
-        );
-      case PomoPhase.work || PomoPhase.shortBreak || PomoPhase.longBreak:
-        controls = Wrap(spacing: 12, runSpacing: 8, alignment: WrapAlignment.center, children: [
-          FilledButton.tonalIcon(
-            onPressed: c.togglePomodoroPause,
-            icon: Icon(p.paused ? Icons.play_arrow : Icons.pause),
-            label: Text(p.paused ? 'Reprendre' : 'Pause'),
+    // Bouton secondaire (gauche) et bouton principal : (icône, info-bulle, action).
+    final (IconData, String, VoidCallback?) side;
+    final (IconData, String, VoidCallback?) main;
+    if (c.mode == TimerMode.pomodoro) {
+      side = (Icons.skip_next, 'Passer', p.isRunning ? c.skipPomodoroPhase : null);
+      main = switch (p.phase) {
+        PomoPhase.idle => (
+            Icons.play_arrow,
+            'Démarrer le bloc 1/$n (${s.workMin} min)',
+            hasCourse ? c.startPomodoro : null
           ),
-          OutlinedButton.icon(
-            onPressed: c.skipPomodoroPhase,
-            icon: const Icon(Icons.skip_next),
-            label: const Text('Passer'),
+        PomoPhase.breakEnded => (
+            Icons.play_arrow,
+            'Démarrer le bloc ${p.blockIndex}/$n (${s.workMin} min)',
+            hasCourse ? c.startPomodoro : null
           ),
-        ]);
-      case PomoPhase.breakEnded:
-        controls = FilledButton.icon(
-          onPressed: hasCourse ? c.startPomodoro : null,
-          icon: const Icon(Icons.play_arrow),
-          label: Text('Démarrer le bloc ${p.blockIndex}/$n (${s.workMin} min)'),
-        );
-      case PomoPhase.cycleComplete:
-        controls = FilledButton.icon(
-          onPressed: c.newPomodoroCycle,
-          icon: const Icon(Icons.refresh),
-          label: const Text('Nouveau cycle'),
-        );
+        PomoPhase.cycleComplete => (Icons.refresh, 'Nouveau cycle', c.newPomodoroCycle),
+        _ => (p.paused ? Icons.play_arrow : Icons.pause, p.paused ? 'Reprendre' : 'Pause', c.togglePomodoroPause),
+      };
+    } else {
+      side = f.phase == FlowPhase.working ? (Icons.stop, 'Arrêter', c.stopFlow) : (Icons.skip_next, 'Passer', null);
+      main = switch (f.phase) {
+        FlowPhase.working => (
+            f.paused ? Icons.play_arrow : Icons.pause,
+            f.paused ? 'Reprendre' : 'Pause',
+            c.toggleFlowPause
+          ),
+        FlowPhase.breakTime => (Icons.stop, 'Arrêter la pause', c.stopFlowBreak),
+        _ => (Icons.play_arrow, 'Démarrer', hasCourse ? c.startFlow : null),
+      };
     }
 
     return Column(
       children: [
-        ValueListenableBuilder<int>(
-          valueListenable: c.tick,
-          builder: (context, _, __) => _PomodoroRing(c: c),
+        const SizedBox(height: 10),
+        SizedBox(height: 12, child: c.mode == TimerMode.pomodoro ? _CycleDots(p: p, n: n) : null),
+        const SizedBox(height: 12),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _RoundButton(size: 56, icon: side.$1, tooltip: side.$2, onPressed: side.$3),
+            const SizedBox(width: 24),
+            _RoundButton(size: 80, icon: main.$1, tooltip: main.$2, onPressed: main.$3, primary: true),
+            const SizedBox(width: 24),
+            MenuAnchor(
+              style: MenuStyle(backgroundColor: WidgetStatePropertyAll(g.raised)),
+              builder: (context, menu, _) => _RoundButton(
+                size: 56,
+                icon: Icons.more_horiz,
+                tooltip: "Plus d'actions",
+                onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+              ),
+              menuChildren: [
+                MenuItemButton(
+                  leadingIcon: const Icon(Icons.sticky_note_2_outlined, size: 18),
+                  onPressed: courseId == null ? null : () => _quickNote(context, courseId),
+                  child: const Text('Note'),
+                ),
+                MenuItemButton(
+                  leadingIcon: const Icon(Icons.more_time, size: 18),
+                  onPressed: courseId == null ? null : () => _quickTime(context, courseId),
+                  child: const Text('Temps'),
+                ),
+                MenuItemButton(
+                  leadingIcon: const Icon(Icons.history, size: 18),
+                  onPressed: courseId == null ? null : () => _showHistory(context, c, courseId),
+                  child: const Text('Historique'),
+                ),
+                if (c.mode == TimerMode.pomodoro && p.inSession)
+                  MenuItemButton(
+                    leadingIcon: const Icon(Icons.stop_circle_outlined, size: 18),
+                    onPressed: () => _endSession(context),
+                    child: const Text("Terminer la session d'étude"),
+                  ),
+              ],
+            ),
+          ],
         ),
-        const SizedBox(height: 20),
-        controls,
-        if (p.inSession) ...[
-          const SizedBox(height: 12),
-          TextButton(onPressed: () => _endSession(context), child: const Text("Terminer la session d'étude")),
-        ],
       ],
     );
   }
 }
 
-class _PomodoroRing extends StatelessWidget {
-  final AppController c;
-  const _PomodoroRing({required this.c});
+/// Bouton rond : principal (80, braise, lueur) ou secondaire (56, `raised`).
+class _RoundButton extends StatelessWidget {
+  final double size;
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final bool primary;
+  const _RoundButton({
+    required this.size,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.primary = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final p = c.pomodoro;
-    final s = c.store.data.settings;
-    final scheme = Theme.of(context).colorScheme;
-    final n = s.blocksBeforeLongBreak;
+    final g = GaletColors.of(context);
+    final bg = primary ? g.braise : g.raised;
+    final fg = primary ? Theme.of(context).colorScheme.onPrimary : g.ink;
+    final glow = primary && onPressed != null;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        boxShadow: glow ? [BoxShadow(color: g.braise.withValues(alpha: 0.45), blurRadius: 28)] : null,
+      ),
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: Icon(icon),
+        iconSize: primary ? 36 : 26,
+        padding: EdgeInsets.zero,
+        style: IconButton.styleFrom(
+          fixedSize: Size.square(size),
+          minimumSize: Size.square(size),
+          backgroundColor: bg,
+          foregroundColor: fg,
+          disabledBackgroundColor: bg.withValues(alpha: 0.4),
+          disabledForegroundColor: fg.withValues(alpha: 0.5),
+        ),
+      ),
+    );
+  }
+}
 
-    var digits = formatHMS(s.workMin * 60);
-    var progress = 0.0;
-    var label = 'Prêt à démarrer';
-    var overtime = false;
-    String? chip;
-    final pausedSuffix = p.paused ? ' · en pause' : '';
+/// Un point par bloc du cycle : fait `ink`, en cours `braise`, à faire vide.
+class _CycleDots extends StatelessWidget {
+  final PomodoroEngine p;
+  final int n;
+  const _CycleDots({required this.p, required this.n});
 
-    switch (p.phase) {
-      case PomoPhase.idle:
-        break;
-      case PomoPhase.work:
-        final rem = p.remainingSeconds;
-        if (rem > 0) {
-          digits = formatHMS(rem.ceil());
-          progress = p.elapsedSeconds / p.totalSeconds;
-          label = 'Bloc ${p.blockIndex}/$n · Travail$pausedSuffix';
-        } else {
-          overtime = true;
-          digits = formatHMS(p.elapsedSeconds);
-          progress = 1;
-          label = 'Bloc ${p.blockIndex}/$n · Travail$pausedSuffix';
-          chip = 'Objectif atteint · +${formatHMS(-rem)}';
-        }
-      case PomoPhase.shortBreak || PomoPhase.longBreak:
-        digits = formatHMS(p.remainingSeconds.ceil());
-        progress = p.elapsedSeconds / p.totalSeconds;
-        label = (p.phase == PomoPhase.longBreak ? 'Pause longue' : 'Pause courte') + pausedSuffix;
-      case PomoPhase.breakEnded:
-        label = 'Pause terminée';
-      case PomoPhase.cycleComplete:
-        label = 'Cycle terminé';
+  @override
+  Widget build(BuildContext context) {
+    final g = GaletColors.of(context);
+    Color color(int i) {
+      final done = switch (p.phase) {
+        PomoPhase.idle => false,
+        PomoPhase.work || PomoPhase.breakEnded => i < p.blockIndex,
+        PomoPhase.shortBreak || PomoPhase.longBreak => i <= p.blockIndex,
+        PomoPhase.cycleComplete => true,
+      };
+      if (done) return g.ink;
+      if (p.phase == PomoPhase.work && i == p.blockIndex) return g.braise;
+      return g.emptyDot;
     }
 
-    return TimerRing(
-      progress: progress,
-      overtime: overtime,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+    return ExcludeSemantics(
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(digits, style: legacyTimerDigitsStyle(context, size: digits.length > 5 ? 54 : 64)),
-          const SizedBox(height: 4),
-          Text(label, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
-          if (chip != null) ...[
-            const SizedBox(height: 8),
+          for (var i = 1; i <= n; i++)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(color: scheme.tertiaryContainer, borderRadius: BorderRadius.circular(12)),
-              child: Text(chip, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: scheme.onTertiaryContainer)),
+              width: 12,
+              height: 12,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(color: color(i), shape: BoxShape.circle),
             ),
-          ],
         ],
       ),
     );
   }
 }
 
-// ───────────────────────── Flow Zone ─────────────────────────
-
-class _FlowCore extends StatelessWidget {
-  final AppController c;
-  const _FlowCore({required this.c});
-
-  @override
-  Widget build(BuildContext context) {
-    final f = c.flow;
-    final scheme = Theme.of(context).colorScheme;
-    if (f.phase == FlowPhase.review) return _FlowReview(c: c);
-
-    final Widget controls = switch (f.phase) {
-      FlowPhase.idle => FilledButton.icon(
-          onPressed: c.selectedCourseId == null ? null : c.startFlow,
-          icon: const Icon(Icons.play_arrow),
-          label: const Text('Démarrer'),
-        ),
-      FlowPhase.working => Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 12,
-          runSpacing: 8,
-          children: [
-            OutlinedButton.icon(
-              onPressed: c.toggleFlowPause,
-              icon: Icon(f.paused ? Icons.play_arrow : Icons.pause),
-              label: Text(f.paused ? 'Reprendre' : 'Pause'),
-            ),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError),
-              onPressed: c.stopFlow,
-              icon: const Icon(Icons.stop),
-              label: const Text('Arrêter'),
-            ),
-          ],
-        ),
-      FlowPhase.breakTime => OutlinedButton.icon(
-          onPressed: c.stopFlowBreak,
-          icon: const Icon(Icons.stop),
-          label: const Text('Arrêter la pause'),
-        ),
-      FlowPhase.review => const SizedBox.shrink(),
-    };
-
-    return Column(
-      children: [
-        ValueListenableBuilder<int>(
-          valueListenable: c.tick,
-          builder: (context, _, __) {
-            var digits = '00:00';
-            var progress = 0.0;
-            var label = 'Chronomètre libre';
-            if (f.phase == FlowPhase.working) {
-              final e = f.elapsedSeconds;
-              digits = formatHMS(e);
-              progress = (e % 3600) / 3600; // un tour d'anneau par heure
-              label = f.paused ? 'En pause' : 'Dans la zone';
-            } else if (f.phase == FlowPhase.breakTime) {
-              final rem = f.breakRemainingSeconds;
-              digits = formatHMS(rem.ceil());
-              progress = f.breakTotalSeconds == 0 ? 0 : 1 - rem / f.breakTotalSeconds;
-              label = 'Pause méritée';
-            }
-            return TimerRing(
-              progress: progress,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text(digits, style: legacyTimerDigitsStyle(context, size: digits.length > 5 ? 54 : 64)),
-                const SizedBox(height: 4),
-                Text(label, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
-              ]),
-            );
-          },
-        ),
-        const SizedBox(height: 20),
-        controls,
-      ],
-    );
-  }
-}
+// ───────────────────────── Bilan Flow Zone ─────────────────────────
 
 class _FlowReview extends StatefulWidget {
   final AppController c;
@@ -431,41 +659,52 @@ class _FlowReviewState extends State<_FlowReview> {
   @override
   Widget build(BuildContext context) {
     final c = widget.c;
-    final scheme = Theme.of(context).colorScheme;
+    final g = GaletColors.of(context);
     final secs = c.flow.reviewSeconds;
     final pct = c.store.data.settings.flowBreakPercent;
     final earned = c.flow.earnedBreakSeconds(secs);
-    return Card(
-      color: scheme.surfaceContainerLow,
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          children: [
-            Text('Séance terminée', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            Text(formatHMS(secs), style: legacyTimerDigitsStyle(context, size: 48)),
-            Text('de travail', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
-            const SizedBox(height: 8),
-            Text('+ ${formatHMS(earned)} de pause méritée ($pct %)', style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _note,
-              minLines: 2,
-              maxLines: 5,
-              decoration: const InputDecoration(labelText: 'Où en es-tu ? (optionnel)'),
+    // Formulaire avec champ de saisie : il défile si la fenêtre est très basse.
+    return Center(
+      child: SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(color: g.panel, borderRadius: BorderRadius.circular(22)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Séance terminée',
+                    style: TextStyle(fontFamily: kTitleFont, fontSize: 22, fontWeight: FontWeight.w600, color: g.ink)),
+                const SizedBox(height: 12),
+                Text(formatHMS(secs), style: timerDigitsStyle(context, size: 56).copyWith(color: g.ink)),
+                const SizedBox(height: 4),
+                Text('de travail', style: TextStyle(fontSize: 14, color: g.muted)),
+                const SizedBox(height: 10),
+                Text('+ ${formatHMS(earned)} de pause méritée ($pct %)',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: g.petaleText)),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _note,
+                  minLines: 2,
+                  maxLines: 5,
+                  decoration: const InputDecoration(labelText: 'Où en es-tu ? (optionnel)'),
+                ),
+                const SizedBox(height: 16),
+                Wrap(spacing: 12, runSpacing: 8, alignment: WrapAlignment.center, children: [
+                  OutlinedButton(
+                    onPressed: () => c.confirmFlowReview(withBreak: false, note: _note.text),
+                    child: const Text('Enregistrer sans pause'),
+                  ),
+                  FilledButton(
+                    onPressed: () => c.confirmFlowReview(withBreak: true, note: _note.text),
+                    child: const Text('Enregistrer et lancer la pause'),
+                  ),
+                ]),
+              ],
             ),
-            const SizedBox(height: 16),
-            Wrap(spacing: 12, runSpacing: 8, alignment: WrapAlignment.center, children: [
-              OutlinedButton(
-                onPressed: () => c.confirmFlowReview(withBreak: false, note: _note.text),
-                child: const Text('Enregistrer sans pause'),
-              ),
-              FilledButton(
-                onPressed: () => c.confirmFlowReview(withBreak: true, note: _note.text),
-                child: const Text('Enregistrer et lancer la pause'),
-              ),
-            ]),
-          ],
+          ),
         ),
       ),
     );
@@ -473,6 +712,23 @@ class _FlowReviewState extends State<_FlowReview> {
 }
 
 // ───────────────────────── Historique ─────────────────────────
+
+/// Feuille « Historique » : séances et notes du cours, avec correction (✎) et suppression.
+Future<void> _showHistory(BuildContext context, AppController c, String courseId) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (sheetContext) => SizedBox(
+      height: MediaQuery.sizeOf(sheetContext).height * 0.75,
+      child: ListenableBuilder(
+        listenable: c,
+        builder: (context, _) => _History(c: c, courseId: courseId),
+      ),
+    ),
+  );
+}
 
 class _History extends StatelessWidget {
   final AppController c;
@@ -506,40 +762,34 @@ class _History extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final all = c.store.sessionsForCourse(courseId);
-    final items = all.take(8).toList();
-    if (items.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 28),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 8),
-            child: Text('Historique récent', style: Theme.of(context).textTheme.titleSmall),
-          ),
-          Card(
-            color: scheme.surfaceContainerLow,
-            child: Column(
-              children: [
-                for (var i = 0; i < items.length; i++) ...[
-                  if (i > 0) const Divider(indent: 16, endIndent: 16),
-                  _row(context, items[i], scheme),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
+    final g = GaletColors.of(context);
+    final items = c.store.sessionsForCourse(courseId);
+    final name = c.store.courseById(courseId)?.name ?? '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          child: Text('Historique · $name', style: Theme.of(context).textTheme.titleMedium),
+        ),
+        Expanded(
+          child: items.isEmpty
+              ? Center(child: Text('Aucune séance pour ce cours.', style: TextStyle(color: g.muted)))
+              : ListView.separated(
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => const Divider(indent: 16, endIndent: 16),
+                  itemBuilder: (context, i) => _row(context, items[i], g),
+                ),
+        ),
+      ],
     );
   }
 
-  Widget _row(BuildContext context, Session s, ColorScheme scheme) {
+  Widget _row(BuildContext context, Session s, GaletColors g) {
     final isNote = s.kind == SessionKind.note;
     final kindLabel = isNote ? 'Note' : (s.mode == 'flow' ? 'Flow' : (s.mode == null ? 'Temps ajouté' : 'Travail'));
     return ListTile(
-      leading: Icon(isNote ? Icons.sticky_note_2_outlined : Icons.timer_outlined, color: scheme.onSurfaceVariant),
+      leading: Icon(isNote ? Icons.sticky_note_2_outlined : Icons.timer_outlined, color: g.muted),
       title: Text('$kindLabel · ${relativeDate(s.end)}'),
       subtitle: s.note.isEmpty ? null : Text(s.note),
       isThreeLine: s.note.length > 60,

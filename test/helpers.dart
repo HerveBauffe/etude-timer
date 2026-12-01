@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:etude_timer/core/data_store.dart';
 import 'package:etude_timer/core/device_config.dart';
 import 'package:etude_timer/core/paths.dart';
+import 'package:etude_timer/platform/alerts.dart';
+import 'package:etude_timer/platform/window_service.dart';
+import 'package:etude_timer/ui/controller.dart';
 
 /// Horloge de test contrôlable.
 class FakeClock {
@@ -31,3 +34,34 @@ class Device {
     return Device._(dir, paths, store, config);
   }
 }
+
+/// Alertes sans effet (pas de son ni de notification pendant les tests).
+class _SilentAlerts extends AlertService {
+  @override
+  Future<void> playSound() async {}
+
+  @override
+  Future<void> notify(String title, String body) async {}
+}
+
+/// Fenêtre factice : aucune action sur une vraie fenêtre (ni `exit`).
+class _NoWindow extends WindowService {
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<void> bringToFront() async {}
+
+  @override
+  Future<void> destroy() async {}
+}
+
+/// Contrôleur d'application sur un appareil de test, sans alertes ni fenêtre réelles.
+/// À libérer avec `dispose()` en fin de test (le minuteur périodique est alors arrêté).
+AppController buildTestController(Device d) => AppController(
+      paths: d.paths,
+      store: d.store,
+      device: d.config,
+      alerts: _SilentAlerts(),
+      window: _NoWindow(),
+    );

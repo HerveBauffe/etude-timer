@@ -1,0 +1,178 @@
+import 'package:etude_timer/ui/controller.dart';
+import 'package:etude_timer/ui/fr_localizations.dart';
+import 'package:etude_timer/ui/screens/timer_screen.dart';
+import 'package:etude_timer/ui/theme.dart';
+import 'package:etude_timer/ui/widgets/timer_disc.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers.dart';
+
+/// Affiche l'écran minuteur dans une fenêtre de [size] (dp) avec un cours sélectionné.
+Future<AppController> _pump(WidgetTester t, Size size, {bool sidebarVisible = true}) async {
+  t.view.physicalSize = size;
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  final d = Device.create(FakeClock());
+  final c = buildTestController(d);
+  final ue = d.store.addUE('Mathématiques');
+  final course = d.store.addCourse('Analyse', ue.id);
+  c.selectCourse(course.id);
+  await t.pumpWidget(MaterialApp(
+    theme: buildTheme(Brightness.dark),
+    locale: const Locale('fr'),
+    supportedLocales: const [Locale('fr')],
+    localizationsDelegates: const [
+      FrMaterialLocalizations.delegate,
+      DefaultWidgetsLocalizations.delegate,
+      FrCupertinoDelegate(),
+    ],
+    home: Scaffold(
+      body: ListenableBuilder(
+        listenable: c,
+        builder: (_, __) => TimerScreen(c: c, sidebarVisible: sidebarVisible),
+      ),
+    ),
+  ));
+  return c;
+}
+
+/// Démonte l'écran puis libère le contrôleur (arrête son minuteur périodique).
+Future<void> _end(WidgetTester t, AppController c) async {
+  await t.pumpWidget(const SizedBox());
+  c.dispose();
+}
+
+void main() {
+  testWidgets('1280×920 : le menu ⋯ liste Note, Temps, Historique, Terminer', (t) async {
+    final c = await _pump(t, const Size(1280, 920));
+    c.startPomodoro();
+    await t.pump();
+    await t.tap(find.byTooltip("Plus d'actions"));
+    await t.pumpAndSettle();
+    expect(find.text('Note'), findsOneWidget);
+    expect(find.text('Temps'), findsOneWidget);
+    expect(find.text('Historique'), findsOneWidget);
+    expect(find.text("Terminer la session d'étude"), findsOneWidget);
+    await _end(t, c);
+  });
+
+  testWidgets('au repos, pas de « Terminer » ; le gros bouton démarre le bloc', (t) async {
+    final c = await _pump(t, const Size(1280, 920));
+    expect(find.byTooltip('Démarrer le bloc 1/4 (25 min)'), findsOneWidget);
+    await t.tap(find.byTooltip("Plus d'actions"));
+    await t.pumpAndSettle();
+    expect(find.text("Terminer la session d'étude"), findsNothing);
+    await t.tapAt(const Offset(5, 5));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Démarrer le bloc 1/4 (25 min)'));
+    await t.pump();
+    expect(c.pomodoro.isWork, isTrue);
+    await _end(t, c);
+  });
+
+  testWidgets('après startPomodoro, le bouton principal a l\'info-bulle « Pause »', (t) async {
+    final c = await _pump(t, const Size(1280, 920));
+    c.startPomodoro();
+    await t.pump();
+    expect(find.byTooltip('Pause'), findsOneWidget);
+    expect(find.text('Mathématiques'), findsOneWidget);
+    expect(find.text('Analyse'), findsOneWidget);
+    expect(find.text('Bloc 1 sur 4'), findsOneWidget);
+    await t.tap(find.byTooltip('Pause'));
+    await t.pump();
+    expect(c.pomodoro.paused, isTrue);
+    expect(find.byTooltip('Reprendre'), findsOneWidget);
+    await _end(t, c);
+  });
+
+  testWidgets('Historique ouvre une feuille avec la liste des séances', (t) async {
+    final c = await _pump(t, const Size(1280, 920));
+    c.store.addManualTime(courseId: c.selectedCourseId!, seconds: 1800, date: '2026-10-23');
+    await t.pump();
+    await t.tap(find.byTooltip("Plus d'actions"));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Historique'));
+    await t.pumpAndSettle();
+    expect(find.byTooltip('Corriger la durée'), findsOneWidget);
+    await _end(t, c);
+  });
+
+  testWidgets('420×420 : seul le disque reste, le toucher met en pause', (t) async {
+    final c = await _pump(t, const Size(420, 420));
+    expect(find.text('Pomodoro'), findsNothing);
+    expect(find.byType(TimerDisc), findsOneWidget);
+    c.startPomodoro();
+    await t.pump();
+    expect(c.pomodoro.paused, isFalse);
+    await t.tap(find.byType(TimerDisc));
+    await t.pump();
+    expect(c.pomodoro.paused, isTrue);
+    await t.tap(find.byType(TimerDisc));
+    await t.pump();
+    expect(c.pomodoro.paused, isFalse);
+    await _end(t, c);
+  });
+
+  testWidgets('420×420 au repos : le toucher démarre le bloc', (t) async {
+    final c = await _pump(t, const Size(420, 420));
+    await t.tap(find.byType(TimerDisc));
+    await t.pump();
+    expect(c.pomodoro.isWork, isTrue);
+    await _end(t, c);
+  });
+
+  for (final size in const [
+    Size(1280, 400),
+    Size(1280, 500),
+    Size(1280, 700),
+    Size(1280, 920),
+    Size(360, 640),
+    Size(320, 900),
+  ]) {
+    testWidgets('${size.width.toInt()}×${size.height.toInt()} : aucun débordement', (t) async {
+      final c = await _pump(t, size, sidebarVisible: size.width >= 1000);
+      expect(t.takeException(), isNull);
+      c.addNote(c.selectedCourseId!, 'Chapitre 4, exercice 12 : reprendre la démonstration du lemme');
+      c.startPomodoro();
+      await t.pump();
+      expect(t.takeException(), isNull);
+      await _end(t, c);
+    });
+  }
+
+  testWidgets('Flow Zone : un seul repère de temps, bouton Arrêter', (t) async {
+    final c = await _pump(t, const Size(1280, 920));
+    c.setMode(TimerMode.flow);
+    await t.pump();
+    expect(find.text('Flow Zone'), findsWidgets);
+    c.startFlow();
+    await t.pump();
+    expect(find.byTooltip('Pause'), findsOneWidget);
+    await t.tap(find.byTooltip('Arrêter'));
+    await t.pump();
+    expect(find.text('Séance terminée'), findsOneWidget);
+    await _end(t, c);
+  });
+
+  testWidgets('planètes : heure de début et fin prévue (HH:mm) pendant un bloc', (t) async {
+    final c = await _pump(t, const Size(1280, 920));
+    c.startPomodoro();
+    await t.pump();
+    final hhmm = RegExp(r'^\d\d:\d\d$');
+    final planets = find.byWidgetPredicate((w) => w is Text && w.data != null && hhmm.hasMatch(w.data!));
+    // Chiffres « 25:00 » + deux planètes.
+    expect(planets, findsNWidgets(3));
+    await _end(t, c);
+  });
+
+  testWidgets('téléphone sans cours : bouton « Choisir un cours »', (t) async {
+    final c = await _pump(t, const Size(400, 800), sidebarVisible: false);
+    c.selectCourse(null);
+    await t.pump();
+    expect(find.textContaining('Choisir un cours'), findsOneWidget);
+    expect(find.byTooltip('Démarrer le bloc 1/4 (25 min)'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await _end(t, c);
+  });
+}

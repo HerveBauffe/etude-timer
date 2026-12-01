@@ -185,16 +185,28 @@ class _TimerDiscState extends State<TimerDisc>
                   Semantics(
                     label: widget.semanticsLabel ?? widget.digits,
                     excludeSemantics: true,
-                    child: Text(widget.digits,
-                        maxLines: 1,
-                        style: timerDigitsStyle(context,
-                            size: digitSize * s)),
+                    // Réduit les chiffres longs (« 1:18:42 ») pour qu'ils tiennent dans le disque.
+                    child: SizedBox(
+                      width: 300 * s * 0.85,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(widget.digits,
+                            maxLines: 1,
+                            style: timerDigitsStyle(context,
+                                size: digitSize * s)),
+                      ),
+                    ),
                   ),
                   SizedBox(height: 6 * s),
-                  Text(widget.label,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          fontSize: 15 * s, color: g.discLabel)),
+                  SizedBox(
+                    width: 300 * s * 0.85,
+                    child: Text(widget.label,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 15 * s, color: g.discLabel)),
+                  ),
                 ],
               ),
             ),
@@ -202,14 +214,18 @@ class _TimerDiscState extends State<TimerDisc>
           if (widget.showPlanets && widget.startPlanet != null)
             planet(widget.startPlanet!, -45),
           if (widget.showPlanets && widget.endPlanet != null)
-            planet(widget.endPlanet!, 135, cup: true),
+            // En dépassement (« prête »), la pause n'est pas encore lancée : pas de tasse.
+            planet(widget.endPlanet!, 135, cup: widget.endPlanet != 'prête'),
         ],
       ),
     );
 
     if (widget.onTap == null) return body;
-    return GestureDetector(
-        behavior: HitTestBehavior.opaque, onTap: widget.onTap, child: body);
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+          behavior: HitTestBehavior.opaque, onTap: widget.onTap, child: body),
+    );
   }
 }
 
