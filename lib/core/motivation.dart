@@ -1,5 +1,6 @@
 import 'formatting.dart';
 import 'models.dart';
+import 'stats.dart';
 import 'util.dart';
 
 /// Motivation : cours récents et galets de la semaine (fonctions pures).
@@ -13,7 +14,11 @@ List<String> recentCourseIds(AppData d, Set<String> visible, {int limit = 3}) {
     final prev = last[s.courseId];
     if (prev == null || compareIso(s.end, prev) > 0) last[s.courseId] = s.end;
   }
-  final ids = last.keys.toList()..sort((a, b) => compareIso(last[b]!, last[a]!));
+  final ids = last.keys.toList()
+    ..sort((a, b) {
+      final c = compareIso(last[b]!, last[a]!);
+      return c != 0 ? c : a.compareTo(b); // égalité : id croissant, ordre déterministe
+    });
   return ids.take(limit).toList();
 }
 
@@ -70,4 +75,62 @@ WeeklyPebbles weeklyPebbles(
     weekSeconds: total,
     blocksToStayOnPace: missing < 0 ? 0 : missing,
   );
+}
+
+/// Série de jours d'étude consécutifs.
+class Streak {
+  final int current;
+  final int best;
+
+  /// Les 7 derniers jours, du plus ancien à aujourd'hui : objectif atteint ou non.
+  final List<bool> last7;
+  final bool todayMet;
+
+  const Streak(this.current, this.best, this.last7, this.todayMet);
+
+  @override
+  bool operator ==(Object other) =>
+      other is Streak &&
+      other.current == current &&
+      other.best == best &&
+      other.todayMet == todayMet &&
+      other.last7.length == last7.length &&
+      [for (var i = 0; i < last7.length; i++) last7[i] == other.last7[i]].every((e) => e);
+
+  @override
+  int get hashCode => Object.hash(current, best, todayMet, Object.hashAll(last7));
+}
+
+/// Un jour est atteint si son total de travail est au moins [minMinutes]. La série courante
+/// se termine aujourd'hui si atteint, sinon hier (la journée n'est pas encore perdue).
+Streak studyStreak(Iterable<Session> work, DateTime now, {required int minMinutes}) {
+  final minutes = minutesByDate(work.where((s) => s.kind == SessionKind.work));
+  bool met(DateTime d) => (minutes[dateKey(d)] ?? 0) >= minMinutes;
+  DateTime day(int back) =>
+      DateTime(now.year, now.month, now.day - back); // sûr face au changement d'heure
+
+  final todayMet = met(day(0));
+  var current = 0;
+  for (var i = todayMet ? 0 : 1; met(day(i)); i++) {
+    current++;
+  }
+
+  // Plus longue série de tout l'historique : dates atteintes triées, jours calendaires consécutifs.
+  final dates = minutes.entries.where((e) => e.value >= minMinutes).map((e) => e.key).toList()
+    ..sort();
+  var best = 0, run = 0;
+  String? prev;
+  for (final k in dates) {
+    final p = DateTime.tryParse(k);
+    final next = prev == null ? null : DateTime.parse(prev);
+    final consecutive =
+        p != null && next != null && dateKey(DateTime(next.year, next.month, next.day + 1)) == k;
+    run = consecutive ? run + 1 : 1;
+    if (run > best) best = run;
+    prev = k;
+  }
+
+  return Streak(current, best < current ? current : best, [
+    for (var i = 6; i >= 0; i--) met(day(i)),
+  ], todayMet);
 }

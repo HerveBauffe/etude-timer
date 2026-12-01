@@ -1,5 +1,6 @@
 import 'package:etude_timer/core/models.dart';
 import 'package:etude_timer/core/motivation.dart';
+import 'package:etude_timer/core/util.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
@@ -31,6 +32,14 @@ void main() {
       ]);
       expect(recentCourseIds(d, {'c1', 'c2', 'c3'}), equals(['c2', 'c3', 'c1']));
       expect(recentCourseIds(d, {'c1', 'c2', 'c3'}, limit: 2), equals(['c2', 'c3']));
+    });
+
+    test('égalité sur end : id de cours croissant', () {
+      final d = AppData(sessions: [
+        sess('1', 'c2', '2026-11-30', 25, end: '2026-11-30T09:00:00.000Z'),
+        sess('2', 'c1', '2026-11-30', 25, end: '2026-11-30T09:00:00.000Z'),
+      ]);
+      expect(recentCourseIds(d, {'c1', 'c2'}), equals(['c1', 'c2']));
     });
 
     test('pauses ignorées, données vides', () {
@@ -76,6 +85,60 @@ void main() {
       expect(p.courseIds, isEmpty);
       expect(p.weekSeconds, equals(0));
       expect(p.blocksToStayOnPace, equals(7));
+    });
+  });
+
+  group('studyStreak', () {
+    // now = mardi 2026-12-01 ; les 6 jours précédents : 2026-11-25 .. 2026-11-30
+    List<Session> run(String from, int days, {int minutes = 60}) {
+      final start = DateTime.parse(from);
+      return [
+        for (var i = 0; i < days; i++)
+          sess('r$from$i', 'c1', dateKey(DateTime(start.year, start.month, start.day + i)), minutes),
+      ];
+    }
+
+    test('6 jours finis hier, aujourd\'hui sous le minimum', () {
+      final s = studyStreak([...run('2026-11-25', 6), sess('t', 'c1', '2026-12-01', 30)], now,
+          minMinutes: 60);
+      expect(s.current, equals(6));
+      expect(s.todayMet, isFalse);
+      expect(s.last7, equals([true, true, true, true, true, true, false]));
+    });
+
+    test('aujourd\'hui atteint prolonge la série', () {
+      final s = studyStreak([...run('2026-11-25', 6), sess('t', 'c1', '2026-12-01', 70)], now,
+          minMinutes: 60);
+      expect(s.current, equals(7));
+      expect(s.todayMet, isTrue);
+      expect(s.last7, equals(List.filled(7, true)));
+    });
+
+    test('un trou coupe la série', () {
+      final s = studyStreak([...run('2026-11-25', 3), ...run('2026-11-29', 2)], now,
+          minMinutes: 60);
+      expect(s.current, equals(2)); // 29 et 30 ; aujourd'hui pas encore atteint
+      expect(s.best, equals(3));
+    });
+
+    test('best : plus longue série de l\'historique', () {
+      final s = studyStreak([...run('2026-10-01', 12), sess('t', 'c1', '2026-11-30', 60)], now,
+          minMinutes: 60);
+      expect(s.best, equals(12));
+      expect(s.current, equals(1));
+    });
+
+    test('deux séances du même jour s\'additionnent', () {
+      final s = studyStreak(
+          [sess('a', 'c1', '2026-12-01', 35), sess('b', 'c2', '2026-12-01', 35)], now,
+          minMinutes: 60);
+      expect(s.todayMet, isTrue);
+      expect(s.current, equals(1));
+    });
+
+    test('aucune séance', () {
+      final s = studyStreak(const [], now, minMinutes: 60);
+      expect(s, equals(Streak(0, 0, List.filled(7, false), false)));
     });
   });
 }
