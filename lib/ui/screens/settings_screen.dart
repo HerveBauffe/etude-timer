@@ -166,7 +166,7 @@ class _PomodoroSection extends StatelessWidget {
         _NumField(label: 'Bloc de travail', suffix: 'min', value: s.workMin, min: 1, max: 240, onChanged: (v) => c.store.updateSettings((x) => x.workMin = v)),
         _NumField(label: 'Pause courte', suffix: 'min', value: s.shortBreakMin, min: 1, max: 120, onChanged: (v) => c.store.updateSettings((x) => x.shortBreakMin = v)),
         _NumField(label: 'Pause longue', suffix: 'min', value: s.longBreakMin, min: 1, max: 240, onChanged: (v) => c.store.updateSettings((x) => x.longBreakMin = v)),
-        _NumField(label: 'Objectif de la semaine', suffix: 'h', value: s.weeklyGoalMinutes ~/ 60, min: 1, max: 100, onChanged: (v) => c.store.updateSettings((x) => x.weeklyGoalMinutes = v * 60)),
+        _NumField(label: 'Objectif de la semaine', suffix: 'h', value: (s.weeklyGoalMinutes / 60).round().clamp(1, 100), min: 1, max: 100, onChanged: (v) => c.store.updateSettings((x) => x.weeklyGoalMinutes = v * 60)),
         _NumField(label: 'Minimum par jour pour la série', suffix: 'min', value: s.streakMinMinutes, min: 5, max: 600, onChanged: (v) => c.store.updateSettings((x) => x.streakMinMinutes = v)),
         _NumField(label: 'Blocs avant la pause longue', suffix: '', value: s.blocksBeforeLongBreak, min: 1, max: 20, onChanged: (v) => c.store.updateSettings((x) => x.blocksBeforeLongBreak = v)),
       ],

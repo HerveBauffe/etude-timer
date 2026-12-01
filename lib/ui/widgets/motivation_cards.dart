@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show FontFeature, PathMetric;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../../core/formatting.dart';
@@ -222,8 +223,7 @@ class _JarPainter extends CustomPainter {
       old.goal != goal ||
       old.fill != fill ||
       old.emptyStroke != emptyStroke ||
-      old.colors.length != colors.length ||
-      [for (var i = 0; i < colors.length; i++) colors[i] != old.colors[i]].contains(true);
+      !listEquals(old.colors, colors);
 }
 
 // ───────────────────────── Série ─────────────────────────
