@@ -43,7 +43,7 @@ Three layers under `lib/`:
 
 ## Constraints
 
-- **Keep the dependency list minimal.** Package size is a project goal: no charting, localization or HTTP packages. WebDAV, JSON storage and charts are hand-written.
+- **Packages are allowed** (rule lifted 2026-12-01): prefer a well-maintained package to hand-written parsing, recurrence or time-zone code. Size still matters in proportion: no bloated app for a timer, and the app must stay fast and responsive (heavy parsing off the UI isolate). The hand-written WebDAV client works and stays; charts and French strings stay hand-written.
 - Fonts are allowed as assets (Fraunces, Bricolage Grotesque, Atkinson Hyperlegible Next, OFL, in `assets/fonts/`; no `google_fonts` package). Measured size cost: about +0.5 MB archive on Linux.
 - No hex colours outside `lib/ui/theme.dart`: use `GaletColors` (`Theme.of(context).extension<GaletColors>()`) and `courseColor(...)`. `Settings.palette` is kept in `data.json` for compatibility only; it no longer drives the theme.
 - Breaks are never recorded as study time. Only work sessions count in stats.
