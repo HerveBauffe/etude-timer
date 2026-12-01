@@ -2,6 +2,7 @@ import 'package:etude_timer/ui/controller.dart';
 import 'package:etude_timer/ui/fr_localizations.dart';
 import 'package:etude_timer/ui/screens/timer_screen.dart';
 import 'package:etude_timer/ui/theme.dart';
+import 'package:etude_timer/ui/widgets/motivation_cards.dart';
 import 'package:etude_timer/ui/widgets/timer_disc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -131,6 +132,8 @@ void main() {
     Size(1280, 920),
     Size(360, 640),
     Size(320, 900),
+    Size(390, 600),
+    Size(390, 540),
   ]) {
     testWidgets('${size.width.toInt()}×${size.height.toInt()} : aucun débordement', (t) async {
       final c = await _pump(t, size, sidebarVisible: size.width >= 1000);
@@ -238,6 +241,18 @@ void main() {
         of: find.byTooltip('Démarrer le bloc 1/4 (25 min)'), matching: find.byType(IconButton)));
     expect(b.style!.backgroundColor!.resolve({}), GaletColors.dark.braise);
     expect(b.style!.foregroundColor!.resolve({}), GaletColors.dark.discInk);
+    await _end(t, c);
+  });
+
+  // Téléphone (< 600 dp) : seuils compacts, les cartes restent à 600 dp de haut.
+  testWidgets('téléphone 390×600 : cartes affichées ; 390×540 : masquées', (t) async {
+    var c = await _pump(t, const Size(390, 600), sidebarVisible: false);
+    expect(find.byType(MotivationCards), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await _end(t, c);
+    c = await _pump(t, const Size(390, 540), sidebarVisible: false);
+    expect(find.byType(MotivationCards), findsNothing);
+    expect(find.byType(TimerDisc), findsOneWidget);
     await _end(t, c);
   });
 }

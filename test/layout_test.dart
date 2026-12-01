@@ -104,6 +104,66 @@ void main() {
     });
   });
 
+  group('seuils exacts', () {
+    test('shell desktop : rail à 720, panneau à 1000', () {
+      expect(shellLayoutFor(719, mobile: false).rail, isFalse);
+      expect(shellLayoutFor(720, mobile: false).rail, isTrue);
+      expect(shellLayoutFor(999, mobile: false).coursePanel, isFalse);
+      expect(shellLayoutFor(1000, mobile: false).coursePanel, isTrue);
+    });
+
+    test('shell mobile : barre du bas sous 600, panneau à 900', () {
+      expect(shellLayoutFor(599, mobile: true).bottomNav, isTrue);
+      expect(shellLayoutFor(600, mobile: true).bottomNav, isFalse);
+      expect(shellLayoutFor(600, mobile: true).rail, isTrue);
+      expect(shellLayoutFor(899, mobile: true).coursePanel, isFalse);
+      expect(shellLayoutFor(900, mobile: true).coursePanel, isTrue);
+    });
+
+    TimerLayout at(double h, {bool compact = false}) =>
+        timerLayoutFor(Size(compact ? 390 : 904, h), hasNote: true, compact: compact);
+
+    test('minuteur desktop : cartes 800, note 660, chrome 440', () {
+      expect(at(799).cards, isFalse);
+      expect(at(800).cards, isTrue);
+      expect(at(659).note, isFalse);
+      expect(at(659).planets, isFalse);
+      expect(at(660).note, isTrue);
+      expect(at(660).planets, isTrue);
+      expect(at(439).chrome, isFalse);
+      expect(at(440).chrome, isTrue);
+    });
+
+    test('minuteur téléphone : cartes 560, note 520, chrome 440', () {
+      expect(at(559, compact: true).cards, isFalse);
+      expect(at(560, compact: true).cards, isTrue);
+      expect(at(519, compact: true).note, isFalse);
+      expect(at(519, compact: true).planets, isFalse);
+      expect(at(520, compact: true).note, isTrue);
+      expect(at(520, compact: true).planets, isTrue);
+      expect(at(439, compact: true).chrome, isFalse);
+      expect(at(440, compact: true).chrome, isTrue);
+    });
+  });
+
+  group('timerLayoutFor téléphone', () {
+    test('390×600 : cartes affichées, disque réduit par les cartes compactes', () {
+      final l = timerLayoutFor(const Size(390, 600), hasNote: true, compact: true);
+      expect(l.cards, isTrue);
+      expect(l.note, isTrue);
+      expect(l.chrome, isTrue);
+      // 600 − en-tête avec note (150) − commandes (114) − cartes compactes (112) = 224.
+      expect(l.discSize, 600 - kHeaderTall - kControlsHeight - kCompactCardsHeight);
+    });
+
+    test('390×540 : pas de cartes, note affichée', () {
+      final l = timerLayoutFor(const Size(390, 540), hasNote: true, compact: true);
+      expect(l.cards, isFalse);
+      expect(l.note, isTrue);
+      expect(l.discSize, 540 - kHeaderTall - kControlsHeight);
+    });
+  });
+
   group('égalité et affichage', () {
     test('ShellLayout : égalité par valeur', () {
       const a = ShellLayout(bottomNav: false, rail: true, coursePanel: true);

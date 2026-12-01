@@ -91,6 +91,8 @@ Never overlap the controls. Width, by window width on desktop: course panel visi
 Android) keeps its bottom navigation. Height, by the height available to the timer area, in this order:
 cards hidden < 800; note and planets hidden < 660; then the disc scales down continuously (min 160);
 < 440 only the disc remains, and tapping it pauses / resumes.
+On a phone (window width < 600) the height thresholds are lower and the card row is shorter (cards
+100 + 12 gap): cards hidden < 560; note and planets hidden < 520; < 440 only the disc remains.
 
 ## Statistics
 

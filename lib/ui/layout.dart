@@ -104,8 +104,11 @@ const double kHeaderShort = 70;
 /// Hauteur des commandes (boutons) sous le disque.
 const double kControlsHeight = 114;
 
-/// Hauteur de la rangée de cartes de statistiques.
+/// Hauteur de la rangée de cartes de statistiques (cartes de 112 + marge de 16).
 const double kCardsHeight = 128;
+
+/// Hauteur de la rangée de cartes sur téléphone (cartes de 100 + marge de 12).
+const double kCompactCardsHeight = 112;
 
 /// Éléments de l'écran minuteur visibles pour une zone donnée, et taille du disque.
 class TimerLayout {
@@ -150,16 +153,21 @@ class TimerLayout {
 }
 
 /// Calcule les éléments visibles de l'écran minuteur et la taille du disque pour [area].
-TimerLayout timerLayoutFor(Size area, {required bool hasNote}) {
+///
+/// Seuils de hauteur : cartes ≥ 800, note et planètes ≥ 660, en-tête et commandes ≥ 440.
+/// [compact] (téléphone, largeur < 600) : cartes ≥ 560, note et planètes ≥ 520, chrome ≥ 440,
+/// avec la rangée de cartes plus basse du téléphone.
+TimerLayout timerLayoutFor(Size area, {required bool hasNote, bool compact = false}) {
   final w = area.width;
   final h = area.height;
-  final cards = h >= 800;
-  final note = h >= 660;
+  final cards = h >= (compact ? 560 : 800);
+  final note = h >= (compact ? 520 : 660);
   final planets = note;
   final chrome = h >= 440;
   final header = !chrome ? 0.0 : (note && hasNote ? kHeaderTall : kHeaderShort);
+  final cardsHeight = compact ? kCompactCardsHeight : kCardsHeight;
   final available =
-      h - header - (chrome ? kControlsHeight : 0) - (cards ? kCardsHeight : 0);
+      h - header - (chrome ? kControlsHeight : 0) - (cards ? cardsHeight : 0);
   // Le disque ne dépasse jamais la zone, même si cela passe sous kDiscMin.
   final discSize = math
       .min(math.min(kDiscMax, w), available)

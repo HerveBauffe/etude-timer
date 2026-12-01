@@ -151,7 +151,7 @@ class TimerScreen extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, box) {
           if (inReview) return _FlowReview(c: c);
-          final layout = timerLayoutFor(box.biggest, hasNote: note != null);
+          final layout = timerLayoutFor(box.biggest, hasNote: note != null, compact: compact);
           final disc = SizedBox.square(dimension: layout.discSize, child: _disc(layout));
           if (!layout.chrome) return Center(child: disc);
           return Align(
@@ -175,7 +175,10 @@ class TimerScreen extends StatelessWidget {
                   SizedBox(height: kControlsHeight, child: _Controls(c: c, course: course)),
                   const Spacer(),
                   if (layout.cards)
-                    SizedBox(height: kCardsHeight, child: MotivationCards(c: c, compact: isCompactWidth(context))),
+                    SizedBox(
+                      height: compact ? kCompactCardsHeight : kCardsHeight,
+                      child: MotivationCards(c: c, compact: compact),
+                    ),
                 ],
               ),
             ),

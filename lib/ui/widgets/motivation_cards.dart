@@ -12,7 +12,9 @@ import '../../core/util.dart';
 import '../controller.dart';
 import '../theme.dart';
 
+/// Hauteur d'une carte (desktop) ; sur téléphone 100 (voir `kCompactCardsHeight`).
 const double _kCardHeight = 112;
+const double _kCompactCardHeight = 100;
 
 /// Les trois cartes de motivation sous le minuteur : galets de la semaine, série d'étude et
 /// progression vers le prochain examen (absente s'il n'y en a pas). [compact] = liste horizontale
@@ -41,9 +43,9 @@ class MotivationCards extends StatelessWidget {
     const widths = [272.0, 220.0, 240.0];
 
     return Padding(
-      padding: const EdgeInsets.only(top: 16),
+      padding: EdgeInsets.only(top: compact ? 12 : 16),
       child: SizedBox(
-        height: _kCardHeight,
+        height: compact ? _kCompactCardHeight : _kCardHeight,
         child: compact
             ? ListView.separated(
                 scrollDirection: Axis.horizontal,
@@ -51,7 +53,7 @@ class MotivationCards extends StatelessWidget {
                 separatorBuilder: (_, __) => const SizedBox(width: 12),
                 itemBuilder: (_, i) => SizedBox(width: widths[i], child: cards[i]),
               )
-            : Row(children: [
+            : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 for (var i = 0; i < cards.length; i++) ...[
                   if (i > 0) const SizedBox(width: 12),
                   Expanded(flex: i == 0 ? 135 : 100, child: cards[i]),
@@ -69,11 +71,13 @@ class _Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = GaletColors.of(context);
-    return Container(
-      height: _kCardHeight,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(color: g.panel, borderRadius: BorderRadius.circular(22)),
-      child: child,
+    // La hauteur vient de la rangée ; les cartes basses du téléphone ont moins de marge verticale.
+    return LayoutBuilder(
+      builder: (context, box) => Container(
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: box.maxHeight < _kCardHeight ? 8 : 14),
+        decoration: BoxDecoration(color: g.panel, borderRadius: BorderRadius.circular(22)),
+        child: child,
+      ),
     );
   }
 }
