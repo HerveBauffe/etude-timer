@@ -112,7 +112,7 @@ const double kCompactCardsHeight = 112;
 
 /// Disque minimal (dp) quand la rangée de cartes est affichée (desktop) : en dessous, les cartes
 /// disparaissent et le disque reprend leur place.
-const double kDiscMinWithCards = 280;
+const double kDiscMinWithCards = 240;
 
 /// Éléments de l'écran minuteur visibles pour une zone donnée, et taille du disque.
 class TimerLayout {
@@ -158,7 +158,7 @@ class TimerLayout {
 
 /// Calcule les éléments visibles de l'écran minuteur et la taille du disque pour [area].
 ///
-/// Desktop, quand la hauteur diminue : le disque rétrécit jusqu'à [kDiscMinWithCards] en gardant
+/// Desktop, quand la hauteur diminue : le disque rétrécit (au plus jusqu'à [kDiscMinWithCards]) en gardant
 /// les cartes, puis les cartes disparaissent (jamais affichées sans la note et les planètes),
 /// puis la note et les planètes (< 660), puis le disque rétrécit, puis il reste seul (< 440).
 /// [compact] (téléphone, largeur < 600) : cartes ≥ 560, note et planètes ≥ 520, chrome ≥ 440,

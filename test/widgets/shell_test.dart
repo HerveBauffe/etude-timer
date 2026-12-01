@@ -3,6 +3,8 @@ import 'package:etude_timer/ui/app.dart';
 import 'package:etude_timer/ui/controller.dart';
 import 'package:etude_timer/ui/layout.dart';
 import 'package:etude_timer/ui/widgets/course_picker.dart';
+import 'package:etude_timer/ui/widgets/motivation_cards.dart';
+import 'package:etude_timer/ui/widgets/timer_disc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -123,5 +125,30 @@ void main() {
     await _pump(t, 700, mobile: true);
     expect(find.byType(NavigationBar), findsNothing);
     expect(find.text('Réglages'), findsOneWidget);
+  });
+
+  // Fenêtre par défaut (1120×760) sous GNOME : la barre d'en-tête GTK (~46 px) est prise dans la
+  // taille, et le shell ajoute ses marges. Les cartes doivent rester visibles, avec une note.
+  testWidgets('fenêtre par défaut moins la barre GTK : cartes visibles avec une note', (t) async {
+    t.view.physicalSize = const Size(1120, 714);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    debugMobileOverride = false;
+    addTearDown(() => debugMobileOverride = null);
+    final d = Device.create(FakeClock());
+    final ue = d.store.addUE('Chimie');
+    final course = d.store.addCourse('Chimie organique', ue.id);
+    final st = DateTime.now().subtract(const Duration(hours: 2));
+    d.store.addSession(
+        courseId: course.id, start: st, end: st.add(const Duration(minutes: 30)), mode: 'pomodoro', note: 'Chapitre 3');
+    final c = buildTestController(d);
+    addTearDown(c.dispose);
+    c.selectCourse(course.id);
+    await t.pumpWidget(EtudeTimerApp(controller: c));
+    await t.pump();
+    expect(find.text('Chapitre 3'), findsOneWidget);
+    expect(find.byType(MotivationCards), findsOneWidget);
+    expect(t.getRect(find.byType(TimerDisc)).bottom, lessThanOrEqualTo(t.getRect(find.byType(MotivationCards)).top));
+    expect(t.takeException(), isNull);
   });
 }
