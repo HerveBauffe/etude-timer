@@ -22,4 +22,19 @@ void main() {
   test('lerp à 0 rend la couleur de départ', () {
     expect(GaletColors.dark.lerp(GaletColors.light, 0), GaletColors.dark);
   });
+
+  // La braise est réservée au minuteur en marche : la couleur primaire du thème est l'encre.
+  test('primaire = encre, jamais la braise', () {
+    for (final (b, g) in [(Brightness.dark, GaletColors.dark), (Brightness.light, GaletColors.light)]) {
+      final s = buildTheme(b).colorScheme;
+      expect(s.primary, g.ink);
+      expect(s.onPrimary, g.ground);
+      expect(s.secondary, g.petale);
+      expect(s.primary, isNot(g.braise));
+      // Contraste WCAG AA (≥ 4,5:1) du texte onPrimary sur primary.
+      final l1 = s.primary.computeLuminance(), l2 = s.onPrimary.computeLuminance();
+      final ratio = (l1 > l2 ? (l1 + 0.05) / (l2 + 0.05) : (l2 + 0.05) / (l1 + 0.05));
+      expect(ratio, greaterThanOrEqualTo(4.5), reason: '$b');
+    }
+  });
 }

@@ -198,11 +198,12 @@ ThemeData buildTheme(Brightness brightness) =>
 
 ThemeData _buildTheme(Brightness brightness) {
   final g = brightness == Brightness.dark ? GaletColors.dark : GaletColors.light;
-  final onBraise = brightness == Brightness.dark ? g.discInk : Colors.white;
+  // La braise signifie uniquement « un minuteur tourne » : elle n'est jamais la couleur primaire.
+  // Le minuteur l'emploie explicitement (anneau, bouton principal, point du jour de la série).
   final scheme = ColorScheme(
     brightness: brightness,
-    primary: g.braise,
-    onPrimary: onBraise,
+    primary: g.ink,
+    onPrimary: g.ground,
     secondary: g.petale,
     onSecondary: g.discInk,
     error: const Color(0xFFB3261E),

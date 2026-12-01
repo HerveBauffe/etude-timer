@@ -16,6 +16,7 @@ TimerDisc _disc({
   double size = 420,
   DiscPhase phase = DiscPhase.work,
   bool showPlanets = true,
+  bool paused = false,
   VoidCallback? onTap,
 }) =>
     TimerDisc(
@@ -27,8 +28,17 @@ TimerDisc _disc({
       startPlanet: '14:05',
       endPlanet: '14:30',
       showPlanets: showPlanets,
+      paused: paused,
       onTap: onTap,
     );
+
+/// Couleur de l'anneau de progression (le peintre est privé : lu dynamiquement).
+Color _ringColor(WidgetTester t) {
+  final paint = t.widgetList<CustomPaint>(
+          find.descendant(of: find.byType(TimerDisc), matching: find.byType(CustomPaint)))
+      .firstWhere((p) => p.painter != null);
+  return (paint.painter as dynamic).color as Color;
+}
 
 void main() {
   testWidgets('affiche chiffres, libellé et planètes', (t) async {
@@ -102,4 +112,21 @@ void main() {
         matchesSemantics(isButton: true, hasTapAction: true));
     h.dispose();
   });
+
+  testWidgets('en marche : anneau braise, halo en dépassement', (t) async {
+    await t.pumpWidget(_host(_disc(phase: DiscPhase.overtime)));
+    expect(_ringColor(t), GaletColors.dark.braise);
+    expect(find.byKey(const ValueKey('disc-halo')), findsOneWidget);
+  });
+
+  // En pause, rien ne tourne : la braise (« un minuteur tourne ») disparaît.
+  for (final phase in DiscPhase.values) {
+    testWidgets('en pause ($phase) : anneau muted, pas de halo pulsant', (t) async {
+      await t.pumpWidget(_host(_disc(phase: phase, paused: true)));
+      expect(_ringColor(t), GaletColors.dark.muted);
+      expect(find.byKey(const ValueKey('disc-halo')), findsNothing);
+      // Aucune animation en cours : pumpAndSettle termine sans délai dépassé.
+      await t.pumpAndSettle();
+    });
+  }
 }

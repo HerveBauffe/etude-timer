@@ -203,4 +203,41 @@ void main() {
     expect(t.takeException(), isNull);
     await _end(t, c);
   });
+
+  bool discPaused(WidgetTester t) => t.widget<TimerDisc>(find.byType(TimerDisc)).paused;
+
+  testWidgets('Pomodoro en pause : le disque est en pause (pas de braise)', (t) async {
+    final c = await _pump(t, const Size(1280, 920));
+    c.startPomodoro();
+    await t.pump();
+    expect(discPaused(t), isFalse);
+    c.togglePomodoroPause();
+    await t.pump();
+    expect(discPaused(t), isTrue);
+    c.togglePomodoroPause();
+    await t.pump();
+    expect(discPaused(t), isFalse);
+    await _end(t, c);
+  });
+
+  testWidgets('Flow en pause : le disque est en pause', (t) async {
+    final c = await _pump(t, const Size(1280, 920));
+    c.setMode(TimerMode.flow);
+    c.startFlow();
+    await t.pump();
+    expect(discPaused(t), isFalse);
+    c.toggleSessionPause();
+    await t.pump();
+    expect(discPaused(t), isTrue);
+    await _end(t, c);
+  });
+
+  testWidgets('bouton principal : fond braise, icône encre du disque', (t) async {
+    final c = await _pump(t, const Size(1280, 920));
+    final b = t.widget<IconButton>(find.ancestor(
+        of: find.byTooltip('Démarrer le bloc 1/4 (25 min)'), matching: find.byType(IconButton)));
+    expect(b.style!.backgroundColor!.resolve({}), GaletColors.dark.braise);
+    expect(b.style!.foregroundColor!.resolve({}), GaletColors.dark.discInk);
+    await _end(t, c);
+  });
 }

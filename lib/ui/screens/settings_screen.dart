@@ -263,7 +263,7 @@ class _BackgroundSectionState extends State<_BackgroundSection> with WidgetsBind
           "avec un bouton Pause / Reprendre, et sonne à la fin du bloc ou de la pause.",
       children: [
         Row(children: [
-          Icon(ok ? Icons.check_circle_outline : Icons.notifications_off_outlined, color: ok ? scheme.primary : scheme.error),
+          Icon(ok ? Icons.check_circle_outline : Icons.notifications_off_outlined, color: ok ? scheme.onSurface : scheme.error),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -564,7 +564,7 @@ class _WebdavSectionState extends State<_WebdavSection> {
         if (_testResult != null) ...[
           const SizedBox(height: 12),
           Row(children: [
-            Icon(_testOk ? Icons.check_circle_outline : Icons.error_outline, size: 18, color: _testOk ? scheme.primary : scheme.error),
+            Icon(_testOk ? Icons.check_circle_outline : Icons.error_outline, size: 18, color: _testOk ? scheme.onSurface : scheme.error),
             const SizedBox(width: 8),
             Expanded(child: Text(_testResult!, style: TextStyle(color: _testOk ? null : scheme.error))),
           ]),

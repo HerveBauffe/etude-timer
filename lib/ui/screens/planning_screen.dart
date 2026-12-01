@@ -133,8 +133,9 @@ class _PlanningScreenState extends State<PlanningScreen> {
   Widget _chip(PlanItem p) {
     final scheme = Theme.of(context).colorScheme;
     final exam = p.isExam;
-    final bg = exam ? scheme.primary : (p.done ? scheme.surfaceContainerHighest : scheme.secondaryContainer);
-    final fg = exam ? scheme.onPrimary : (p.done ? scheme.onSurfaceVariant : scheme.onSecondaryContainer);
+    // Les examens sont l'accent pétale (la braise est réservée au minuteur en marche).
+    final bg = exam ? scheme.secondary : (p.done ? scheme.surfaceContainerHighest : scheme.secondaryContainer);
+    final fg = exam ? scheme.onSecondary : (p.done ? scheme.onSurfaceVariant : scheme.onSecondaryContainer);
     final label = exam
         ? '${p.time ?? ''} ${p.title}'.trim()
         : (p.estimatedMinutes != null ? '${p.title} · ${estimateLabel(p.estimatedMinutes!)}' : p.title);
@@ -189,7 +190,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
     return SizedBox(
       width: fill ? double.infinity : 300,
       child: Material(
-        color: exam ? scheme.primary : scheme.secondaryContainer,
+        color: exam ? scheme.secondary : scheme.secondaryContainer,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -197,7 +198,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
             child: Row(children: [
-              Icon(exam ? Icons.assignment_outlined : Icons.edit_note, size: 20, color: exam ? scheme.onPrimary : scheme.onSecondaryContainer),
+              Icon(exam ? Icons.assignment_outlined : Icons.edit_note, size: 20, color: exam ? scheme.onSecondary : scheme.onSecondaryContainer),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -206,7 +207,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: text.titleSmall?.copyWith(
-                      color: exam ? scheme.onPrimary : scheme.onSecondaryContainer,
+                      color: exam ? scheme.onSecondary : scheme.onSecondaryContainer,
                       decoration: p.done ? TextDecoration.lineThrough : null,
                     ),
                   ),
@@ -218,7 +219,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
                         subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall?.copyWith(color: exam ? scheme.onPrimary : scheme.onSecondaryContainer),
+                        style: text.bodySmall?.copyWith(color: exam ? scheme.onSecondary : scheme.onSecondaryContainer),
                       ),
                     ),
                   ]),
@@ -280,7 +281,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
         color: inMonth ? scheme.surfaceContainerLow : Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: isToday ? BorderSide(color: scheme.primary, width: 1.5) : BorderSide.none,
+          side: isToday ? BorderSide(color: GaletColors.of(context).ink, width: 1.5) : BorderSide.none,
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
@@ -326,7 +327,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
             color: scheme.surfaceContainerLow,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
-              side: day == today ? BorderSide(color: scheme.primary, width: 1.5) : BorderSide.none,
+              side: day == today ? BorderSide(color: GaletColors.of(context).ink, width: 1.5) : BorderSide.none,
             ),
             child: InkWell(
               borderRadius: BorderRadius.circular(18),
@@ -440,7 +441,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
         color: isSel ? GaletColors.of(context).selected : (inMonth ? scheme.surfaceContainerLow : Colors.transparent),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: isToday ? BorderSide(color: scheme.primary, width: 1.5) : BorderSide.none,
+          side: isToday ? BorderSide(color: GaletColors.of(context).ink, width: 1.5) : BorderSide.none,
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
@@ -460,8 +461,8 @@ class _PlanningScreenState extends State<PlanningScreen> {
             SizedBox(
               height: 8,
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                if (hasExam) _dot(scheme.primary, big: true),
-                for (var i = 0; i < revisions.clamp(0, 3); i++) _dot(scheme.secondary),
+                if (hasExam) _dot(scheme.secondary, big: true),
+                for (var i = 0; i < revisions.clamp(0, 3); i++) _dot(scheme.onSurfaceVariant),
               ]),
             ),
           ]),

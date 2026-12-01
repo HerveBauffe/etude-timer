@@ -106,6 +106,10 @@ class TimerScreen extends StatelessWidget {
       valueListenable: c.tick,
       builder: (context, _, __) {
         final v = c.mode == TimerMode.pomodoro ? _pomodoroView() : _flowView();
+        // En pause (y compris en dépassement), rien ne tourne : pas de braise sur le disque.
+        final paused = c.mode == TimerMode.pomodoro
+            ? c.pomodoro.isRunning && c.pomodoro.paused
+            : c.flow.phase == FlowPhase.working && c.flow.paused;
         return TimerDisc(
           size: layout.discSize,
           progress: v.progress,
@@ -115,6 +119,7 @@ class TimerScreen extends StatelessWidget {
           startPlanet: v.startPlanet,
           endPlanet: v.endPlanet,
           showPlanets: layout.planets,
+          paused: paused,
           onTap: layout.chrome ? null : _discTap(),
           semanticsLabel: '${v.digits}, ${v.label}',
         );
@@ -568,7 +573,8 @@ class _RoundButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = GaletColors.of(context);
     final bg = primary ? g.braise : g.raised;
-    final fg = primary ? Theme.of(context).colorScheme.onPrimary : g.ink;
+    // Encre du disque sur la braise, explicite : la couleur primaire du thème n'est pas la braise.
+    final fg = primary ? g.discInk : g.ink;
     final glow = primary && onPressed != null;
     return DecoratedBox(
       decoration: BoxDecoration(

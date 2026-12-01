@@ -19,6 +19,9 @@ class TimerDisc extends StatefulWidget {
   final String? startPlanet;
   final String? endPlanet;
   final bool showPlanets;
+
+  /// Minuteur en pause : rien ne tourne, donc ni braise ni halo (anneau `muted`).
+  final bool paused;
   final VoidCallback? onTap;
   final String? semanticsLabel;
 
@@ -32,6 +35,7 @@ class TimerDisc extends StatefulWidget {
     this.startPlanet,
     this.endPlanet,
     this.showPlanets = true,
+    this.paused = false,
     this.onTap,
     this.semanticsLabel,
   });
@@ -47,9 +51,12 @@ class _TimerDiscState extends State<TimerDisc>
 
   bool get _overtime => widget.phase == DiscPhase.overtime;
 
+  /// Le halo pulsant n'existe qu'en dépassement, minuteur en marche.
+  bool get _halo => _overtime && !widget.paused;
+
   /// Lance ou arrête la pulsation selon la phase et la préférence de mouvement.
   void _syncPulse() {
-    final animate = _overtime && !MediaQuery.disableAnimationsOf(context);
+    final animate = _halo && !MediaQuery.disableAnimationsOf(context);
     if (animate) {
       if (!_pulse.isAnimating) _pulse.repeat(reverse: true);
     } else {
@@ -80,7 +87,7 @@ class _TimerDiscState extends State<TimerDisc>
   Widget build(BuildContext context) {
     final g = GaletColors.of(context);
     final s = widget.size / 420;
-    final ringColor = widget.phase == DiscPhase.pause ? g.petale : g.braise;
+    final ringColor = widget.paused ? g.muted : (widget.phase == DiscPhase.pause ? g.petale : g.braise);
     final progress = _overtime ? 1.0 : widget.progress.clamp(0.0, 1.0);
     final digitSize = widget.digits.length > 5 ? 70.0 : 86.0;
 
@@ -129,8 +136,9 @@ class _TimerDiscState extends State<TimerDisc>
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          if (_overtime)
+          if (_halo)
             Positioned.fill(
+              key: const ValueKey('disc-halo'),
               child: Center(
                 child: AnimatedBuilder(
                   animation: _pulse,
