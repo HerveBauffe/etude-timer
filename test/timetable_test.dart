@@ -121,6 +121,17 @@ void main() {
       expect(todayRows(null, data(), now), isEmpty);
     });
   });
+
+  test('quadrimestre proposé d\'après les dates des cours', () {
+    TimetableEvent at(String code, int y, int m) => _ev('x', DateTime(y, m, 10, 9), code: code);
+    final t = Timetable(fetchedAt: 'x', names: const {}, events: [
+      at('AAAA', 2026, 10), at('AAAA', 2026, 11), at('AAAA', 2027, 3),
+      at('BBBB', 2027, 2), at('BBBB', 2027, 4), at('BBBB', 2027, 1),
+    ]);
+    expect(suggestedQuadri(t, 'AAAA'), 1);
+    expect(suggestedQuadri(t, 'BBBB'), 2);
+    expect(suggestedQuadri(t, 'ZZZZ'), 1);
+  });
 }
 
 // ───────────── Cours du jour ─────────────

@@ -7,6 +7,7 @@ import '../../core/formatting.dart';
 import '../controller.dart';
 import '../layout.dart';
 import '../widgets/dialogs.dart';
+import 'timetable_links_screen.dart';
 
 const String appVersion = '2.4.0';
 
@@ -32,6 +33,7 @@ class SettingsScreen extends StatelessWidget {
               _PomodoroSection(c: c),
               _FlowSection(c: c),
               _GoalsSection(c: c),
+              _EcamSection(c: c),
               _AppearanceSection(c: c),
               if (c.sessionPermissions != null) _BackgroundSection(c: c),
               if (isMobilePlatform) _MobileDataSection(c: c) else _DataSection(c: c),
@@ -204,6 +206,89 @@ class _GoalsSection extends StatelessWidget {
         _NumField(label: 'Objectif de la semaine', suffix: 'h', value: (s.weeklyGoalMinutes / 60).round().clamp(1, 100), min: 1, max: 100, onChanged: (v) => c.store.updateSettings((x) => x.weeklyGoalMinutes = v * 60)),
         _NumField(label: 'Minimum par jour pour la série', suffix: 'min', value: s.streakMinMinutes, min: 5, max: 600, onChanged: (v) => c.store.updateSettings((x) => x.streakMinMinutes = v)),
       ],
+    );
+  }
+}
+
+/// Horaire ECAM : lien ICS (propre à cette machine), actualisation, liens code → cours.
+class _EcamSection extends StatefulWidget {
+  final AppController c;
+  const _EcamSection({required this.c});
+
+  @override
+  State<_EcamSection> createState() => _EcamSectionState();
+}
+
+class _EcamSectionState extends State<_EcamSection> {
+  late final TextEditingController _url = TextEditingController(text: widget.c.device.ecamIcsUrl);
+  bool _show = false;
+
+  AppController get c => widget.c;
+
+  @override
+  void dispose() {
+    _url.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return ListenableBuilder(
+      listenable: c,
+      builder: (context, _) {
+        final t = c.timetable;
+        final pending = c.undecidedCodes;
+        return _Section(
+          title: 'Horaire ECAM',
+          subtitle: "Le lien reste sur cet appareil ; il n'est jamais synchronisé.",
+          children: [
+            TextField(
+              controller: _url,
+              obscureText: !_show,
+              decoration: InputDecoration(
+                labelText: 'Lien du calendrier (ICS)',
+                suffixIcon: IconButton(
+                  tooltip: _show ? 'Masquer' : 'Afficher',
+                  icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                  onPressed: () => setState(() => _show = !_show),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              FilledButton(onPressed: () => c.setEcamUrl(_url.text), child: const Text('Enregistrer')),
+              OutlinedButton.icon(
+                onPressed: c.timetableRefreshing || c.device.ecamIcsUrl.isEmpty ? null : c.refreshTimetable,
+                icon: c.timetableRefreshing
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.refresh, size: 18),
+                label: const Text('Actualiser'),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: t == null ? null : () => TimetableLinksScreen.open(context, c),
+                icon: const Icon(Icons.link, size: 18),
+                label: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Text('Lier les cours'),
+                  if (pending > 0) ...[const SizedBox(width: 8), Badge(label: Text('$pending'))],
+                ]),
+              ),
+            ]),
+            const SizedBox(height: 12),
+            Text(
+              [
+                if (t != null)
+                  'Dernière mise à jour : ${relativeDate(t.fetchedAt)} à ${timeOfDay(t.fetchedAt)}'
+                else if (c.device.ecamIcsUrl.isNotEmpty)
+                  'Pas encore téléchargé.',
+                if (c.timetableError != null) c.timetableError!,
+              ].join(' — '),
+              style: text.bodySmall?.copyWith(color: c.timetableError != null ? scheme.error : scheme.onSurfaceVariant),
+            ),
+          ],
+        );
+      },
     );
   }
 }

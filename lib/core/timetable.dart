@@ -95,6 +95,21 @@ class Timetable {
   }
 }
 
+/// Quadrimestre proposé pour un code : 1 si la plupart de ses cours tombent de septembre à janvier, sinon 2.
+int suggestedQuadri(Timetable t, String code) {
+  var q1 = 0, q2 = 0;
+  for (final e in t.events) {
+    if (e.code != code) continue;
+    final m = e.start.toLocal().month;
+    if (m >= 9 || m == 1) {
+      q1++;
+    } else {
+      q2++;
+    }
+  }
+  return q2 > q1 ? 2 : 1;
+}
+
 // ───────────── Cours du jour ─────────────
 
 /// Ligne de la section « Aujourd'hui » du sélecteur de cours.
