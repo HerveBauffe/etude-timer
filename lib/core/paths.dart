@@ -11,9 +11,6 @@ import 'dart:io';
 ///   - Mode portable : dossier `EtudeTimerData` à côté de l'exécutable.
 /// * **Dossier de données** (`dataDir`) : contient `data.json`. Par défaut = dossier d'amorçage ;
 ///   modifiable par l'utilisateur (pointeur `location.json`).
-///
-/// Ces chemins sont identiques à ceux de l'ancienne version Electron : un `data.json`
-/// existant est donc repris tel quel.
 class AppPaths {
   static const String appDirName = 'etude-timer';
   static const String portableDirName = 'EtudeTimerData';

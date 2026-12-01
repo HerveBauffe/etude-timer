@@ -272,90 +272,10 @@ void main() {
         skip: Platform.isWindows ||
             (Process.runSync('id', ['-u']).stdout as String).trim() == '0');
 
-    test('lit un data.json de l\'ancienne version Electron (v1.1.0)', () {
-      final legacy = {
-        'version': 1,
-        'updatedAt': '2026-05-01T10:00:00.000Z',
-        'lastSyncedAt': '2026-05-01T09:00:00.000Z',
-        'folders': [
-          {'id': 'f1', 'name': 'Année 1', 'parentId': null, 'type': 'year', 'createdAt': '2026-01-01T00:00:00.000Z'}
-        ],
-        'ues': [
-          {'id': 'u1', 'name': 'Chimie', 'folderId': 'f1', 'archived': false, 'archivedAt': null, 'createdAt': '2026-01-02T00:00:00.000Z'}
-        ],
-        'courses': [
-          {'id': 'c1', 'name': 'Orga', 'ueId': 'u1', 'createdAt': '2026-01-03T00:00:00.000Z'}
-        ],
-        'sessions': [
-          {
-            'id': 's1', 'courseId': 'c1', 'mode': 'pomodoro', 'kind': 'work',
-            'start': '2026-02-01T09:00:00.000Z', 'end': '2026-02-01T09:25:00.000Z',
-            'seconds': 1500, 'completed': true, 'date': '2026-02-01', 'note': 'ch. 3'
-          },
-          {
-            'id': 's2', 'courseId': 'c1', 'mode': 'flow', 'kind': 'break',
-            'start': '2026-02-01T10:00:00.000Z', 'end': '2026-02-01T10:05:00.000Z',
-            'seconds': 300, 'completed': true, 'date': '2026-02-01', 'note': ''
-          },
-          {
-            'id': 's3', 'courseId': 'ghost', 'mode': null, 'kind': 'note',
-            'start': '2026-02-02T09:00:00.000Z', 'end': '2026-02-02T09:00:00.000Z',
-            'seconds': 0, 'completed': true, 'date': '2026-02-02', 'note': 'orpheline'
-          },
-        ],
-        'blocus': [
-          {'id': 'b1', 'name': 'Blocus', 'startDate': '2026-01-05', 'endDate': '2026-01-20', 'createdAt': '2026-01-04T00:00:00.000Z'}
-        ],
-        'settings': {
-          'pomodoro': {'workMin': 30, 'shortBreakMin': 5, 'longBreakMin': 20, 'blocksBeforeLongBreak': 3},
-          'flow': {'breakPercent': 25},
-          'webdav': {
-            'enabled': true, 'url': 'https://cloud.example/dav', 'username': 'me', 'password': 'secret',
-            'passwordEncrypted': false, 'remotePath': '/EtudeTimer/data.json', 'autoSyncMinutes': 10
-          },
-          'theme': 'light'
-        }
-      };
-      File(store.filePath).writeAsStringSync(jsonEncode(legacy));
+    test('le thème enregistré est repris tel quel, même sans numéro de version', () {
+      File(store.filePath).writeAsStringSync(jsonEncode({'settings': {'theme': 'light'}}));
       final s = DataStore(dev.paths, now: clock.call)..load();
-      expect(s.data.folders.single.name, equals('Année 1'));
-      expect(s.data.courses.single.name, equals('Orga'));
-      expect(s.data.sessions, hasLength(2)); // la note orpheline est écartée
-      expect(s.data.sessions.first.note, equals('ch. 3'));
-      expect(s.data.blocus.single.endDate, equals('2026-01-20'));
-      expect(s.data.settings.workMin, equals(30));
-      expect(s.data.settings.blocksBeforeLongBreak, equals(3));
-      expect(s.data.settings.flowBreakPercent, equals(25));
-      // l'ancien choix de thème (ici « light ») n'est volontairement pas repris : sombre par défaut
-      expect(s.data.settings.themeMode, equals('dark'));
-      // anciennes entités sans updatedAt : repli sur createdAt
-      expect(s.data.courses.single.updatedAt, equals('2026-01-03T00:00:00.000Z'));
-      // les réglages WebDAV sont repris UNE fois dans device.json, puis n'apparaissent plus dans data.json
-      expect(s.data.legacyWebdav, isNotNull);
-      final cfg = DeviceConfig(dev.paths);
-      cfg.migrateLegacy(s.data.legacyWebdav, s.data.legacyLastSyncedAt);
-      expect(cfg.webdav.url, equals('https://cloud.example/dav'));
-      expect(cfg.webdav.password, equals('secret'));
-      expect(cfg.webdav.autoSyncMinutes, equals(10));
-      expect(cfg.lastSyncedAt, equals('2026-05-01T09:00:00.000Z'));
-      final written = jsonDecode(File(s.filePath).readAsStringSync()) as Map<String, Object?>;
-      expect(jsonEncode(written).contains('secret'), isFalse);
-    });
-
-    test('mot de passe chiffré par Electron : non repris', () {
-      final cfg = DeviceConfig(dev.paths);
-      cfg.migrateLegacy({'enabled': true, 'url': 'https://x/dav', 'password': 'AAAA', 'passwordEncrypted': true}, null);
-      expect(cfg.webdav.url, equals('https://x/dav'));
-      expect(cfg.webdav.password, equals(''));
-    });
-
-    test('device.json n\'est pas écrasé par une seconde migration', () {
-      final cfg = DeviceConfig(dev.paths);
-      cfg.webdav = WebdavConfig(enabled: true, url: 'https://a/dav');
-      cfg.save();
-      final again = DeviceConfig(dev.paths)..load();
-      again.migrateLegacy({'url': 'https://autre/dav'}, null);
-      expect(again.webdav.url, equals('https://a/dav'));
+      expect(s.data.settings.themeMode, equals('light'));
     });
 
     test('device.json (mot de passe en clair) est en 600, fichier temporaire compris', () {

@@ -1,9 +1,7 @@
-import 'quadri.dart';
 import 'util.dart';
 
-/// Modèles de données. Le format JSON reste compatible avec `data.json` de la version
-/// Electron (1.x) : les champs ajoutés (`updatedAt` par entité, `tombstones`,
-/// `settingsUpdatedAt`) sont optionnels à la lecture.
+/// Modèles de données (format `data.json` version 3). La lecture reste tolérante :
+/// un champ absent ou mal typé prend sa valeur par défaut.
 
 abstract class Entity {
   String get id;
@@ -17,9 +15,8 @@ String? _strN(Object? v) => v is String && v.isNotEmpty ? v : null;
 int _int(Object? v, int d) => v is num ? v.round() : d;
 bool _bool(Object? v, bool d) => v is bool ? v : d;
 
-/// Date de dernière modification d'une ancienne entité qui n'en avait pas.
-String _legacyStamp(Map<String, Object?> j, [String? alt]) =>
-    _strN(j['updatedAt']) ?? _strN(j['createdAt']) ?? alt ?? epochIso;
+/// Date de dernière modification d'une entité.
+String _stamp(Map<String, Object?> j) => _strN(j['updatedAt']) ?? epochIso;
 
 class Folder extends Entity {
   @override
@@ -45,7 +42,7 @@ class Folder extends Entity {
         parentId: _strN(j['parentId']),
         type: _str(j['type'], 'custom'),
         createdAt: _str(j['createdAt'], epochIso),
-        updatedAt: _legacyStamp(j),
+        updatedAt: _stamp(j),
       );
 
   @override
@@ -86,7 +83,7 @@ class UE extends Entity {
         archived: _bool(j['archived'], false),
         archivedAt: _strN(j['archivedAt']),
         createdAt: _str(j['createdAt'], epochIso),
-        updatedAt: _legacyStamp(j),
+        updatedAt: _stamp(j),
       );
 
   @override
@@ -107,7 +104,7 @@ class Course extends Entity {
   String name;
   String ueId;
 
-  /// Quadrimestre du cours : 1 ou 2 (0 = inconnu, résolu à la lecture d'un ancien fichier).
+  /// Quadrimestre du cours : 1 ou 2.
   int quadri;
   String createdAt;
 
@@ -125,9 +122,9 @@ class Course extends Entity {
         id: _str(j['id']),
         name: _str(j['name'], 'Sans nom'),
         ueId: _str(j['ueId']),
-        quadri: _int(j['quadri'], 0).clamp(0, 2),
+        quadri: _int(j['quadri'], 1).clamp(1, 2),
         createdAt: _str(j['createdAt'], epochIso),
-        updatedAt: _legacyStamp(j),
+        updatedAt: _stamp(j),
       );
 
   @override
@@ -245,7 +242,7 @@ class Blocus extends Entity {
         startDate: _str(j['startDate']),
         endDate: _str(j['endDate']),
         createdAt: _str(j['createdAt'], epochIso),
-        updatedAt: _legacyStamp(j),
+        updatedAt: _stamp(j),
       );
 
   @override
@@ -303,7 +300,7 @@ class PlanItem extends Entity {
       estimatedMinutes: est is num && est > 0 ? est.round() : null,
       done: _bool(j['done'], false),
       createdAt: _str(j['createdAt'], epochIso),
-      updatedAt: _legacyStamp(j),
+      updatedAt: _stamp(j),
     );
   }
 
@@ -354,9 +351,7 @@ class Settings {
     this.streakMinMinutes = 60,
   });
 
-  /// `legacy` : réglages d'un fichier 1.x (Electron). L'ancien thème par défaut était « système » ;
-  /// la nouvelle appli est sombre par défaut, donc on ne reprend pas l'ancien choix de thème.
-  factory Settings.fromJson(Map<String, Object?> j, {bool legacy = false}) {
+  factory Settings.fromJson(Map<String, Object?> j) {
     final p = (j['pomodoro'] as Map?)?.cast<String, Object?>() ?? const {};
     final f = (j['flow'] as Map?)?.cast<String, Object?>() ?? const {};
     final g = (j['goals'] as Map?)?.cast<String, Object?>() ?? const {};
@@ -367,7 +362,7 @@ class Settings {
       longBreakMin: _int(p['longBreakMin'], 15).clamp(1, 240),
       blocksBeforeLongBreak: _int(p['blocksBeforeLongBreak'], 4).clamp(1, 20),
       flowBreakPercent: _int(f['breakPercent'], 20).clamp(1, 100),
-      themeMode: !legacy && const ['dark', 'light', 'system'].contains(mode) ? mode : 'dark',
+      themeMode: const ['dark', 'light', 'system'].contains(mode) ? mode : 'dark',
       palette: _str(j['palette'], 'mono'),
       weeklyGoalMinutes: _int(g['weeklyMinutes'], 600).clamp(60, 6000),
       streakMinMinutes: _int(g['streakMinMinutes'], 60).clamp(5, 600),
@@ -407,10 +402,6 @@ class AppData {
   final Map<String, String> tombstones;
   Settings settings;
   String settingsUpdatedAt;
-
-  /// Réglages WebDAV hérités d'un `data.json` 1.x, lus une fois pour migration vers device.json.
-  Map<String, Object?>? legacyWebdav;
-  String? legacyLastSyncedAt;
 
   AppData({
     this.version = currentVersion,
@@ -458,9 +449,8 @@ class AppData {
         if (k is String && v is String) tomb[k] = v;
       });
     }
-    final fileVersion = _int(j['version'], 1);
-    final data = AppData(
-      version: fileVersion,
+    return AppData(
+      version: _int(j['version'], currentVersion),
       updatedAt: _strN(j['updatedAt']) ?? epochIso,
       folders: _list(j['folders'], Folder.fromJson).where((e) => e.id.isNotEmpty).toList(),
       ues: _list(j['ues'], UE.fromJson).where((e) => e.id.isNotEmpty).toList(),
@@ -469,36 +459,9 @@ class AppData {
       blocus: _list(j['blocus'], Blocus.fromJson).where((e) => e.id.isNotEmpty).toList(),
       plans: _list(j['plans'], PlanItem.fromJson).where((e) => e.id.isNotEmpty).toList(),
       tombstones: tomb,
-      settings: Settings.fromJson(rawSettings, legacy: fileVersion < 2),
+      settings: Settings.fromJson(rawSettings),
       settingsUpdatedAt: _strN(j['settingsUpdatedAt']) ?? _strN(j['updatedAt']) ?? epochIso,
     );
-    final wd = rawSettings['webdav'];
-    if (wd is Map) data.legacyWebdav = wd.cast<String, Object?>();
-    data.legacyLastSyncedAt = _strN(j['lastSyncedAt']);
-    data.resolveQuadris();
-    return data;
-  }
-
-  /// Cours sans quadrimestre (anciennes données) : on le devine d'après les noms des dossiers
-  /// parents (« Quadrimestre 2 »…), sinon Q1. Déterministe et sans toucher `updatedAt`,
-  /// pour que deux machines qui migrent le même fichier obtiennent exactement le même résultat.
-  void resolveQuadris() {
-    if (!courses.any((c) => c.quadri == 0)) return;
-    final ueById = {for (final u in ues) u.id: u};
-    final folderById = {for (final f in folders) f.id: f};
-    for (final c in courses) {
-      if (c.quadri != 0) continue;
-      final names = <String>[];
-      var fid = ueById[c.ueId]?.folderId;
-      var guard = 0;
-      while (fid != null && guard++ < 50) {
-        final f = folderById[fid];
-        if (f == null) break;
-        names.add(f.name);
-        fid = f.parentId;
-      }
-      c.quadri = inferQuadriFromNames(names) ?? 1;
-    }
   }
 
   /// JSON "canonique" : tri stable par id pour que deux jeux identiques produisent

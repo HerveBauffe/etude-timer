@@ -93,16 +93,4 @@ class DeviceConfig {
     tmp.writeAsStringSync(text);
     tmp.renameSync(paths.deviceFile);
   }
-
-  /// Reprend une seule fois les réglages WebDAV d'un ancien `data.json` (v1.x).
-  /// Les mots de passe chiffrés par Electron (safeStorage) ne sont pas lisibles ici.
-  void migrateLegacy(Map<String, Object?>? legacy, String? legacyLastSynced) {
-    if (exists || legacy == null) return;
-    final encrypted = legacy['passwordEncrypted'] == true;
-    final wd = WebdavConfig.fromJson(legacy);
-    if (encrypted) wd.password = '';
-    webdav = wd;
-    lastSyncedAt = legacyLastSynced;
-    save();
-  }
 }

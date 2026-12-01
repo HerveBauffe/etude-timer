@@ -89,54 +89,12 @@ void main() {
       expect(folderVisible(d, emptyFolder, QuadriFilter.q1), isTrue);
     });
 
-    test('devine le quadrimestre d\'après le nom des dossiers', () {
-      expect(inferQuadriFromNames(['Quadrimestre 2']), equals(2));
-      expect(inferQuadriFromNames(['Quadri 1', '2026']), equals(1));
-      expect(inferQuadriFromNames(['Q2']), equals(2));
-      expect(inferQuadriFromNames(['q 1 - sciences']), equals(1));
-      expect(inferQuadriFromNames(['2e quadrimestre']), equals(2));
-      expect(inferQuadriFromNames(['1er quadri']), equals(1));
-      expect(inferQuadriFromNames(['Semestre 2']), equals(2));
-      expect(inferQuadriFromNames(['Quad. 2']), equals(2));
-      expect(inferQuadriFromNames(['2026-2027']), isNull);
-      expect(inferQuadriFromNames(['Mathématiques']), isNull);
-      expect(inferQuadriFromNames(['Q3']), isNull);
-      // le dossier le plus proche l'emporte
-      expect(inferQuadriFromNames(['Quadrimestre 2', 'Q1']), equals(2));
-    });
-
-    test('ancien fichier : le quadrimestre est repris du nom du dossier, sinon Q1', () {
-      final legacy = {
-        'version': 1,
-        'folders': [
-          {'id': 'y', 'name': '2026-2027', 'parentId': null, 'createdAt': '2026-01-01T00:00:00.000Z'},
-          {'id': 'q1', 'name': 'Quadrimestre 1', 'parentId': 'y', 'createdAt': '2026-01-01T00:00:00.000Z'},
-          {'id': 'q2', 'name': 'Quadrimestre 2', 'parentId': 'y', 'createdAt': '2026-01-01T00:00:00.000Z'},
-        ],
-        'ues': [
-          {'id': 'u1', 'name': 'A', 'folderId': 'q1', 'createdAt': '2026-01-02T00:00:00.000Z'},
-          {'id': 'u2', 'name': 'B', 'folderId': 'q2', 'createdAt': '2026-01-02T00:00:00.000Z'},
-          {'id': 'u3', 'name': 'C', 'folderId': 'y', 'createdAt': '2026-01-02T00:00:00.000Z'},
-          {'id': 'u4', 'name': 'D', 'folderId': null, 'createdAt': '2026-01-02T00:00:00.000Z'},
-        ],
-        'courses': [
-          for (final (id, ue) in [('c1', 'u1'), ('c2', 'u2'), ('c3', 'u3'), ('c4', 'u4')])
-            {'id': id, 'name': id, 'ueId': ue, 'createdAt': '2026-01-03T00:00:00.000Z'},
-        ],
-      };
-      final d = AppData.fromJson(legacy);
-      final q = {for (final c in d.courses) c.id: c.quadri};
-      expect(q, equals({'c1': 1, 'c2': 2, 'c3': 1, 'c4': 1}));
-      // l'horodatage n'est pas touché : deux machines migrent de la même façon
-      expect(d.courses.first.updatedAt, equals('2026-01-03T00:00:00.000Z'));
-      expect(canonicalJson(AppData.fromJson(legacy)), equals(canonicalJson(d)));
-    });
-
-    test('le vrai fichier Electron de test : aucun plan, tous les cours en Q1 (dossier « Quadrimestre 1 »)', () {
-      final raw = jsonDecode(File('test/fixtures/legacy_electron_v1_1_0.json').readAsStringSync()) as Map<String, Object?>;
-      final d = AppData.fromJson(raw);
-      expect(d.plans, isEmpty);
-      expect(d.courses.every((c) => c.quadri == 1), isTrue);
+    test('un cours sans quadrimestre est en Q1', () {
+      final d = AppData.fromJson({
+        'ues': [{'id': 'u1', 'name': 'A'}],
+        'courses': [{'id': 'c1', 'name': 'c1', 'ueId': 'u1'}],
+      });
+      expect(d.courses.single.quadri, equals(1));
     });
 
     test('déplacer un cours vers une autre UE garde son quadrimestre', () {

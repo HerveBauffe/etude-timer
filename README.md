@@ -188,7 +188,7 @@ for distribution.
 | Default folder | `%APPDATA%\etude-timer` | `~/.config/etude-timer` (or `$XDG_CONFIG_HOME`) |
 | Portable | `EtudeTimerData\` next to the `.exe` | `EtudeTimerData/` next to the executable |
 
-- `data.json` — your data (same location and format family as the Electron version; it is simply picked up).
+- `data.json` — your data.
 - `location.json` — pointer to a custom data folder (Settings → Data location).
 - `close.log` — step-by-step log of the last shutdown (no study data); if the app ever crashes on exit, the last line shows how far it got.
 - `device.json` — settings specific to this computer (WebDAV credentials, last sync, quadrimester filter). **Never uploaded.**
@@ -196,17 +196,8 @@ for distribution.
 Portable mode: create a folder named `EtudeTimerData` next to the executable (the Windows build script
 already does it for the portable zip). Remove it to switch back to the default location.
 
-Data format version is now **3** (`Course.quadri`, new `plans` list). Older files are read as-is: for a
-course without quadrimester, it is inferred from the names of its folders/UE ("Q1", "Q2", "2e quadri",
-"semestre 2"…), otherwise Q1. **Check the Courses tab after the first launch.** The inference is
-deterministic, so two machines converge to the same result. Do not sync an old (Electron) and the new
-app on the same remote file.
-
-### Migrating from the Electron version
-
-Run the new app: it reads the existing `data.json`. WebDAV URL/user/path are imported once into
-`device.json`. If the old password was encrypted by Electron it cannot be read here — re-enter it in
-Settings.
+Data format version is **3**. Files from the old Electron app (1.x) are no longer read: convert them
+once by hand before opening them with this app.
 
 ## WebDAV sync
 
@@ -246,10 +237,9 @@ The business logic (`lib/core/`) has no Flutter dependency and is covered by tes
 flutter test
 ```
 
-They cover the store (including reading a 1.x `data.json`), sync/merge (two simulated machines with an
+They cover the store, sync/merge (two simulated machines with an
 in-memory server, plans included), the WebDAV client (against a local fake server), Pomodoro/Flow state
-machines (fake clock), statistics (including per-course totals), blocus, the quadrimester filter and
-legacy migration, the planning calendar, the single-instance lock, the background-session logic (notification plan, alarms, restore, headless Pause/Resume) and the Android project patch (about 270 tests).
+machines (fake clock), statistics (including per-course totals), blocus, the quadrimester filter, the planning calendar, the single-instance lock, the background-session logic (notification plan, alarms, restore, headless Pause/Resume) and the Android project patch (about 270 tests).
 
 ## Project layout
 

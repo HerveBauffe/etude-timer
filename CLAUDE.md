@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Étude Timer: a Flutter app (Windows, Linux, Android) that tracks study time per course (Pomodoro / Flow Zone timers, stats, planning, WebDAV sync). It is a rewrite of an older Electron 1.x app and must keep reading that app's `data.json`. README.md is the user-facing spec. Code comments and UI strings are in **French**, so keep writing new ones in French.
+Étude Timer: a Flutter app (Windows, Linux, Android) that tracks study time per course (Pomodoro / Flow Zone timers, stats, planning, WebDAV sync). It is a rewrite of an older Electron 1.x app; reading that app's `data.json` was dropped on 2026-12-01 (no migration code in the app). README.md is the user-facing spec. Code comments and UI strings are in **French**, so keep writing new ones in French.
 
 ## Commands
 
@@ -28,7 +28,7 @@ Windows uses the matching `scripts/*.ps1`. The installer script is `installer/et
 Three layers under `lib/`:
 
 - **`lib/core/`: pure Dart, no Flutter imports.** All business logic lives here so it can be unit-tested and run from Android's background isolate. Keep Flutter out of it.
-  - `models.dart`: entities (`Folder` → `UE` → `Course`, plus `Session`, `Blocus`, `PlanItem`) all extend `Entity`, which has an `updatedAt`. `AppData` holds the whole dataset, including `tombstones` and `settingsUpdatedAt`. JSON parsing is lenient on purpose: legacy 1.x fields are optional, and `AppData.normalize()` migrates old data (for example, it infers `Course.quadri` from folder/UE names in `quadri.dart`; this must stay deterministic so devices converge). The data format version is 3.
+  - `models.dart`: entities (`Folder` → `UE` → `Course`, plus `Session`, `Blocus`, `PlanItem`) all extend `Entity`, which has an `updatedAt`. `AppData` holds the whole dataset, including `tombstones` and `settingsUpdatedAt`. JSON parsing is lenient (a missing or mistyped field takes its default); `AppData.normalize()` removes orphans. The data format version is 3.
   - `data_store.dart`: the only place that changes data. Edits go through the `_edit` helper, which stamps `updatedAt`, then `_touch()` writes atomically and notifies listeners. Deletes record a tombstone. Before each write, if `data.json` changed on disk (for example a Syncthing folder), it is merged in with `mergeData`. A failed write sets `writeError`, which the controller shows to the user. An unreadable file is copied to `.corrupt-<ts>`.
   - `merge.dart`: `mergeData` is a pure, **symmetric** merge (merge(a,b) == merge(b,a)) applied per entity, where the latest `updatedAt` wins. A newer tombstone deletes the entity; an edit made after a delete revives it. A deleted course or UE is also revived if one of its children (session or plan, or course) changed after the delete. Any new entity type or field must take part in the merge and in tombstones.
   - `sync.dart`: `SyncService` uploads through `webdav_client.dart` with ETag `If-Match`/`If-None-Match`, re-merging on conflict. Without an ETag it re-reads the file before the PUT. `sync()` throws if a sync is already running. The client refuses `http://` except for local or private addresses (`isPrivateHost`).
@@ -39,7 +39,7 @@ Three layers under `lib/`:
 - **`lib/platform/`**: OS integration. `window_service.dart` (window_manager, desktop only), `alerts.dart` (sound/notify-send/vibration), and `session_android.dart` (`AndroidSessionBackend`: foreground-service notification with a native chronometer, exact alarms, and a top-level `@pragma('vm:entry-point')` background handler for Pause/Resume when the app is not in memory).
 - **`lib/ui/`**: `AppController` (a `ChangeNotifier`) is the single app-state object. It owns the engines, `SyncService` and the session coordinator, and holds the UI state (view, mode, selected course, `QuadriFilter`). Its `tick` `ValueNotifier` is the only thing that rebuilds on every timer tick. `layout.dart` sets the breakpoints (< 600 dp phone with bottom nav, 600–900 dp side nav, ≥ 900 dp desktop layout) and the timer-screen shrink rules (cards → note and planets → disc scales → disc only, with lower height thresholds on phones; desktop course panel ≥ 1000 dp, rail ≥ 720 dp, drawer below). `theme.dart` holds the Galet theme (dark default, light, system) and the `GaletColors` `ThemeExtension`, the only source of UI colours. The course picker (Ctrl+K, recents on Alt+1…3) replaces the old collapsible course panel; history is under ⋯ → Historique. French strings come from a hand-written `fr_localizations.dart` delegate, not `flutter_localizations`. Charts and the heatmap are drawn with `CustomPaint`.
 
-`main.dart` wires everything together: it resolves paths (app-private storage on Android), takes the single-instance lock on desktop (`single_instance.dart`), loads the store and device config, runs the one-time legacy WebDAV migration, sets up the Android session backend (the app stays usable if this fails), then calls `controller.restoreSession()` and `controller.start()`.
+`main.dart` wires everything together: it resolves paths (app-private storage on Android), takes the single-instance lock on desktop (`single_instance.dart`), loads the store and device config, sets up the Android session backend (the app stays usable if this fails), then calls `controller.restoreSession()` and `controller.start()`.
 
 ## Constraints
 
@@ -47,5 +47,5 @@ Three layers under `lib/`:
 - Fonts are allowed as assets (Fraunces, Bricolage Grotesque, Atkinson Hyperlegible Next, OFL, in `assets/fonts/`; no `google_fonts` package). Measured size cost: about +0.5 MB archive on Linux.
 - No hex colours outside `lib/ui/theme.dart`: use `GaletColors` (`Theme.of(context).extension<GaletColors>()`) and `courseColor(...)`. `Settings.palette` is kept in `data.json` for compatibility only; it no longer drives the theme.
 - Breaks are never recorded as study time. Only work sessions count in stats.
-- Tests use `test/helpers.dart` (`FakeClock`, `Device.create` with a temporary data dir). `test/fixtures/legacy_electron_v1_1_0.json` guards backward compatibility. `test/android_test.dart` imports `tool/patch_android.dart` directly.
+- Tests use `test/helpers.dart` (`FakeClock`, `Device.create` with a temporary data dir). `test/android_test.dart` imports `tool/patch_android.dart` directly.
 - The platform folders (`android/`, `linux/`, `windows/`) are now tracked in git, although the README says they are generated. Changes to the Android manifest or Gradle setup belong in `tool/patch_android.dart` so they survive a re-bootstrap. The Android namespace/applicationId is `be.etudetimer.etude_timer` (changed from `com.example.etude_timer`; an old install is a different app).

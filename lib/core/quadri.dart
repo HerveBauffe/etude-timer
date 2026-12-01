@@ -28,24 +28,3 @@ enum QuadriFilter {
         _ => QuadriFilter.q1,
       };
 }
-
-final List<RegExp> _quadriPatterns = [
-  RegExp(r'\bq\s*\.?\s*([12])\b'),
-  RegExp(r'\bquad(?:ri(?:mestre)?)?\s*\.?\s*([12])\b'),
-  RegExp(r'\b([12])\s*(?:er|re|e|ère|ere|ème|eme|nd|nde|d)?\s*quad'),
-  RegExp(r'\bsem(?:estre)?\s*\.?\s*([12])\b'),
-];
-
-/// Devine le quadrimestre d'après les noms de dossiers (du plus proche au plus lointain),
-/// ex. « Quadrimestre 2 », « Q1 », « 2e quadri ». `null` si rien de reconnaissable.
-/// Sert uniquement à migrer les anciennes données (où le quadrimestre était un dossier).
-int? inferQuadriFromNames(Iterable<String> namesNearestFirst) {
-  for (final raw in namesNearestFirst) {
-    final name = raw.toLowerCase();
-    for (final re in _quadriPatterns) {
-      final m = re.firstMatch(name);
-      if (m != null) return int.parse(m.group(1)!);
-    }
-  }
-  return null;
-}

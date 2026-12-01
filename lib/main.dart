@@ -43,8 +43,6 @@ Future<void> main() async {
 
   final store = DataStore(paths)..load();
   final device = DeviceConfig(paths)..load();
-  // Reprend une seule fois les anciens réglages WebDAV d'un data.json 1.x.
-  device.migrateLegacy(store.data.legacyWebdav, store.data.legacyLastSyncedAt);
 
   await window.init();
 
