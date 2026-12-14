@@ -95,11 +95,19 @@ const double kDiscMax = 420;
 /// Disque minimal (dp), sauf si la zone est plus petite.
 const double kDiscMin = 160;
 
-/// En-tête avec note affichée.
-const double kHeaderTall = 150;
-
-/// En-tête sans note.
+/// En-tête sans repères (titre du cours et sélecteur de mode).
 const double kHeaderShort = 70;
+
+/// Hauteur d'une ligne de repère sous le titre (repère, « + repère » ou « +N »).
+const double kMarkerRowHeight = 28;
+
+/// Nombre maximal de lignes de repères dans l'en-tête avant la ligne « +N ».
+const int kMaxMarkerRows = 3;
+
+/// Hauteur de l'en-tête avec [markerLines] repères affichés : titre, au plus [kMaxMarkerRows] lignes
+/// et une ligne « + repère » (ou « +N » s'il y en a davantage).
+double headerHeightFor(int markerLines) =>
+    kHeaderShort + kMarkerRowHeight * (math.min(markerLines, kMaxMarkerRows) + 1);
 
 /// Hauteur des commandes (boutons) sous le disque.
 const double kControlsHeight = 114;
@@ -127,7 +135,7 @@ class TimerLayout {
   /// Rangée de cartes de statistiques.
   final bool cards;
 
-  /// Note de l'utilisateur dans l'en-tête.
+  /// Repères (notes de reprise) dans l'en-tête.
   final bool note;
 
   /// Planètes décoratives autour du disque.
@@ -160,16 +168,18 @@ class TimerLayout {
 ///
 /// Desktop, quand la hauteur diminue : le disque rétrécit (au plus jusqu'à [kDiscMinWithCards]) en gardant
 /// les cartes, puis les cartes disparaissent (jamais affichées sans la note et les planètes),
-/// puis la note et les planètes (< 660), puis le disque rétrécit, puis il reste seul (< 440).
-/// [compact] (téléphone, largeur < 600) : cartes ≥ 560, note et planètes ≥ 520, chrome ≥ 440,
+/// puis les repères et les planètes (< 660), puis le disque rétrécit, puis il reste seul (< 440).
+/// [compact] (téléphone, largeur < 600) : cartes ≥ 560, repères et planètes ≥ 520, chrome ≥ 440,
 /// avec la rangée de cartes plus basse du téléphone.
-TimerLayout timerLayoutFor(Size area, {required bool hasNote, bool compact = false}) {
+/// [markerLines] : nombre de repères ouverts ; l'en-tête grandit d'une ligne par repère (au plus
+/// [kMaxMarkerRows]) plus la ligne « + repère » / « +N », voir [headerHeightFor].
+TimerLayout timerLayoutFor(Size area, {int markerLines = 0, bool compact = false}) {
   final w = area.width;
   final h = area.height;
   final note = h >= (compact ? 520 : 660);
   final planets = note;
   final chrome = h >= 440;
-  final header = !chrome ? 0.0 : (note && hasNote ? kHeaderTall : kHeaderShort);
+  final header = !chrome ? 0.0 : (note ? headerHeightFor(markerLines) : kHeaderShort);
   final cards = compact
       ? h >= 560
       : note && h - header - kControlsHeight - kCardsHeight >= kDiscMinWithCards;

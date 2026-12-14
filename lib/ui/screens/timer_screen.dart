@@ -13,10 +13,11 @@ import '../layout.dart';
 import '../theme.dart';
 import '../widgets/course_picker.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/markers_panel.dart';
 import '../widgets/motivation_cards.dart';
 import '../widgets/timer_disc.dart';
 
-/// Écran du minuteur « Galet » : en-tête, note de reprise, disque, points du cycle, commandes et
+/// Écran du minuteur « Galet » : en-tête, repères du cours, disque, points du cycle, commandes et
 /// cartes. Les éléments disparaissent dans l'ordre de [timerLayoutFor] quand la place manque ;
 /// en dessous de 440 dp de haut, seul le disque reste et le toucher met en pause / reprend.
 class TimerScreen extends StatelessWidget {
@@ -128,7 +129,7 @@ class TimerScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final compact = isCompactWidth(context);
     final course = c.store.courseById(c.activeCourseId);
-    final note = course == null ? null : c.store.openNotesFor(course.id).lastOrNull;
+    final markers = course == null ? 0 : c.store.openNotesFor(course.id).length;
     final inReview = c.mode == TimerMode.flow && c.flow.phase == FlowPhase.review;
     return CoursePickerShortcuts(
       c: c,
@@ -137,18 +138,18 @@ class TimerScreen extends StatelessWidget {
       child: Focus(
         autofocus: true,
         skipTraversal: true,
-        child: _body(compact, course, note, inReview),
+        child: _body(compact, course, markers, inReview),
       ),
     );
   }
 
-  Widget _body(bool compact, Course? course, Note? note, bool inReview) {
+  Widget _body(bool compact, Course? course, int markers, bool inReview) {
     return Padding(
       padding: EdgeInsets.fromLTRB(compact ? 14 : 24, 12, compact ? 14 : 24, 12),
       child: LayoutBuilder(
         builder: (context, box) {
           if (inReview) return _FlowReview(c: c);
-          final layout = timerLayoutFor(box.biggest, hasNote: note != null, compact: compact);
+          final layout = timerLayoutFor(box.biggest, markerLines: markers, compact: compact);
           final disc = SizedBox.square(dimension: layout.discSize, child: _disc(layout));
           if (!layout.chrome) return Center(child: disc);
           return Align(
@@ -162,14 +163,31 @@ class TimerScreen extends StatelessWidget {
                     width: double.infinity,
                     child: _Header(c: c, course: course, sidebarVisible: sidebarVisible, topBarPicker: topBarPicker),
                   ),
-                  if (layout.note && note != null)
+                  if (layout.note)
                     SizedBox(
-                      height: kHeaderTall - kHeaderShort,
+                      height: headerHeightFor(markers) - kHeaderShort,
                       width: double.infinity,
-                      child: _NoteBubble(note: note),
+                      child: course == null
+                          ? null
+                          : Align(
+                              alignment: Alignment.topLeft,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 560),
+                                child: MarkersPanel(
+                                  key: ValueKey('repères-${course.id}'),
+                                  c: c,
+                                  courseId: course.id,
+                                  // Pendant une pause Pomodoro, les repères sont mis en avant.
+                                  emphasize: c.mode == TimerMode.pomodoro && c.pomodoro.isBreak,
+                                ),
+                              ),
+                            ),
                     ),
                   disc,
-                  SizedBox(height: kControlsHeight, child: _Controls(c: c, course: course)),
+                  SizedBox(
+                    height: kControlsHeight,
+                    child: _Controls(c: c, course: course, markersVisible: layout.note),
+                  ),
                   const Spacer(),
                   if (layout.cards)
                     SizedBox(
@@ -380,74 +398,26 @@ class _ModePill extends StatelessWidget {
   }
 }
 
-/// Dernier repère ouvert du cours, en bulle de dialogue.
-class _NoteBubble extends StatelessWidget {
-  final Note note;
-  const _NoteBubble({required this.note});
-
-  @override
-  Widget build(BuildContext context) {
-    final g = GaletColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Align(
-        alignment: Alignment.topLeft,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Tooltip(
-            message: note.text,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-              decoration: BoxDecoration(
-                color: g.raised,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(18),
-                  topRight: Radius.circular(18),
-                  bottomRight: Radius.circular(18),
-                  bottomLeft: Radius.circular(6),
-                ),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Note de reprise, ${relativeDate(note.createdAt)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, height: 1.25, color: g.muted),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    note.text,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 14, height: 1.25, color: g.ink),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 // ───────────────────────── Commandes ─────────────────────────
 
 class _Controls extends StatelessWidget {
   final AppController c;
   final Course? course;
-  const _Controls({required this.c, required this.course});
 
-  Future<void> _quickNote(BuildContext context, String courseId) async {
+  /// Le panneau des repères est affiché : « + repère » y ouvre un champ, sinon une boîte de dialogue.
+  final bool markersVisible;
+  const _Controls({required this.c, required this.course, required this.markersVisible});
+
+  Future<void> _newMarker(BuildContext context, String courseId) async {
+    if (markersVisible) {
+      c.requestNewMarker();
+      return;
+    }
     final text = await promptText(
       context,
-      title: 'Ajouter une note',
-      message: 'Un repère pour la prochaine fois (page, chapitre, exercice…).',
-      label: 'Note',
-      multiline: true,
+      title: 'Nouveau repère',
+      message: 'Où tu en es, pour la prochaine fois (page, chapitre, exercice…).',
+      label: 'Repère',
       confirmLabel: 'Enregistrer',
     );
     if (text != null && text.isNotEmpty) c.addNote(courseId, text);
@@ -530,9 +500,9 @@ class _Controls extends StatelessWidget {
                     child: const Text('Arrêter'),
                   ),
                 MenuItemButton(
-                  leadingIcon: const Icon(Icons.sticky_note_2_outlined, size: 18),
-                  onPressed: courseId == null ? null : () => _quickNote(context, courseId),
-                  child: const Text('Note'),
+                  leadingIcon: const Icon(Icons.bookmark_add_outlined, size: 18),
+                  onPressed: courseId == null ? null : () => _newMarker(context, courseId),
+                  child: const Text('+ repère'),
                 ),
                 MenuItemButton(
                   leadingIcon: const Icon(Icons.more_time, size: 18),
@@ -648,6 +618,7 @@ class _FlowReview extends StatelessWidget {
     final secs = c.flow.reviewSeconds;
     final pct = c.store.data.settings.flowBreakPercent;
     final earned = c.flow.earnedBreakSeconds(secs);
+    final courseId = c.store.courseById(c.activeCourseId)?.id;
     // Le bilan défile si la fenêtre est très basse.
     return Center(
       child: SingleChildScrollView(
@@ -669,6 +640,15 @@ class _FlowReview extends StatelessWidget {
                 Text('+ ${formatHMS(earned)} de pause méritée ($pct %)',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: g.petaleText)),
+                if (courseId != null) ...[
+                  const SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Où tu en es', style: TextStyle(fontSize: 13, color: g.muted)),
+                  ),
+                  const SizedBox(height: 6),
+                  MarkersPanel(c: c, courseId: courseId, emphasize: true),
+                ],
                 const SizedBox(height: 16),
                 Wrap(spacing: 12, runSpacing: 8, alignment: WrapAlignment.center, children: [
                   OutlinedButton(

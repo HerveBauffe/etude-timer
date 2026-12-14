@@ -383,6 +383,7 @@ class AppController extends ChangeNotifier {
     store.removeListener(_onStoreChanged);
     _messages.close();
     tick.dispose();
+    newMarkerRequest.dispose();
     courseSearchFocus.dispose();
     super.dispose();
   }
@@ -609,6 +610,12 @@ class AppController extends ChangeNotifier {
     if (noteLine(text).isEmpty) return;
     store.addNote(courseId, text);
   }
+
+  /// Incrémenté par ⋯ → « + repère » : le panneau des repères affiché ouvre alors un champ vide.
+  final ValueNotifier<int> newMarkerRequest = ValueNotifier<int>(0);
+
+  /// Demande au panneau des repères d'ouvrir un nouveau repère en saisie.
+  void requestNewMarker() => newMarkerRequest.value++;
 
   void showMessage(String text) {
     if (!_messages.isClosed) _messages.add(text);

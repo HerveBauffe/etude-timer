@@ -2,6 +2,7 @@ import 'package:etude_timer/ui/controller.dart';
 import 'package:etude_timer/ui/fr_localizations.dart';
 import 'package:etude_timer/ui/screens/timer_screen.dart';
 import 'package:etude_timer/ui/theme.dart';
+import 'package:etude_timer/ui/widgets/markers_panel.dart';
 import 'package:etude_timer/ui/widgets/motivation_cards.dart';
 import 'package:etude_timer/ui/widgets/timer_disc.dart';
 import 'package:flutter/material.dart';
@@ -47,14 +48,14 @@ Future<void> _end(WidgetTester t, AppController c) async {
 }
 
 void main() {
-  testWidgets('1280×920 : le menu ⋯ liste Arrêter, Note, Temps, Historique ; Arrêter revient au repos', (t) async {
+  testWidgets('1280×920 : le menu ⋯ liste Arrêter, + repère, Temps, Historique ; Arrêter revient au repos', (t) async {
     final c = await _pump(t, const Size(1280, 920));
     c.startPomodoro();
     await t.pump();
     await t.tap(find.byTooltip("Plus d'actions"));
     await t.pumpAndSettle();
     expect(find.text('Arrêter'), findsOneWidget);
-    expect(find.text('Note'), findsOneWidget);
+    expect(find.widgetWithText(MenuItemButton, '+ repère'), findsOneWidget);
     expect(find.text('Temps'), findsOneWidget);
     expect(find.text('Historique'), findsOneWidget);
     expect(find.text("Terminer la session d'étude"), findsNothing);
@@ -270,6 +271,90 @@ void main() {
     final disc = t.getRect(find.byType(TimerDisc));
     final cards = t.getRect(find.byType(MotivationCards));
     expect(disc.bottom, lessThanOrEqualTo(cards.top));
+    await _end(t, c);
+  });
+
+  // Même fenêtre avec 0, 1 et 3 repères : l'en-tête grandit, les cartes restent visibles.
+  for (final n in const [0, 1, 3]) {
+    testWidgets('fenêtre par défaut 1120×760 avec $n repère(s) : cartes visibles, rien ne déborde', (t) async {
+      final c = await _pump(t, const Size(1120, 760));
+      for (var i = 1; i <= n; i++) {
+        c.addNote(c.selectedCourseId!, 'repère $i');
+      }
+      await t.pump();
+      expect(find.byType(MarkersPanel), findsOneWidget);
+      for (var i = 1; i <= n; i++) {
+        expect(find.text('repère $i'), findsOneWidget);
+      }
+      expect(find.byType(MotivationCards), findsOneWidget);
+      expect(t.takeException(), isNull);
+      final disc = t.getRect(find.byType(TimerDisc));
+      final cards = t.getRect(find.byType(MotivationCards));
+      final panel = t.getRect(find.byType(MarkersPanel));
+      expect(disc.bottom, lessThanOrEqualTo(cards.top));
+      expect(panel.bottom, lessThanOrEqualTo(disc.top));
+      await _end(t, c);
+    });
+  }
+
+  testWidgets('5 repères : « +2 » déplié reste dans l\'en-tête (défilement), rien ne déborde', (t) async {
+    final c = await _pump(t, const Size(1120, 760));
+    for (var i = 1; i <= 5; i++) {
+      c.addNote(c.selectedCourseId!, 'repère $i');
+    }
+    await t.pump();
+    await t.tap(find.text('+2'));
+    await t.pump();
+    expect(t.takeException(), isNull);
+    expect(t.getRect(find.byType(MarkersPanel)).bottom, lessThanOrEqualTo(t.getRect(find.byType(TimerDisc)).top));
+    await _end(t, c);
+  });
+
+  testWidgets('pause Pomodoro : repères mis en avant, le premier s\'ouvre en saisie', (t) async {
+    final c = await _pump(t, const Size(1280, 920));
+    c.addNote(c.selectedCourseId!, 'page 12');
+    c.startPomodoro();
+    await t.pump();
+    expect(t.widget<MarkersPanel>(find.byType(MarkersPanel)).emphasize, isFalse);
+    expect(find.byType(TextField), findsNothing);
+    c.skipPomodoroPhase();
+    await t.pump();
+    await t.pump();
+    expect(c.pomodoro.isBreak, isTrue);
+    expect(t.widget<MarkersPanel>(find.byType(MarkersPanel)).emphasize, isTrue);
+    expect(find.byType(TextField), findsOneWidget);
+    expect(t.widget<TextField>(find.byType(TextField)).controller!.text, 'page 12');
+    await _end(t, c);
+  });
+
+  testWidgets('⋯ → + repère ouvre un champ vide dans le panneau ; Entrée ajoute le repère', (t) async {
+    final c = await _pump(t, const Size(1280, 920));
+    await t.tap(find.byTooltip("Plus d'actions"));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(MenuItemButton, '+ repère'));
+    await t.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'chapitre 2');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pump();
+    expect(c.store.openNotesFor(c.selectedCourseId!).single.text, 'chapitre 2');
+    await _end(t, c);
+  });
+
+  testWidgets('bilan Flow Zone : panneau des repères mis en avant', (t) async {
+    final c = await _pump(t, const Size(1280, 920));
+    c.addNote(c.selectedCourseId!, 'page 12');
+    c.setMode(TimerMode.flow);
+    c.startFlow();
+    await t.pump();
+    await t.tap(find.byTooltip('Arrêter'));
+    await t.pump();
+    await t.pump();
+    expect(find.text('Séance terminée'), findsOneWidget);
+    final panel = t.widget<MarkersPanel>(find.byType(MarkersPanel));
+    expect(panel.emphasize, isTrue);
+    expect(panel.courseId, c.selectedCourseId);
+    expect(t.widget<TextField>(find.byType(TextField)).controller!.text, 'page 12');
     await _end(t, c);
   });
 }

@@ -22,7 +22,7 @@ of 1.1.0 are kept; existing `data.json` files are read as-is.
   quadrimester, move a course to another UE, archive, delete, "Study this course").
 - **Timer tab**: a large timer disc (digits in Fraunces) with two small "planet" bubbles showing when
   the current phase started and when it is planned to end, and an overtime halo once the Pomodoro
-  target is passed. The disc shrinks gracefully with the window: on desktop it first scales down (to about 270 px) to keep the motivation cards, then the cards hide, then the note and planets, then the disc scales down, and finally only the disc remains (tap it to pause). On desktop the course panel shows from 1000 px, a narrow rail from
+  target is passed. The disc shrinks gracefully with the window: on desktop it first scales down (to about 270 px) to keep the motivation cards, then the cards hide, then the markers and planets, then the disc scales down, and finally only the disc remains (tap it to pause). On desktop the course panel shows from 1000 px, a narrow rail from
   720 px and a drawer below that.
 - **Course selection**: a searchable course picker (**Ctrl+K**) with your recent courses (**Alt+1 … Alt+3**
   pick the first three). Each course has its own colour, derived from the course id, so it is the same
@@ -49,13 +49,15 @@ of 1.1.0 are kept; existing `data.json` files are read as-is.
   the stopped block counts as done, so the next Start continues the cycle. It can also stop a break.
   After **more than 30 min at rest**, the next Start restarts at block 1 (this survives a restart of
   the app). The course can be changed during a break and at rest; it is locked only while a work block
-  runs. Notes are added anytime from ⋯ → Note.
-- **Flow Zone**: free stopwatch. On stop you get a review screen and an earned break
-  (adjustable % of the time worked) that you can start or skip.
-- **Notes (markers)**: short one-line resume markers per course ("page 12"), synced; a marker stays open
-  until ticked done. A "Resume" banner shows the latest open marker of the selected course; a "Note"
-  button adds one anytime without a timer. Notes are no longer study sessions and never appear in the
-  history.
+  runs. During a break the course's markers are highlighted, with the first one ready to edit.
+- **Flow Zone**: free stopwatch. On stop you get a review screen (with the course's markers, ready to
+  edit) and an earned break (adjustable % of the time worked) that you can start or skip.
+- **Markers**: short one-line "where I left off" notes per course ("page 12"), synced. A course can have
+  several; its open markers are listed under the course title on the timer screen (3 lines, then "+N"
+  to unfold the rest). Tap a marker to edit it in place (Enter or clicking elsewhere saves, Esc cancels,
+  an empty text deletes it), tick ✓ when that part is finished (it disappears), and add one with
+  "+ repère" (also in the ⋯ menu, with or without a timer). Markers are not study sessions and never
+  appear in the history.
 - **Manual time**: "Temps" button to add duration + date after the fact; ✎ on any history entry to fix
   its duration/date.
 - **Statistics**: today/week/month cards, yearly heatmap, minutes-per-day line chart (30/90/365 days),

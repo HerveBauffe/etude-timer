@@ -47,10 +47,13 @@ void main() {
     });
   });
 
+  // En-tête avec un repère : rangée de titre + 1 ligne + « + repère ».
+  const hdr1 = kHeaderShort + kMarkerRowHeight * 2;
+
   group('timerLayoutFor', () {
     test('grande zone : tout est affiché, disque au maximum', () {
       expect(
-        timerLayoutFor(const Size(904, 860), hasNote: true),
+        timerLayoutFor(const Size(904, 860), markerLines: 1),
         const TimerLayout(
           cards: true,
           note: true,
@@ -62,32 +65,32 @@ void main() {
     });
 
     test('fenêtre par défaut (zone 904×736) : cartes affichées, disque réduit', () {
-      final layout = timerLayoutFor(const Size(904, 736), hasNote: true);
+      final layout = timerLayoutFor(const Size(904, 736), markerLines: 1);
       expect(layout.cards, isTrue);
       expect(layout.note, isTrue);
-      expect(layout.discSize, 736 - kHeaderTall - kControlsHeight - kCardsHeight);
+      expect(layout.discSize, 736 - hdr1 - kControlsHeight - kCardsHeight);
     });
 
-    test('cartes jusqu\'à 660 dp : le disque descend à 268, au-dessus du minimum de 240', () {
-      final at = timerLayoutFor(const Size(904, 660), hasNote: true);
+    test('cartes jusqu\'à 660 dp : le disque descend à 292 (un repère), au-dessus du minimum de 240', () {
+      final at = timerLayoutFor(const Size(904, 660), markerLines: 1);
       expect(at.cards, isTrue);
-      expect(at.discSize, 660 - kHeaderTall - kControlsHeight - kCardsHeight);
+      expect(at.discSize, 660 - hdr1 - kControlsHeight - kCardsHeight);
       expect(at.discSize, greaterThanOrEqualTo(kDiscMinWithCards));
-      expect(timerLayoutFor(const Size(904, 659), hasNote: true).cards, isFalse);
+      expect(timerLayoutFor(const Size(904, 659), markerLines: 1).cards, isFalse);
     });
 
     test('fenêtre par défaut sous GNOME (zone 904×666) : cartes affichées', () {
-      expect(timerLayoutFor(const Size(904, 666), hasNote: true).cards, isTrue);
+      expect(timerLayoutFor(const Size(904, 666), markerLines: 1).cards, isTrue);
     });
 
     test('sans note, cartes jamais affichées sans les planètes', () {
-      final layout = timerLayoutFor(const Size(904, 640), hasNote: false);
+      final layout = timerLayoutFor(const Size(904, 640), markerLines: 0);
       expect(layout.cards, isFalse);
       expect(layout.planets, isFalse);
     });
 
     test('sans note ni planètes sous 660 dp, disque borné par la hauteur', () {
-      final layout = timerLayoutFor(const Size(904, 600), hasNote: true);
+      final layout = timerLayoutFor(const Size(904, 600), markerLines: 1);
       expect(layout.note, isFalse);
       expect(layout.planets, isFalse);
       expect(layout.chrome, isTrue);
@@ -95,29 +98,65 @@ void main() {
     });
 
     test('hauteur réduite : disque plus petit', () {
-      expect(timerLayoutFor(const Size(904, 480), hasNote: true).discSize, 296);
+      expect(timerLayoutFor(const Size(904, 480), markerLines: 1).discSize, 296);
     });
 
     test('sans chrome sous 440 dp de hauteur', () {
-      final layout = timerLayoutFor(const Size(388, 388), hasNote: true);
+      final layout = timerLayoutFor(const Size(388, 388), markerLines: 1);
       expect(layout.chrome, isFalse);
       expect(layout.discSize, 388);
     });
 
     test('largeur contraignante : disque borné par la largeur', () {
-      final layout = timerLayoutFor(const Size(240, 600), hasNote: false);
+      final layout = timerLayoutFor(const Size(240, 600), markerLines: 0);
       expect(layout.note, isFalse);
       expect(layout.discSize, 240);
     });
 
     test('sans chrome pour une zone basse', () {
-      final layout = timerLayoutFor(const Size(904, 300), hasNote: true);
+      final layout = timerLayoutFor(const Size(904, 300), markerLines: 1);
       expect(layout.chrome, isFalse);
       expect(layout.discSize, 300);
     });
 
     test('le disque ne dépasse jamais la zone', () {
-      expect(timerLayoutFor(const Size(300, 150), hasNote: true).discSize, 150);
+      expect(timerLayoutFor(const Size(300, 150), markerLines: 1).discSize, 150);
+    });
+  });
+
+  group('repères dans l\'en-tête', () {
+    test('kMarkerRowHeight vaut 28', () {
+      expect(kMarkerRowHeight, 28);
+    });
+
+    test('l\'en-tête grandit avec le nombre de repères (+1 ligne « + repère » ou « +N »)', () {
+      const size = Size(904, 900);
+      double disc(int n) => timerLayoutFor(size, markerLines: n).discSize;
+      // Zone haute : le disque est au maximum, on mesure via une zone qui le contraint.
+      const tight = Size(904, 700);
+      double tightDisc(int n) => timerLayoutFor(tight, markerLines: n).discSize;
+      expect(disc(0), kDiscMax);
+      expect(tightDisc(0), 700 - (kHeaderShort + kMarkerRowHeight) - kControlsHeight - kCardsHeight);
+      expect(tightDisc(1), 700 - (kHeaderShort + 2 * kMarkerRowHeight) - kControlsHeight - kCardsHeight);
+      expect(tightDisc(3), 700 - (kHeaderShort + 4 * kMarkerRowHeight) - kControlsHeight - kCardsHeight);
+    });
+
+    test('au-delà de 3 repères, l\'en-tête ne grandit plus', () {
+      const size = Size(904, 700);
+      expect(timerLayoutFor(size, markerLines: 5), timerLayoutFor(size, markerLines: 3));
+      expect(timerLayoutFor(size, markerLines: 3).discSize, isNot(timerLayoutFor(size, markerLines: 2).discSize));
+    });
+
+    test('sans note (zone basse), l\'en-tête reste court quel que soit le nombre de repères', () {
+      const size = Size(904, 600);
+      expect(timerLayoutFor(size, markerLines: 3).note, isFalse);
+      expect(timerLayoutFor(size, markerLines: 3).discSize, 600 - kHeaderShort - kControlsHeight);
+    });
+
+    test('fenêtre par défaut (zone 904×736) avec 3 repères : cartes affichées', () {
+      final l = timerLayoutFor(const Size(904, 736), markerLines: 3);
+      expect(l.cards, isTrue);
+      expect(l.discSize, greaterThanOrEqualTo(kDiscMinWithCards));
     });
   });
 
@@ -138,7 +177,7 @@ void main() {
     });
 
     TimerLayout at(double h, {bool compact = false}) =>
-        timerLayoutFor(Size(compact ? 390 : 904, h), hasNote: true, compact: compact);
+        timerLayoutFor(Size(compact ? 390 : 904, h), markerLines: 1, compact: compact);
 
     test('minuteur desktop : cartes et note 660, chrome 440', () {
       expect(at(659).cards, isFalse);
@@ -165,19 +204,19 @@ void main() {
 
   group('timerLayoutFor téléphone', () {
     test('390×600 : cartes affichées, disque réduit par les cartes compactes', () {
-      final l = timerLayoutFor(const Size(390, 600), hasNote: true, compact: true);
+      final l = timerLayoutFor(const Size(390, 600), markerLines: 1, compact: true);
       expect(l.cards, isTrue);
       expect(l.note, isTrue);
       expect(l.chrome, isTrue);
-      // 600 − en-tête avec note (150) − commandes (114) − cartes compactes (112) = 224.
-      expect(l.discSize, 600 - kHeaderTall - kControlsHeight - kCompactCardsHeight);
+      // 600 − en-tête avec un repère (126) − commandes (114) − cartes compactes (112) = 224.
+      expect(l.discSize, 600 - hdr1 - kControlsHeight - kCompactCardsHeight);
     });
 
     test('390×540 : pas de cartes, note affichée', () {
-      final l = timerLayoutFor(const Size(390, 540), hasNote: true, compact: true);
+      final l = timerLayoutFor(const Size(390, 540), markerLines: 1, compact: true);
       expect(l.cards, isFalse);
       expect(l.note, isTrue);
-      expect(l.discSize, 540 - kHeaderTall - kControlsHeight);
+      expect(l.discSize, 540 - hdr1 - kControlsHeight);
     });
   });
 
