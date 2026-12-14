@@ -430,6 +430,16 @@ class AppController extends ChangeNotifier {
     _notifySafe();
   }
 
+  /// Ouvre le minuteur depuis une révision du planning : sélectionne son cours,
+  /// sauf si un bloc de travail tourne (le cours ne change pas, seule la vue change).
+  void openRevision(PlanItem p) {
+    if (busy) {
+      setView(AppView.timer);
+    } else {
+      selectCourse(p.courseId);
+    }
+  }
+
   void setMode(TimerMode m) {
     if (busy) return;
     mode = m;

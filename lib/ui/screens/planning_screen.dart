@@ -149,7 +149,10 @@ class _PlanningScreenState extends State<PlanningScreen> {
           borderRadius: BorderRadius.circular(8),
           child: InkWell(
             borderRadius: BorderRadius.circular(8),
-            onTap: () => _edit(p),
+            // Une révision ouvre le minuteur ; l'édition passe par appui long ou clic droit.
+            onTap: () => exam ? _edit(p) : c.openRevision(p),
+            onLongPress: exam ? null : () => _edit(p),
+            onSecondaryTap: exam ? null : () => _edit(p),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
               child: Row(children: [
@@ -194,7 +197,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: () => _edit(p),
+          onTap: () => exam ? _edit(p) : c.openRevision(p),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
             child: Row(children: [
@@ -232,6 +235,12 @@ class _PlanningScreenState extends State<PlanningScreen> {
                     value: p.done,
                     onChanged: (v) => c.store.setPlanDone(p.id, v ?? false),
                   ),
+                ),
+              if (!exam)
+                IconButton(
+                  tooltip: 'Modifier',
+                  icon: Icon(Icons.edit_outlined, size: 18, color: scheme.onSecondaryContainer),
+                  onPressed: () => _edit(p),
                 ),
             ]),
           ),

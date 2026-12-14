@@ -11,6 +11,24 @@ List<PlanItem> plansOn(AppData d, String date, {Set<String>? courseIds}) {
   return l;
 }
 
+/// Révisions à faire aujourd'hui ou demain (non faites), triées par date puis par titre.
+List<PlanItem> suggestedRevisions(AppData d, DateTime now, {Set<String>? courseIds}) {
+  final today = dateKey(now);
+  final tomorrow = dateKey(DateTime(now.year, now.month, now.day + 1));
+  final l = d.plans
+      .where((p) =>
+          !p.isExam &&
+          !p.done &&
+          (p.date == today || p.date == tomorrow) &&
+          (courseIds == null || courseIds.contains(p.courseId)))
+      .toList();
+  l.sort((a, b) {
+    final c = a.date.compareTo(b.date);
+    return c != 0 ? c : comparePlans(a, b);
+  });
+  return l;
+}
+
 int comparePlans(PlanItem a, PlanItem b) {
   if (a.isExam != b.isExam) return a.isExam ? -1 : 1;
   if (a.isExam) {

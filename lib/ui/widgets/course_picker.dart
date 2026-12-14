@@ -183,6 +183,7 @@ class _CoursePickerBodyState extends State<CoursePickerBody> {
           builder: (context, value, _) {
             final q = foldAccents(value.text.trim());
             final recents = recentCourseIds(d, listed);
+            final planned = q.isEmpty ? suggestedRevisions(d, now, courseIds: listed) : const <PlanItem>[];
             // Cours d'aujourd'hui selon l'horaire ECAM (sans filtre de quadrimestre).
             final today = q.isEmpty ? todayRows(c.timetable, d, now) : const <TodayRow>[];
             final active = _groups(listed, q, archived: false);
@@ -220,6 +221,23 @@ class _CoursePickerBodyState extends State<CoursePickerBody> {
                             _UnlinkedTodayRow(
                               label: r.label,
                               onTap: r.code == null ? null : () => TimetableLinksScreen.open(context, c, focusCode: r.code),
+                            ),
+                        const SizedBox(height: 4),
+                      ],
+                      if (q.isEmpty && planned.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(6, 8, 6, 4),
+                          child: Text('Prévu', style: TextStyle(fontSize: 13, color: g.muted)),
+                        ),
+                        for (final p in planned)
+                          if (c.store.courseById(p.courseId) case final pc?)
+                            _PlannedRow(
+                              key: ValueKey('prevu-${p.id}'),
+                              title: '${p.title} · ${pc.name}',
+                              when: daysUntilLabel(daysUntil(p.date, now)),
+                              courseId: pc.id,
+                              enabled: !c.busy,
+                              onTap: () => _select(pc.id),
                             ),
                         const SizedBox(height: 4),
                       ],
@@ -300,6 +318,48 @@ class _CoursePickerBodyState extends State<CoursePickerBody> {
           },
         );
       },
+    );
+  }
+}
+
+/// Révision prévue (aujourd'hui ou demain) : un appui choisit son cours.
+class _PlannedRow extends StatelessWidget {
+  final String title, when, courseId;
+  final bool enabled;
+  final VoidCallback onTap;
+  const _PlannedRow({
+    super.key,
+    required this.title,
+    required this.when,
+    required this.courseId,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final g = GaletColors.of(context);
+    return Opacity(
+      opacity: enabled ? 1 : 0.5,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: enabled ? onTap : null,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            child: Row(children: [
+              courseDot(courseId, size: 12),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, color: g.ink)),
+              ),
+              const SizedBox(width: 8),
+              Text(when, style: TextStyle(fontSize: 13, color: g.muted)),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }

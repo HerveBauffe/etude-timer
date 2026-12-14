@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/flow.dart';
 import '../../core/formatting.dart';
 import '../../core/models.dart';
+import '../../core/planning.dart';
 import '../../core/pomodoro.dart';
 import '../../core/util.dart';
 import '../controller.dart';
@@ -290,10 +291,33 @@ class _Header extends StatelessWidget {
       );
     }
 
+    // Première révision prévue (aujourd'hui/demain) pour un autre cours que l'actif.
+    final suggestion = busy
+        ? null
+        : suggestedRevisions(c.store.data, c.store.now(), courseIds: pickerListedIds(c))
+            .where((p) => p.courseId != c.activeCourseId && c.store.courseById(p.courseId) != null)
+            .firstOrNull;
+
     return LayoutBuilder(
       builder: (context, box) => Row(
         children: [
           Expanded(child: title),
+          if (suggestion != null) ...[
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: math.min(220, box.maxWidth * 0.3)),
+              child: ActionChip(
+                key: const ValueKey('revision-prevue'),
+                avatar: const Icon(Icons.edit_note, size: 16),
+                label: Text(
+                  'Révision prévue : ${c.store.courseById(suggestion.courseId)!.name}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onPressed: () => c.selectCourse(suggestion.courseId),
+              ),
+            ),
+          ],
           const SizedBox(width: 12),
           // Le sélecteur de mode se réduit plutôt que de pousser le titre hors de l'écran.
           ConstrainedBox(

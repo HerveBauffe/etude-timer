@@ -9,6 +9,7 @@ import 'package:etude_timer/core/quadri.dart';
 import 'package:etude_timer/core/stats.dart';
 import 'package:etude_timer/core/sync.dart';
 import 'package:etude_timer/core/webdav_client.dart';
+import 'package:etude_timer/ui/controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
@@ -184,6 +185,60 @@ void main() {
       data.plans.add(PlanItem(id: 'x', kind: PlanKind.exam, title: 'Orphelin', courseId: 'fantome', date: '2027-01-01'));
       expect(data.normalize(), isTrue);
       expect(data.plans, isEmpty);
+    });
+  });
+
+  group('révisions suggérées', () {
+    test('aujourd\'hui et demain, non faites, hors examens, filtrées par cours', () {
+      final ue = store.addUE('UE');
+      final a = store.addCourse('A', ue.id);
+      final b = store.addCourse('B', ue.id);
+      final now = DateTime(2026, 12, 14, 10);
+      PlanItem rev(String t, String date, {String? course}) =>
+          store.addPlan(kind: PlanKind.revision, title: t, courseId: course ?? a.id, date: date);
+      rev('demain A', '2026-12-15');
+      rev('zèbre auj', '2026-12-14');
+      rev('abeille auj', '2026-12-14');
+      rev('hier', '2026-12-13');
+      rev('après-demain', '2026-12-16');
+      rev('autre cours', '2026-12-14', course: b.id);
+      final fait = rev('fait', '2026-12-14');
+      store.setPlanDone(fait.id, true);
+      store.addPlan(kind: PlanKind.exam, title: 'Exam', courseId: a.id, date: '2026-12-14', time: '09:00');
+      expect(suggestedRevisions(store.data, now).map((p) => p.title).toList(),
+          equals(['abeille auj', 'autre cours', 'zèbre auj', 'demain A']));
+      expect(suggestedRevisions(store.data, now, courseIds: {a.id}).map((p) => p.title).toList(),
+          equals(['abeille auj', 'zèbre auj', 'demain A']));
+      expect(suggestedRevisions(store.data, now, courseIds: {}), isEmpty);
+    });
+  });
+
+  group('openRevision', () {
+    test('cours choisi et vue minuteur quand rien ne tourne', () {
+      final ue = store.addUE('UE');
+      final a = store.addCourse('A', ue.id);
+      final p = store.addPlan(kind: PlanKind.revision, title: 'R', courseId: a.id, date: '2026-10-23');
+      final c = buildTestController(dev);
+      addTearDown(c.dispose);
+      c.setView(AppView.planning);
+      c.openRevision(p);
+      expect(c.selectedCourseId, a.id);
+      expect(c.view, AppView.timer);
+    });
+
+    test('pendant un Pomodoro, seule la vue change', () {
+      final ue = store.addUE('UE');
+      final a = store.addCourse('A', ue.id);
+      final b = store.addCourse('B', ue.id);
+      final p = store.addPlan(kind: PlanKind.revision, title: 'R', courseId: b.id, date: '2026-10-23');
+      final c = buildTestController(dev);
+      addTearDown(c.dispose);
+      c.selectCourse(a.id);
+      c.startPomodoro();
+      c.setView(AppView.planning);
+      c.openRevision(p);
+      expect(c.selectedCourseId, a.id);
+      expect(c.view, AppView.timer);
     });
   });
 

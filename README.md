@@ -27,7 +27,8 @@ of 1.1.0 are kept; existing `data.json` files are read as-is.
 - **Course selection**: a searchable course picker (**Ctrl+K**) with your recent courses (**Alt+1 … Alt+3**
   pick the first three). Each course has its own colour, derived from the course id, so it is the same
   on every device. On phones the course pill and the recents live in the top bar. The history is under
-  **⋯ → Historique**.
+  **⋯ → Historique**. Revisions planned for today or tomorrow appear in a **Prévu** section above the
+  recents, and as a "Révision prévue" chip in the timer header.
 - **Motivation cards**: three cards on the timer screen. *Weekly pebbles* compares your week to a weekly
   goal; *streak* counts consecutive days reaching a daily minimum; *next exam* shows progress toward the
   next exam. The weekly goal and the daily minimum are two settings, synced like the other settings.
@@ -36,7 +37,9 @@ of 1.1.0 are kept; existing `data.json` files are read as-is.
   Grotesque (titles) and Atkinson Hyperlegible Next (body text).
 - **Planning**: calendar with **month** and **week** views. A **revision** has a title, a course and an
   optional estimated work duration; an **exam** has a title, a course, a date and a time. Revisions
-  can be ticked as done; the next exam is shown with a countdown.
+  can be ticked as done; the next exam is shown with a countdown. Tapping a revision opens the timer on
+  its course (the course does not change while a block is running); to edit it, use the pencil button
+  (week and phone lists) or long-press / right-click (month view). Exams still open the editor.
 - **Pomodoro**: adjustable work block (default 25 min), short/long breaks (long break after N blocks).
   Each phase is started manually. When the target is reached you get a sound + desktop notification +
   the window comes to the front, **but the timer keeps running** (overtime) so your real study time is
