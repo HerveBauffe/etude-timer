@@ -19,6 +19,7 @@ class _Backend implements SessionBackend {
 }
 
 void main() {
+  _shutdownTests();
   late FakeClock clock;
   late PomodoroEngine pomo;
   late FlowEngine flow;
@@ -380,6 +381,25 @@ void main() {
       expect(coord.restore().restored, isFalse);
     });
 
+    test('Flow après un repos Pomodoro : la séance Flow est sauvegardée et notifiée', () async {
+      pomo.startWork('c1');
+      clock.advance(minutes: 10);
+      pomo.stop(); // état au repos (restSince)
+      await coord.sync();
+      flow.start('c2');
+      clock.advance(minutes: 5);
+      await coord.sync();
+      expect(store.load()!.mode, 'flow');
+      expect(backend.plans.last.active, isTrue);
+      // fin du Flow : retour à l'état au repos du Pomodoro, sans service
+      flow.stop();
+      flow.confirmReview(withBreak: false, note: '');
+      await coord.sync();
+      expect(flow.isBusy, isFalse);
+      expect(store.load()!.mode, 'pomodoro');
+      expect(backend.plans.last.active, isFalse);
+    });
+
     test('restore : instantané v2.4 « breakEnded » → au repos, index gardé', () {
       store.save(SessionSnapshot(
           mode: 'pomodoro',
@@ -492,6 +512,28 @@ void main() {
       store.save(SessionSnapshot(mode: 'pomodoro', courseLabel: '', savedAt: clock.t, pomodoro: {'phase': 'idle'}));
       expect(coord.restore().restored, isFalse);
       expect(pomo.phase, PomoPhase.idle);
+    });
+  });
+}
+
+void _shutdownTests() {
+  group('fermeture de l\'appli (contrôleur)', () {
+    testWidgets('fermer pendant une pause : index et restSince gardés dans session.json', (t) async {
+      final d = Device.create(FakeClock());
+      final sessionStore = SessionStore('${d.dir.path}/session.json');
+      final c = buildTestController(d, sessionStore: sessionStore);
+      final ue = d.store.addUE('UE');
+      c.selectCourse(d.store.addCourse('A', ue.id).id);
+      c.startPomodoro();
+      c.skipPomodoroPhase(); // → pause courte, prochain bloc = 2
+      expect(c.pomodoro.isBreak, isTrue);
+      await c.shutdown();
+      final snap = sessionStore.load()!;
+      expect(snap.pomodoro['phase'], 'idle');
+      expect(snap.pomodoro['blockIndex'], 2);
+      expect(snap.pomodoro['restSince'], isNotNull);
+      expect(File(c.closeLog.path).readAsStringSync(), contains('état au repos du Pomodoro gardé'));
+      c.dispose();
     });
   });
 }

@@ -346,14 +346,15 @@ class SessionCoordinator {
 
   SessionSnapshot? _snapshot() {
     final t = now();
-    // Au repos avec une fin de phase connue : on garde l'instantané (index du bloc, règle des 30 min
-    // après un redémarrage) ; planSession le traite comme inactif.
-    if (pomodoro.isRunning || (pomodoro.isIdle && pomodoro.restSince != null)) {
-      return SessionSnapshot(mode: 'pomodoro', courseLabel: courseLabel(pomodoro.courseId), savedAt: t, pomodoro: pomodoro.toJson());
-    }
+    SessionSnapshot pomo() =>
+        SessionSnapshot(mode: 'pomodoro', courseLabel: courseLabel(pomodoro.courseId), savedAt: t, pomodoro: pomodoro.toJson());
+    if (pomodoro.isRunning) return pomo();
     if (flow.isBusy) {
       return SessionSnapshot(mode: 'flow', courseLabel: courseLabel(flow.courseId), savedAt: t, flow: flow.toJson());
     }
+    // Au repos avec une fin de phase connue : on garde l'instantané (index du bloc, règle des 30 min
+    // après un redémarrage) ; planSession le traite comme inactif. Une séance Flow en cours passe avant.
+    if (pomodoro.isIdle && pomodoro.restSince != null) return pomo();
     return null;
   }
 
@@ -381,14 +382,15 @@ class SessionCoordinator {
 
   /// Fermeture de l'appli, une fois le travail en cours enregistré : aucune séance ne doit être
   /// reprise (et comptée deux fois) au prochain démarrage. Seul l'état au repos du Pomodoro est
-  /// gardé (index du bloc, règle des 30 min).
-  void saveOnClose() {
+  /// gardé (index du bloc, règle des 30 min). Retourne vrai s'il a été gardé.
+  bool saveOnClose() {
     final snap = _snapshot();
     if (snap != null && snap.mode == 'pomodoro' && pomodoro.isIdle) {
       store.save(snap);
-    } else {
-      store.clear();
+      return true;
     }
+    store.clear();
+    return false;
   }
 
   /// Au démarrage : remet les moteurs dans l'état de la séance sauvegardée, s'il y en a une.

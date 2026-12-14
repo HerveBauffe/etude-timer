@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:etude_timer/core/data_store.dart';
 import 'package:etude_timer/core/device_config.dart';
 import 'package:etude_timer/core/paths.dart';
+import 'package:etude_timer/core/session.dart';
 import 'package:etude_timer/platform/alerts.dart';
 import 'package:etude_timer/platform/window_service.dart';
 import 'package:etude_timer/ui/controller.dart';
@@ -58,11 +59,16 @@ class _NoWindow extends WindowService {
 
 /// Contrôleur d'application sur un appareil de test, sans alertes ni fenêtre réelles.
 /// À libérer avec `dispose()` en fin de test (le minuteur périodique est alors arrêté).
-AppController buildTestController(Device d, {Future<String> Function(String url)? downloadIcs}) => AppController(
+/// Avec [sessionStore], la séance est sauvegardée (sans notification : [NoopSessionBackend]).
+AppController buildTestController(Device d,
+        {Future<String> Function(String url)? downloadIcs, SessionStore? sessionStore}) =>
+    AppController(
       paths: d.paths,
       store: d.store,
       device: d.config,
       alerts: _SilentAlerts(),
       window: _NoWindow(),
       downloadIcs: downloadIcs,
+      sessionBackend: sessionStore == null ? null : const NoopSessionBackend(),
+      sessionStore: sessionStore,
     );

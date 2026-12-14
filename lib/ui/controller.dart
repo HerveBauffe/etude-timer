@@ -302,7 +302,8 @@ class AppController extends ChangeNotifier {
     _shuttingDown = true;
     closeLog.add('arrêt : début (pomodoro=${pomodoro.phase.name}, flow=${flow.phase.name})');
     try {
-      if (pomodoro.isWork) pomodoro.stop();
+      // Bloc ou pause : « Arrêter » (le bloc est enregistré ; l'index et la fin de phase sont gardés).
+      if (pomodoro.isRunning) pomodoro.stop();
       flow.flushOnClose();
       closeLog.add('arrêt : séance en cours enregistrée');
     } catch (e) {
@@ -312,8 +313,10 @@ class AppController extends ChangeNotifier {
       // Le travail vient d'être enregistré : la séance sauvegardée ne doit pas être reprise (et
       // comptée une 2e fois) au prochain démarrage ; seul l'état au repos du Pomodoro est gardé.
       // _syncSession est inactif pendant l'arrêt.
-      _session?.saveOnClose();
-      closeLog.add('arrêt : séance sauvegardée effacée');
+      final keptRest = _session?.saveOnClose() ?? false;
+      closeLog.add(keptRest
+          ? 'arrêt : aucune séance à reprendre, état au repos du Pomodoro gardé'
+          : 'arrêt : séance sauvegardée effacée');
     } catch (e) {
       closeLog.add('arrêt : erreur à l\'effacement de la séance sauvegardée $e');
     }
