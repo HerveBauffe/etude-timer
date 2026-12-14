@@ -25,7 +25,7 @@ void main() {
   late FlowEngine flow;
 
   PomodoroEngine newPomo() => PomodoroEngine(settings: Settings.new, onWorkLogged: (_) {}, onEvent: (_, __) {}, now: clock.call);
-  FlowEngine newFlow() => FlowEngine(settings: Settings.new, onWorkLogged: (_, __) {}, onBreakEnded: (_) {}, now: clock.call);
+  FlowEngine newFlow() => FlowEngine(settings: Settings.new, onWorkLogged: (_) {}, onBreakEnded: (_) {}, now: clock.call);
 
   setUp(() {
     clock = FakeClock();
@@ -59,7 +59,7 @@ void main() {
 
     test('fermeture en pause : enregistre le temps travaillé', () {
       final logged = <WorkLog>[];
-      final f = FlowEngine(settings: Settings.new, onWorkLogged: (l, _) => logged.add(l), onBreakEnded: (_) {}, now: clock.call);
+      final f = FlowEngine(settings: Settings.new, onWorkLogged: logged.add, onBreakEnded: (_) {}, now: clock.call);
       f.start('c1');
       clock.advance(minutes: 12);
       f.togglePause();
@@ -393,7 +393,7 @@ void main() {
       expect(backend.plans.last.active, isTrue);
       // fin du Flow : retour à l'état au repos du Pomodoro, sans service
       flow.stop();
-      flow.confirmReview(withBreak: false, note: '');
+      flow.confirmReview(withBreak: false);
       await coord.sync();
       expect(flow.isBusy, isFalse);
       expect(store.load()!.mode, 'pomodoro');

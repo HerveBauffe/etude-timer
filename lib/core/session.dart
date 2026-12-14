@@ -159,7 +159,7 @@ PomodoroEngine _pomo(SessionSnapshot s, DateTime now) => PomodoroEngine(
 
 FlowEngine _flow(SessionSnapshot s, DateTime now) => FlowEngine(
       settings: Settings.new,
-      onWorkLogged: (_, __) {},
+      onWorkLogged: (_) {},
       onBreakEnded: (_) {},
       now: () => now,
     )..restore(s.flow);

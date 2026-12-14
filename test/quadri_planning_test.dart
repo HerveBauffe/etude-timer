@@ -406,7 +406,7 @@ void main() {
       store.addManualTime(courseId: a.id, seconds: 1800, date: '2026-09-01');
       store.addManualTime(courseId: b.id, seconds: 7200, date: '2026-10-21');
       store.addManualTime(courseId: c.id, seconds: 600, date: '2026-10-22');
-      store.addSession(courseId: a.id, kind: SessionKind.note, start: clock.t, end: clock.t, note: 'ignorée');
+      store.addNote(a.id, 'ignorée');
 
       final q1 = visibleCourseIds(store.data, QuadriFilter.q1);
       final all = courseTotals(store.data, q1);

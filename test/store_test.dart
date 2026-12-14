@@ -131,13 +131,13 @@ void main() {
       expect(u.date, equals('2026-10-21'));
     });
 
-    test('note libre : durée nulle, retrouvée par la bannière « Reprise »', () {
-      store.addSession(courseId: course.id, kind: SessionKind.note, start: clock.t, end: clock.t, note: '  page 12  ');
-      expect(store.data.sessions.single.seconds, equals(0));
-      expect(store.lastNoteFor(course.id)!.note, equals('page 12'));
+    test('repère : aucune séance créée, le plus récent est le dernier des repères ouverts', () {
+      store.addNote(course.id, '  page 12  ');
+      expect(store.data.sessions, isEmpty);
+      expect(store.openNotesFor(course.id).last.text, equals('page 12'));
       clock.advance(hours: 1);
-      store.addSession(courseId: course.id, kind: SessionKind.note, start: clock.t, end: clock.t, note: 'page 20');
-      expect(store.lastNoteFor(course.id)!.note, equals('page 20'));
+      store.addNote(course.id, 'page 20');
+      expect(store.openNotesFor(course.id).last.text, equals('page 20'));
     });
 
     test('supprimer une séance', () {
@@ -248,7 +248,8 @@ void main() {
     test('recharge exactement ce qui a été écrit', () {
       final ue = store.addUE('UE');
       final c = store.addCourse('Cours', ue.id);
-      store.addManualTime(courseId: c.id, seconds: 90, date: '2026-10-10', note: 'ok');
+      store.addManualTime(courseId: c.id, seconds: 90, date: '2026-10-10');
+      store.addNote(c.id, 'ok');
       store.addBlocus('B', '2026-10-01', '2026-10-31');
       store.updateSettings((s) {
         s.workMin = 40;

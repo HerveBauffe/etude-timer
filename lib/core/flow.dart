@@ -8,7 +8,7 @@ enum FlowPhase { idle, working, review, breakTime }
 class FlowEngine {
   final DateTime Function() now;
   final Settings Function() settings;
-  final void Function(WorkLog log, String note) onWorkLogged;
+  final void Function(WorkLog log) onWorkLogged;
   final void Function(String? courseId) onBreakEnded;
 
   FlowPhase phase = FlowPhase.idle;
@@ -88,8 +88,8 @@ class FlowEngine {
     phase = FlowPhase.review;
   }
 
-  /// Valide le bilan : enregistre le temps de travail (avec la note), puis démarre la pause ou revient au repos.
-  void confirmReview({required bool withBreak, String note = ''}) {
+  /// Valide le bilan : enregistre le temps de travail, puis démarre la pause ou revient au repos.
+  void confirmReview({required bool withBreak}) {
     if (phase != FlowPhase.review || _startedAt == null || courseId == null) return;
     final start = _startedAt!;
     final secs = reviewSeconds;
@@ -101,9 +101,7 @@ class FlowEngine {
     } else {
       phase = FlowPhase.idle;
     }
-    if (secs > 0 || note.trim().isNotEmpty) {
-      onWorkLogged(WorkLog(c, 'flow', start, start.add(Duration(seconds: secs)), secs), note);
-    }
+    if (secs > 0) onWorkLogged(WorkLog(c, 'flow', start, start.add(Duration(seconds: secs)), secs));
   }
 
   /// Abandonne la pause (« Arrêter la pause »).
@@ -127,7 +125,7 @@ class FlowEngine {
       final start = _startedAt!;
       phase = FlowPhase.idle;
       if (secs >= 1) {
-        onWorkLogged(WorkLog(courseId!, 'flow', start, start.add(Duration(seconds: secs)), secs), '');
+        onWorkLogged(WorkLog(courseId!, 'flow', start, start.add(Duration(seconds: secs)), secs));
         return true;
       }
     }

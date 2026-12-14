@@ -50,10 +50,12 @@ of 1.1.0 are kept; existing `data.json` files are read as-is.
   After **more than 30 min at rest**, the next Start restarts at block 1 (this survives a restart of
   the app). The course can be changed during a break and at rest; it is locked only while a work block
   runs. Notes are added anytime from ⋯ → Note.
-- **Flow Zone**: free stopwatch. On stop you get a review screen (optional note) and an earned break
+- **Flow Zone**: free stopwatch. On stop you get a review screen and an earned break
   (adjustable % of the time worked) that you can start or skip.
-- **Notes**: a "Resume" banner shows the latest note of the selected course; a "Note" button adds one
-  anytime without a timer.
+- **Notes (markers)**: short one-line resume markers per course ("page 12"), synced; a marker stays open
+  until ticked done. A "Resume" banner shows the latest open marker of the selected course; a "Note"
+  button adds one anytime without a timer. Notes are no longer study sessions and never appear in the
+  history.
 - **Manual time**: "Temps" button to add duration + date after the fact; ✎ on any history entry to fix
   its duration/date.
 - **Statistics**: today/week/month cards, yearly heatmap, minutes-per-day line chart (30/90/365 days),
@@ -198,8 +200,9 @@ for distribution.
 Portable mode: create a folder named `EtudeTimerData` next to the executable (the Windows build script
 already does it for the portable zip). Remove it to switch back to the default location.
 
-Data format version is **3**. Files from the old Electron app (1.x) are no longer read: convert them
-once by hand before opening them with this app.
+Data format version is **4**. Version 3 data (including a v3 file received through sync) is converted
+on read: each note becomes a marker, and per course only the newest one stays open. Files from the old
+Electron app (1.x) are no longer read: convert them once by hand before opening them with this app.
 
 ## ECAM timetable
 

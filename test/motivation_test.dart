@@ -26,9 +26,11 @@ void main() {
       final d = AppData(sessions: [
         sess('1', 'c1', '2026-11-30', 25, end: '2026-11-30T09:00:00.000Z'),
         sess('2', 'c2', '2026-11-30', 25, end: '2026-11-30T11:00:00.000Z'),
-        sess('3', 'c3', '2026-11-30', 25, end: '2026-11-30T10:00:00.000Z', kind: SessionKind.note),
         sess('4', 'c4', '2026-11-30', 25, end: '2026-12-01T10:00:00.000Z'),
         sess('5', 'c1', '2026-11-29', 25, end: '2026-11-29T09:00:00.000Z'),
+      ], notes: [
+        // Un repère modifié compte comme activité du cours (ici coché, donc pas ouvert).
+        Note(id: 'n3', courseId: 'c3', text: 'page 4', done: true, updatedAt: '2026-11-30T10:00:00.000Z'),
       ]);
       expect(recentCourseIds(d, {'c1', 'c2', 'c3'}), equals(['c2', 'c3', 'c1']));
       expect(recentCourseIds(d, {'c1', 'c2', 'c3'}, limit: 2), equals(['c2', 'c3']));

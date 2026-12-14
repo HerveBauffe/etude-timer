@@ -58,7 +58,6 @@ void main() {
       s('2026-09-30', 20),
       s('2026-10-23', 15, course: 'c2'),
       s('2026-10-23', 5, kind: SessionKind.brk),
-      s('2026-10-23', 0, kind: SessionKind.note),
     ]);
 
     test('seul le temps de travail compte', () {

@@ -128,7 +128,7 @@ class TimerScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final compact = isCompactWidth(context);
     final course = c.store.courseById(c.activeCourseId);
-    final note = course == null ? null : c.store.lastNoteFor(course.id);
+    final note = course == null ? null : c.store.openNotesFor(course.id).lastOrNull;
     final inReview = c.mode == TimerMode.flow && c.flow.phase == FlowPhase.review;
     return CoursePickerShortcuts(
       c: c,
@@ -142,7 +142,7 @@ class TimerScreen extends StatelessWidget {
     );
   }
 
-  Widget _body(bool compact, Course? course, Session? note, bool inReview) {
+  Widget _body(bool compact, Course? course, Note? note, bool inReview) {
     return Padding(
       padding: EdgeInsets.fromLTRB(compact ? 14 : 24, 12, compact ? 14 : 24, 12),
       child: LayoutBuilder(
@@ -380,9 +380,9 @@ class _ModePill extends StatelessWidget {
   }
 }
 
-/// Dernière note du cours, en bulle de dialogue.
+/// Dernier repère ouvert du cours, en bulle de dialogue.
 class _NoteBubble extends StatelessWidget {
-  final Session note;
+  final Note note;
   const _NoteBubble({required this.note});
 
   @override
@@ -395,7 +395,7 @@ class _NoteBubble extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: Tooltip(
-            message: note.note,
+            message: note.text,
             child: Container(
               padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
               decoration: BoxDecoration(
@@ -412,14 +412,14 @@ class _NoteBubble extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Note de reprise, ${relativeDate(note.end)}',
+                    'Note de reprise, ${relativeDate(note.createdAt)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 12, height: 1.25, color: g.muted),
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    note.note,
+                    note.text,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 14, height: 1.25, color: g.ink),
@@ -638,31 +638,17 @@ class _CycleDots extends StatelessWidget {
 
 // ───────────────────────── Bilan Flow Zone ─────────────────────────
 
-class _FlowReview extends StatefulWidget {
+class _FlowReview extends StatelessWidget {
   final AppController c;
   const _FlowReview({required this.c});
 
   @override
-  State<_FlowReview> createState() => _FlowReviewState();
-}
-
-class _FlowReviewState extends State<_FlowReview> {
-  final TextEditingController _note = TextEditingController();
-
-  @override
-  void dispose() {
-    _note.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final c = widget.c;
     final g = GaletColors.of(context);
     final secs = c.flow.reviewSeconds;
     final pct = c.store.data.settings.flowBreakPercent;
     final earned = c.flow.earnedBreakSeconds(secs);
-    // Formulaire avec champ de saisie : il défile si la fenêtre est très basse.
+    // Le bilan défile si la fenêtre est très basse.
     return Center(
       child: SingleChildScrollView(
         child: ConstrainedBox(
@@ -684,20 +670,13 @@ class _FlowReviewState extends State<_FlowReview> {
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: g.petaleText)),
                 const SizedBox(height: 16),
-                TextField(
-                  controller: _note,
-                  minLines: 2,
-                  maxLines: 5,
-                  decoration: const InputDecoration(labelText: 'Où en es-tu ? (optionnel)'),
-                ),
-                const SizedBox(height: 16),
                 Wrap(spacing: 12, runSpacing: 8, alignment: WrapAlignment.center, children: [
                   OutlinedButton(
-                    onPressed: () => c.confirmFlowReview(withBreak: false, note: _note.text),
+                    onPressed: () => c.confirmFlowReview(withBreak: false),
                     child: const Text('Enregistrer sans pause'),
                   ),
                   FilledButton(
-                    onPressed: () => c.confirmFlowReview(withBreak: true, note: _note.text),
+                    onPressed: () => c.confirmFlowReview(withBreak: true),
                     child: const Text('Enregistrer et lancer la pause'),
                   ),
                 ]),
@@ -712,7 +691,7 @@ class _FlowReviewState extends State<_FlowReview> {
 
 // ───────────────────────── Historique ─────────────────────────
 
-/// Feuille « Historique » : séances et notes du cours, avec correction (✎) et suppression.
+/// Feuille « Historique » : séances de travail du cours, avec correction (✎) et suppression.
 Future<void> _showHistory(BuildContext context, AppController c, String courseId) {
   return showModalBottomSheet<void>(
     context: context,
@@ -785,13 +764,10 @@ class _History extends StatelessWidget {
   }
 
   Widget _row(BuildContext context, Session s, GaletColors g) {
-    final isNote = s.kind == SessionKind.note;
-    final kindLabel = isNote ? 'Note' : (s.mode == 'flow' ? 'Flow' : (s.mode == null ? 'Temps ajouté' : 'Travail'));
+    final kindLabel = s.mode == 'flow' ? 'Flow' : (s.mode == null ? 'Temps ajouté' : 'Travail');
     return ListTile(
-      leading: Icon(isNote ? Icons.sticky_note_2_outlined : Icons.timer_outlined, color: g.muted),
+      leading: Icon(Icons.timer_outlined, color: g.muted),
       title: Text('$kindLabel · ${relativeDate(s.end)}'),
-      subtitle: s.note.isEmpty ? null : Text(s.note),
-      isThreeLine: s.note.length > 60,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -800,12 +776,11 @@ class _History extends StatelessWidget {
               padding: const EdgeInsets.only(right: 4),
               child: Text(formatHMS(s.seconds), style: const TextStyle(fontFeatures: tabularFigures)),
             ),
-          if (!isNote)
-            IconButton(
-              tooltip: 'Corriger la durée',
-              icon: const Icon(Icons.edit_outlined, size: 20),
-              onPressed: () => _edit(context, s),
-            ),
+          IconButton(
+            tooltip: 'Corriger la durée',
+            icon: const Icon(Icons.edit_outlined, size: 20),
+            onPressed: () => _edit(context, s),
+          ),
           IconButton(
             tooltip: 'Supprimer',
             icon: const Icon(Icons.close, size: 20),

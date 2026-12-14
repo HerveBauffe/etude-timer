@@ -230,6 +230,7 @@ class DataStore {
     final courseIds = data.courses.where((c) => c.ueId == id).map((c) => c.id).toSet();
     data.sessions.removeWhere((s) => courseIds.contains(s.courseId));
     data.plans.removeWhere((p) => courseIds.contains(p.courseId));
+    data.notes.removeWhere((n) => courseIds.contains(n.courseId));
     data.courses.removeWhere((c) => c.ueId == id);
     data.ues.removeWhere((u) => u.id == id);
     _tomb(id);
@@ -272,6 +273,7 @@ class DataStore {
   void deleteCourse(String id) {
     data.sessions.removeWhere((s) => s.courseId == id);
     data.plans.removeWhere((p) => p.courseId == id);
+    data.notes.removeWhere((n) => n.courseId == id);
     data.courses.removeWhere((c) => c.id == id);
     _tomb(id);
     _touch();
@@ -279,7 +281,7 @@ class DataStore {
 
   // ───────────── Séances ─────────────
 
-  /// Enregistre un bloc de travail (ou une note libre avec `kind: note`).
+  /// Enregistre un bloc de travail.
   /// Renvoie la dernière séance créée (un bloc peut être découpé à minuit).
   Session addSession({
     required String courseId,
@@ -289,13 +291,10 @@ class DataStore {
     required DateTime end,
     int? seconds,
     bool completed = true,
-    String note = '',
   }) {
-    final secs = kind == SessionKind.note
-        ? 0
-        : (seconds ?? end.difference(start).inSeconds).clamp(0, 1 << 31);
+    final secs = (seconds ?? end.difference(start).inSeconds).clamp(0, 1 << 31);
     // Un bloc de travail minuté qui franchit minuit compte sur chaque jour.
-    // Le temps manuel (mode == null) et les notes ne sont jamais découpés.
+    // Le temps manuel (mode == null) n'est jamais découpé.
     final pieces = kind == SessionKind.work && mode != null
         ? splitAtMidnight(start, end, secs)
         : [DayPiece(start, end, secs)];
@@ -311,7 +310,6 @@ class DataStore {
         seconds: p.seconds,
         completed: completed,
         date: dateKey(p.start),
-        note: note.trim(),
         updatedAt: _stamp(),
       );
       data.sessions.add(last);
@@ -325,7 +323,6 @@ class DataStore {
     required String courseId,
     required int seconds,
     required String date,
-    String note = '',
   }) {
     final d = parseDateKey(date) ?? now();
     final start = DateTime(d.year, d.month, d.day, 12);
@@ -336,7 +333,6 @@ class DataStore {
       start: start,
       end: start.add(Duration(seconds: seconds)),
       seconds: seconds,
-      note: note,
     );
   }
 
@@ -345,8 +341,6 @@ class DataStore {
     _tomb(id);
     _touch();
   }
-
-  void updateSessionNote(String id, String note) => _edit(data.sessions, id, (s, _) => s.note = note.trim());
 
   /// Corrige la durée et/ou la date d'une séance existante.
   void updateSessionTime(String id, {int? seconds, String? date}) => _edit(data.sessions, id, (s, _) {
@@ -516,6 +510,36 @@ class DataStore {
     _touch();
   }
 
+  // ───────────── Repères ─────────────
+
+  /// Ajoute un repère ouvert au cours (texte ramené à une ligne, voir [noteLine]).
+  Note addNote(String courseId, String text) {
+    final t = _stamp();
+    final n = Note(id: newId(), courseId: courseId, text: noteLine(text), createdAt: t, updatedAt: t);
+    data.notes.add(n);
+    _touch();
+    return n;
+  }
+
+  /// Modifie le texte d'un repère ; un texte vide le supprime.
+  void updateNoteText(String id, String text) {
+    final line = noteLine(text);
+    if (line.isEmpty) {
+      deleteNote(id);
+      return;
+    }
+    _edit(data.notes, id, (n, _) => n.text = line);
+  }
+
+  /// Coche (fait) ou rouvre un repère.
+  void setNoteDone(String id, bool done) => _edit(data.notes, id, (n, _) => n.done = done);
+
+  void deleteNote(String id) {
+    data.notes.removeWhere((n) => n.id == id);
+    _tomb(id);
+    _touch();
+  }
+
   // ───────────── Réglages ─────────────
 
   void updateSettings(void Function(Settings s) change) {
@@ -542,18 +566,20 @@ class DataStore {
     return null;
   }
 
-  /// Séances d'un cours (travail + notes), de la plus récente à la plus ancienne.
+  /// Séances de travail d'un cours, de la plus récente à la plus ancienne.
   List<Session> sessionsForCourse(String courseId) {
-    final l = data.sessions.where((s) => s.courseId == courseId && s.kind != SessionKind.brk).toList();
+    final l = data.sessions.where((s) => s.courseId == courseId && s.kind == SessionKind.work).toList();
     l.sort((a, b) => compareIso(b.end, a.end));
     return l;
   }
 
-  /// Dernière note non vide d'un cours : sert à la bannière « Reprise ».
-  Session? lastNoteFor(String courseId) {
-    for (final s in sessionsForCourse(courseId)) {
-      if (s.note.isNotEmpty) return s;
-    }
-    return null;
+  /// Repères ouverts d'un cours, du plus ancien au plus récent.
+  List<Note> openNotesFor(String courseId) {
+    final l = data.notes.where((n) => n.courseId == courseId && !n.done).toList();
+    l.sort((a, b) {
+      final c = compareIso(a.createdAt, b.createdAt);
+      return c != 0 ? c : a.id.compareTo(b.id);
+    });
+    return l;
   }
 }

@@ -261,20 +261,15 @@ void main() {
   group('Flow Zone', () {
     late FlowEngine flow;
     late List<WorkLog> flowLogs;
-    late List<String> flowNotes;
     late List<String?> breakEnds;
 
     setUp(() {
       flowLogs = [];
-      flowNotes = [];
       breakEnds = [];
       flow = FlowEngine(
         settings: () => settings,
         now: clock.call,
-        onWorkLogged: (l, n) {
-          flowLogs.add(l);
-          flowNotes.add(n);
-        },
+        onWorkLogged: flowLogs.add,
         onBreakEnded: breakEnds.add,
       );
     });
@@ -288,14 +283,13 @@ void main() {
       expect(flow.earnedBreakSeconds(3000), equals(600));
     });
 
-    test('enregistrer avec pause : séance enregistrée avec sa note, puis pause décomptée', () {
+    test('enregistrer avec pause : séance enregistrée, puis pause décomptée', () {
       flow.start('c1');
       clock.advance(minutes: 50);
       flow.stop();
-      flow.confirmReview(withBreak: true, note: 'page 42');
+      flow.confirmReview(withBreak: true);
       expect(flowLogs.single.seconds, equals(3000));
       expect(flowLogs.single.mode, equals('flow'));
-      expect(flowNotes.single, equals('page 42'));
       expect(flow.phase, FlowPhase.breakTime);
       expect(flow.breakRemainingSeconds, closeTo(600, 0.01));
       clock.advance(minutes: 10, seconds: 1);

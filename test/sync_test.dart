@@ -62,7 +62,8 @@ void main() {
     test('première synchro : envoie tout ; la seconde machine récupère tout', () async {
       final ue = a.store.addUE('Physique');
       final c = a.store.addCourse('Méca', ue.id);
-      a.store.addManualTime(courseId: c.id, seconds: 600, date: '2026-10-01', note: 'p. 4');
+      a.store.addManualTime(courseId: c.id, seconds: 600, date: '2026-10-01');
+      a.store.addNote(c.id, 'p. 4');
       final r = await syncA.sync();
       expect(r.uploaded, isTrue);
       expect(remote.writes, equals(1));
@@ -71,7 +72,8 @@ void main() {
       expect(r2.localChanged, isTrue);
       expect(r2.uploaded, isFalse);
       expect(b.store.data.courses.single.name, equals('Méca'));
-      expect(b.store.data.sessions.single.note, equals('p. 4'));
+      expect(b.store.data.sessions.single.seconds, equals(600));
+      expect(b.store.openNotesFor(c.id).single.text, equals('p. 4'));
     });
 
     test('rien à faire : aucun envoi inutile', () async {

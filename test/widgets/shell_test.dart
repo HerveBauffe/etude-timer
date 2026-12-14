@@ -140,7 +140,8 @@ void main() {
     final course = d.store.addCourse('Chimie organique', ue.id);
     final st = DateTime.now().subtract(const Duration(hours: 2));
     d.store.addSession(
-        courseId: course.id, start: st, end: st.add(const Duration(minutes: 30)), mode: 'pomodoro', note: 'Chapitre 3');
+        courseId: course.id, start: st, end: st.add(const Duration(minutes: 30)), mode: 'pomodoro');
+    d.store.addNote(course.id, 'Chapitre 3');
     final c = buildTestController(d);
     addTearDown(c.dispose);
     c.selectCourse(course.id);

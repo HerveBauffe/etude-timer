@@ -1,6 +1,6 @@
 import 'util.dart';
 
-/// Modèles de données (format `data.json` version 3). La lecture reste tolérante :
+/// Modèles de données (format `data.json` version 4). La lecture reste tolérante :
 /// un champ absent ou mal typé prend sa valeur par défaut.
 
 abstract class Entity {
@@ -138,23 +138,19 @@ class Course extends Entity {
       };
 }
 
-enum SessionKind { work, brk, note }
+enum SessionKind { work, brk }
 
-SessionKind _kindFrom(String s) => switch (s) {
-      'break' => SessionKind.brk,
-      'note' => SessionKind.note,
-      _ => SessionKind.work,
-    };
+SessionKind _kindFrom(String s) => s == 'break' ? SessionKind.brk : SessionKind.work;
 
 String _kindTo(SessionKind k) => switch (k) {
       SessionKind.work => 'work',
       SessionKind.brk => 'break',
-      SessionKind.note => 'note',
     };
 
-/// Une séance : bloc de travail, ou note libre (`kind: note`, 0 s).
+/// Une séance : bloc de travail.
 /// Les pauses ne sont jamais enregistrées, mais l'ancien format pouvait en contenir :
 /// elles sont conservées à la lecture et ignorées par les statistiques.
+/// Les notes (format 3 : `kind: note` ou champ `note`) sont devenues des [Note] : voir [AppData.fromJson].
 class Session extends Entity {
   @override
   final String id;
@@ -166,7 +162,6 @@ class Session extends Entity {
   int seconds;
   bool completed;
   String date; // AAAA-MM-JJ (date locale)
-  String note;
 
   Session({
     required this.id,
@@ -178,7 +173,6 @@ class Session extends Entity {
     required this.seconds,
     this.completed = true,
     required this.date,
-    this.note = '',
     String? updatedAt,
   }) : super(updatedAt ?? end);
 
@@ -197,7 +191,6 @@ class Session extends Entity {
       seconds: _int(j['seconds'], 0).clamp(0, 1 << 31),
       completed: _bool(j['completed'], true),
       date: date,
-      note: _str(j['note']),
       updatedAt: _strN(j['updatedAt']) ?? _strN(j['end']) ?? start,
     );
   }
@@ -213,7 +206,49 @@ class Session extends Entity {
         'seconds': seconds,
         'completed': completed,
         'date': date,
-        'note': note,
+        'updatedAt': updatedAt,
+      };
+}
+
+/// Texte d'un repère : une seule ligne, sans espaces superflus (les retours à la ligne deviennent ` / `).
+String noteLine(String text) =>
+    text.split(RegExp(r'\r?\n|\r')).map((l) => l.trim()).where((l) => l.isNotEmpty).join(' / ');
+
+/// Repère de reprise d'un cours (« page 12 », « exercice 4 ») : ouvert jusqu'à ce qu'il soit coché.
+class Note extends Entity {
+  @override
+  final String id;
+  String courseId;
+  String text;
+  bool done;
+  String createdAt;
+
+  Note({
+    required this.id,
+    required this.courseId,
+    required this.text,
+    this.done = false,
+    String? createdAt,
+    String? updatedAt,
+  })  : createdAt = createdAt ?? isoUtc(DateTime.now()),
+        super(updatedAt ?? createdAt ?? isoUtc(DateTime.now()));
+
+  factory Note.fromJson(Map<String, Object?> j) => Note(
+        id: _str(j['id']),
+        courseId: _str(j['courseId']),
+        text: _str(j['text']),
+        done: _bool(j['done'], false),
+        createdAt: _str(j['createdAt'], epochIso),
+        updatedAt: _stamp(j),
+      );
+
+  @override
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'courseId': courseId,
+        'text': text,
+        'done': done,
+        'createdAt': createdAt,
         'updatedAt': updatedAt,
       };
 }
@@ -428,7 +463,7 @@ class Settings {
 
 /// Le document complet, tel qu'écrit dans `data.json` et échangé par WebDAV.
 class AppData {
-  static const int currentVersion = 3;
+  static const int currentVersion = 4;
 
   int version;
   String updatedAt;
@@ -438,6 +473,9 @@ class AppData {
   final List<Session> sessions;
   final List<Blocus> blocus;
   final List<PlanItem> plans;
+
+  /// Repères de reprise (synchronisés).
+  final List<Note> notes;
 
   /// Liens code ECAM → cours (synchronisés).
   final List<TimetableLink> timetableLinks;
@@ -456,6 +494,7 @@ class AppData {
     List<Session>? sessions,
     List<Blocus>? blocus,
     List<PlanItem>? plans,
+    List<Note>? notes,
     List<TimetableLink>? timetableLinks,
     Map<String, String>? tombstones,
     Settings? settings,
@@ -467,6 +506,7 @@ class AppData {
         sessions = sessions ?? [],
         blocus = blocus ?? [],
         plans = plans ?? [],
+        notes = notes ?? [],
         timetableLinks = timetableLinks ?? [],
         tombstones = tombstones ?? {},
         settings = settings ?? Settings(),
@@ -495,20 +535,60 @@ class AppData {
         if (k is String && v is String) tomb[k] = v;
       });
     }
+    final (sessions, notes) = _migrateNotes(j['sessions'], j['notes']);
     return AppData(
       version: _int(j['version'], currentVersion),
       updatedAt: _strN(j['updatedAt']) ?? epochIso,
       folders: _list(j['folders'], Folder.fromJson).where((e) => e.id.isNotEmpty).toList(),
       ues: _list(j['ues'], UE.fromJson).where((e) => e.id.isNotEmpty).toList(),
       courses: _list(j['courses'], Course.fromJson).where((e) => e.id.isNotEmpty).toList(),
-      sessions: _list(j['sessions'], Session.fromJson).where((e) => e.id.isNotEmpty).toList(),
+      sessions: sessions,
       blocus: _list(j['blocus'], Blocus.fromJson).where((e) => e.id.isNotEmpty).toList(),
       plans: _list(j['plans'], PlanItem.fromJson).where((e) => e.id.isNotEmpty).toList(),
+      notes: notes,
       timetableLinks: _list(j['timetableLinks'], TimetableLink.fromJson).where((e) => e.id.isNotEmpty).toList(),
       tombstones: tomb,
       settings: Settings.fromJson(rawSettings),
       settingsUpdatedAt: _strN(j['settingsUpdatedAt']) ?? _strN(j['updatedAt']) ?? epochIso,
     );
+  }
+
+  /// Migration des notes du format 3, appliquée à chaque lecture (donc aussi aux données v3 reçues
+  /// par synchronisation) ; idempotente. Une séance `kind: note` devient un [Note] d'id `note-<id séance>`
+  /// et disparaît des séances (sans pierre tombale) ; une séance de travail avec une note devient un
+  /// [Note] et garde son temps. Par cours, seul le plus récent des repères ainsi créés reste ouvert.
+  /// Un id déjà présent dans `notes` n'est jamais écrasé (il a pu être coché ou modifié depuis).
+  static (List<Session>, List<Note>) _migrateNotes(Object? rawSessions, Object? rawNotes) {
+    final notes = _list(rawNotes, Note.fromJson).where((e) => e.id.isNotEmpty).toList();
+    final known = notes.map((n) => n.id).toSet();
+    final sessions = <Session>[];
+    final migrated = <Note>[];
+    if (rawSessions is List) {
+      for (final e in rawSessions) {
+        if (e is! Map) continue;
+        final j = e.cast<String, Object?>();
+        final s = Session.fromJson(j);
+        if (s.id.isEmpty) continue;
+        final isNote = _str(j['kind']) == 'note';
+        final text = noteLine(_str(j['note']));
+        if (!isNote) sessions.add(s);
+        final id = 'note-${s.id}';
+        if (text.isEmpty || known.contains(id)) continue;
+        known.add(id);
+        migrated.add(Note(id: id, courseId: s.courseId, text: text, createdAt: s.end, updatedAt: s.updatedAt));
+      }
+    }
+    // Par cours, le plus récent (puis le plus grand id, pour un résultat déterministe) reste ouvert.
+    final newest = <String, Note>{};
+    for (final n in migrated) {
+      final cur = newest[n.courseId];
+      final c = cur == null ? 1 : compareIso(n.createdAt, cur.createdAt);
+      if (c > 0 || (c == 0 && n.id.compareTo(cur!.id) > 0)) newest[n.courseId] = n;
+    }
+    for (final n in migrated) {
+      n.done = !identical(newest[n.courseId], n);
+    }
+    return (sessions, [...notes, ...migrated]);
   }
 
   /// JSON "canonique" : tri stable par id pour que deux jeux identiques produisent
@@ -531,6 +611,7 @@ class AppData {
       'sessions': sorted(sessions),
       'blocus': sorted(blocus),
       'plans': sorted(plans),
+      'notes': sorted(notes),
       'timetableLinks': sorted(timetableLinks),
       'tombstones': tomb,
       'settings': settings.toJson(),
@@ -566,6 +647,9 @@ class AppData {
     final beforeP = plans.length;
     plans.removeWhere((p) => !courseIds.contains(p.courseId));
     if (plans.length != beforeP) changed = true;
+    final beforeN = notes.length;
+    notes.removeWhere((n) => !courseIds.contains(n.courseId));
+    if (notes.length != beforeN) changed = true;
     return changed;
   }
 }

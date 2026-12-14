@@ -554,8 +554,8 @@ class AppController extends ChangeNotifier {
     _notifySafe();
   }
 
-  void confirmFlowReview({required bool withBreak, required String note}) {
-    flow.confirmReview(withBreak: withBreak, note: note);
+  void confirmFlowReview({required bool withBreak}) {
+    flow.confirmReview(withBreak: withBreak);
     _refreshTicker();
     _notifySafe();
   }
@@ -570,12 +570,8 @@ class AppController extends ChangeNotifier {
     store.addSession(courseId: l.courseId, mode: l.mode, start: l.start, end: l.end, seconds: l.seconds);
   }
 
-  void _logFlowWork(WorkLog l, String note) {
-    if (l.seconds > 0) {
-      store.addSession(courseId: l.courseId, mode: l.mode, start: l.start, end: l.end, seconds: l.seconds, note: note);
-    } else if (note.trim().isNotEmpty) {
-      addNote(l.courseId, note);
-    }
+  void _logFlowWork(WorkLog l) {
+    store.addSession(courseId: l.courseId, mode: l.mode, start: l.start, end: l.end, seconds: l.seconds);
   }
 
   void _onPomodoroEvent(PomoEvent e, String? courseId) {
@@ -610,10 +606,8 @@ class AppController extends ChangeNotifier {
   // ───────────── Données : raccourcis ─────────────
 
   void addNote(String courseId, String text) {
-    final t = text.trim();
-    if (t.isEmpty) return;
-    final now = DateTime.now();
-    store.addSession(courseId: courseId, kind: SessionKind.note, start: now, end: now, seconds: 0, note: t);
+    if (noteLine(text).isEmpty) return;
+    store.addNote(courseId, text);
   }
 
   void showMessage(String text) {

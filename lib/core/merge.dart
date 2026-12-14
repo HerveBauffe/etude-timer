@@ -10,7 +10,7 @@ import 'util.dart';
 /// * Suppressions : une « pierre tombale » plus récente que l'entité l'emporte ;
 ///   une entité modifiée APRÈS sa suppression est conservée (la pierre est alors retirée).
 ///   Idem pour un parent dont un enfant a été ajouté/modifié après sa suppression
-///   (séance ou planning → cours ; cours → UE), pour ne pas perdre du temps d'étude.
+///   (séance, planning ou repère → cours ; cours → UE), pour ne pas perdre du temps d'étude.
 /// * Réglages : le plus récent (`settingsUpdatedAt`) gagne.
 /// * Données orphelines (séance sans cours, etc.) nettoyées.
 AppData mergeData(AppData a, AppData b, {DateTime? now}) {
@@ -96,9 +96,15 @@ AppData mergeData(AppData a, AppData b, {DateTime? now}) {
   // Ordre : enfants d'abord, pour savoir quels cours puis quelles UE « ressusciter ».
   final sessions = mergeList(ca.sessions, cb.sessions);
   final plans = mergeList(ca.plans, cb.plans);
+  final notes = mergeList(ca.notes, cb.notes);
   final courseMap = latest(ca.courses, cb.courses);
-  final revivedCourses = reviveParents(courseMap, <Entity>[...sessions, ...plans],
-      (e) => e is Session ? e.courseId : (e as PlanItem).courseId);
+  final revivedCourses = reviveParents(courseMap, <Entity>[...sessions, ...plans, ...notes],
+      (e) => switch (e) {
+            final Session s => s.courseId,
+            final PlanItem p => p.courseId,
+            final Note n => n.courseId,
+            _ => '',
+          });
   final courses = filterTomb(courseMap);
   final ueMap = latest(ca.ues, cb.ues);
   reviveParents(ueMap, courses, (e) => (e as Course).ueId, alsoRevivedBy: revivedCourses);
@@ -112,6 +118,7 @@ AppData mergeData(AppData a, AppData b, {DateTime? now}) {
     sessions: sessions,
     blocus: mergeList(ca.blocus, cb.blocus),
     plans: plans,
+    notes: notes,
     timetableLinks: mergeList(ca.timetableLinks, cb.timetableLinks),
     tombstones: tomb,
     settings: pickA ? ca.settings : cb.settings,

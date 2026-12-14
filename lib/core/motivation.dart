@@ -7,13 +7,20 @@ import 'util.dart';
 /// Motivation : cours récents et galets de la semaine (fonctions pures).
 
 /// Cours distincts visibles, du plus récent au plus ancien d'après la fin de leur dernière
-/// séance de travail ou note (les pauses ne comptent pas).
+/// séance de travail ou la dernière modification d'un repère (les pauses ne comptent pas).
 List<String> recentCourseIds(AppData d, Set<String> visible, {int limit = 3}) {
   final last = <String, String>{};
+  void seen(String courseId, String at) {
+    if (!visible.contains(courseId)) return;
+    final prev = last[courseId];
+    if (prev == null || compareIso(at, prev) > 0) last[courseId] = at;
+  }
+
   for (final s in d.sessions) {
-    if (s.kind == SessionKind.brk || !visible.contains(s.courseId)) continue;
-    final prev = last[s.courseId];
-    if (prev == null || compareIso(s.end, prev) > 0) last[s.courseId] = s.end;
+    if (s.kind == SessionKind.work) seen(s.courseId, s.end);
+  }
+  for (final n in d.notes) {
+    seen(n.courseId, n.updatedAt);
   }
   final ids = last.keys.toList()
     ..sort((a, b) {
