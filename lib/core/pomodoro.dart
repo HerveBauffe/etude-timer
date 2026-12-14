@@ -193,11 +193,9 @@ class PomodoroEngine {
   /// Remet le moteur dans l'état sauvegardé. Le temps passé « mort » (appli tuée) compte comme
   /// du temps écoulé, puisque le modèle est basé sur l'horloge : un chrono qui tournait continue.
   void restore(Map<String, dynamic> j) {
-    final name = j['phase'];
-    phase = PomoPhase.values.asNameMap()[name] ?? PomoPhase.idle;
+    phase = PomoPhase.values.asNameMap()[j['phase']] ?? PomoPhase.idle;
     blockIndex = (j['blockIndex'] as num?)?.toInt() ?? 1;
-    // Phases de la v2.4 : « pause finie » → repos (index gardé) ; « cycle terminé » → repos, bloc 1.
-    if (name == 'cycleComplete' || blockIndex < 1) blockIndex = 1;
+    if (blockIndex < 1) blockIndex = 1;
     final rest = j['restSince'];
     restSince = rest is String ? DateTime.tryParse(rest)?.toLocal() : null;
     totalSeconds = (j['totalSeconds'] as num?)?.toInt() ?? 0;

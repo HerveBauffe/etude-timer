@@ -77,21 +77,11 @@ AppData mergeData(AppData a, AppData b, {DateTime? now}) {
   final ca = copy(a);
   final cb = copy(b);
 
-  // Réglages : le plus récent gagne. À égalité d'horodatage, on préfère le côté dont les objectifs
-  // diffèrent des valeurs par défaut : une ancienne version (2.3.x) ignore la clé `goals` et réécrit
-  // data.json avec le même `settingsUpdatedAt`, ce qui ferait sinon revenir les objectifs à 600/60.
-  // Si les deux côtés (ou aucun) ont des objectifs personnalisés, on compare le JSON (symétrique).
+  // Réglages : le plus récent gagne ; à égalité d'horodatage, on compare le JSON (symétrique).
   final sa = compareIso(ca.settingsUpdatedAt, cb.settingsUpdatedAt);
-  final bool pickA;
-  if (sa != 0) {
-    pickA = sa > 0;
-  } else {
-    final ga = _hasCustomGoals(ca.settings);
-    final gb = _hasCustomGoals(cb.settings);
-    pickA = ga != gb
-        ? ga
-        : jsonEncode(ca.settings.toJson()).compareTo(jsonEncode(cb.settings.toJson())) >= 0;
-  }
+  final pickA = sa != 0
+      ? sa > 0
+      : jsonEncode(ca.settings.toJson()).compareTo(jsonEncode(cb.settings.toJson())) >= 0;
 
   // Ordre : enfants d'abord, pour savoir quels cours puis quelles UE « ressusciter ».
   final sessions = mergeList(ca.sessions, cb.sessions);
@@ -131,8 +121,3 @@ AppData mergeData(AppData a, AppData b, {DateTime? now}) {
   return merged;
 }
 
-/// Vrai si les objectifs diffèrent des valeurs par défaut (600 min/semaine, 60 min/jour).
-bool _hasCustomGoals(Settings s) {
-  final d = Settings();
-  return s.weeklyGoalMinutes != d.weeklyGoalMinutes || s.streakMinMinutes != d.streakMinMinutes;
-}

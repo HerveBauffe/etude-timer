@@ -158,12 +158,11 @@ void main() {
       expect(hi.streakMinMinutes, equals(600));
     });
 
-    test('aller-retour JSON, palette inchangée', () {
-      final s = Settings(weeklyGoalMinutes: 900, streakMinMinutes: 30, palette: 'teal');
+    test('aller-retour JSON des objectifs', () {
+      final s = Settings(weeklyGoalMinutes: 900, streakMinMinutes: 30);
       final r = Settings.fromJson(s.toJson());
       expect(r.weeklyGoalMinutes, equals(900));
       expect(r.streakMinMinutes, equals(30));
-      expect(r.palette, equals('teal'));
       expect((s.toJson()['goals'] as Map)['weeklyMinutes'], equals(900));
     });
 
@@ -174,32 +173,10 @@ void main() {
       expect(mergeData(b, a).settings.weeklyGoalMinutes, equals(900));
     });
 
-    // Une ancienne version (2.3.x) réécrit data.json sans la clé `goals`, avec le même
-    // `settingsUpdatedAt` : à égalité, les objectifs personnalisés doivent survivre.
     const ts = '2026-12-01T10:00:00.000Z';
     String settingsOf(AppData d) => jsonEncode(d.settings.toJson());
 
-    test('fusion à égalité : les objectifs personnalisés gagnent sur les valeurs par défaut', () {
-      final custom = AppData(
-          settings: Settings(weeklyGoalMinutes: 300, streakMinMinutes: 30), settingsUpdatedAt: ts);
-      final old = AppData(settings: Settings(), settingsUpdatedAt: ts);
-      // « 300 » trie sous « 600 » : l'ancienne règle JSON seule aurait gardé les valeurs par défaut.
-      final ab = mergeData(custom, old);
-      final ba = mergeData(old, custom);
-      expect(ab.settings.weeklyGoalMinutes, equals(300));
-      expect(ab.settings.streakMinMinutes, equals(30));
-      expect(settingsOf(ab), equals(settingsOf(ba)));
-    });
-
-    test('fusion à égalité : un seul objectif changé suffit', () {
-      final custom = AppData(settings: Settings(streakMinMinutes: 45), settingsUpdatedAt: ts);
-      // Le JSON par défaut trierait plus haut (thème « light » > « dark ») : la règle des objectifs prime.
-      final old = AppData(settings: Settings(themeMode: 'light'), settingsUpdatedAt: ts);
-      expect(mergeData(custom, old).settings.streakMinMinutes, equals(45));
-      expect(mergeData(old, custom).settings.streakMinMinutes, equals(45));
-    });
-
-    test('fusion à égalité : deux objectifs personnalisés → règle JSON, symétrique', () {
+    test("fusion à égalité d'horodatage : règle JSON, symétrique", () {
       final a = AppData(settings: Settings(weeklyGoalMinutes: 900), settingsUpdatedAt: ts);
       final b = AppData(settings: Settings(weeklyGoalMinutes: 1200), settingsUpdatedAt: ts);
       final ab = mergeData(a, b);
@@ -225,7 +202,6 @@ void main() {
       store.addBlocus('B', '2026-10-01', '2026-10-31');
       store.updateSettings((s) {
         s.workMin = 40;
-        s.palette = 'teal';
       });
       final again = DataStore(dev.paths, now: clock.call)..load();
       expect(jsonEncode(again.data.toJson()), equals(jsonEncode(store.data.toJson())));

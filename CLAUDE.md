@@ -46,7 +46,7 @@ Three layers under `lib/`:
 
 - **Packages are allowed** (rule lifted 2026-12-01): prefer a well-maintained package to hand-written parsing, recurrence or time-zone code. Size still matters in proportion: no bloated app for a timer, and the app must stay fast and responsive (heavy parsing off the UI isolate). The hand-written WebDAV client works and stays; charts and French strings stay hand-written.
 - Fonts are allowed as assets (Fraunces, Bricolage Grotesque, Atkinson Hyperlegible Next, OFL, in `assets/fonts/`; no `google_fonts` package). Measured size cost: about +0.5 MB archive on Linux.
-- No hex colours outside `lib/ui/theme.dart`: use `GaletColors` (`Theme.of(context).extension<GaletColors>()`) and `courseColor(...)`. `Settings.palette` is kept in `data.json` for compatibility only; it no longer drives the theme.
+- No hex colours outside `lib/ui/theme.dart`: use `GaletColors` (`Theme.of(context).extension<GaletColors>()`) and `courseColor(...)`.
 - The version shown in Réglages is read at start-up by `package_info_plus` (`AppController.appVersion`): bump it only in `pubspec.yaml`, never in code.
 - Breaks are never recorded as study time. Only work sessions count in stats.
 - Tests use `test/helpers.dart` (`FakeClock`, `Device.create` with a temporary data dir).

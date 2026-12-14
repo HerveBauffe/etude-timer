@@ -255,9 +255,8 @@ Réglages → WebDAV. For Nextcloud the URL looks like
   Tailscale 100.64/10, `fc00::/7`). TLS certificate checks are never disabled: a server with a
   self-signed certificate must be trusted by the OS.
 - The password is stored **in clear text** in `device.json` (mode 600 on Linux). Use an app password.
-- **Keep every device on the same version.** An older build that rewrites `data.json` may drop what
-  it does not know: weekly-goal settings before 2.4.0, ECAM links and import data before the timetable
-  feature, markers before 2.5.0.
+- **Keep every device on the same version.** An older build that rewrites `data.json` may drop the
+  fields it does not know, and newer builds do not convert older data formats.
 
 ## Alerts
 
@@ -306,4 +305,3 @@ docs/           design specs
   only).
 - No iOS build.
 - No dynamic wallpaper colour and no colour palettes: the theme is Galet dark, light or system.
-  `Settings.palette` stays in `data.json` only for older versions.

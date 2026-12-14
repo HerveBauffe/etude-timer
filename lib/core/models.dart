@@ -405,9 +405,6 @@ class Settings {
   /// 'dark' (défaut) | 'light' | 'system'
   String themeMode;
 
-  /// 'mono' (noir et blanc, défaut) | 'teal' | 'indigo' | 'rose' | 'amber'
-  String palette;
-
   /// Objectif hebdomadaire de travail, en minutes (60..6000).
   int weeklyGoalMinutes;
 
@@ -421,7 +418,6 @@ class Settings {
     this.blocksBeforeLongBreak = 4,
     this.flowBreakPercent = 20,
     this.themeMode = 'dark',
-    this.palette = 'mono',
     this.weeklyGoalMinutes = 600,
     this.streakMinMinutes = 60,
   });
@@ -438,7 +434,6 @@ class Settings {
       blocksBeforeLongBreak: _int(p['blocksBeforeLongBreak'], 4).clamp(1, 20),
       flowBreakPercent: _int(f['breakPercent'], 20).clamp(1, 100),
       themeMode: const ['dark', 'light', 'system'].contains(mode) ? mode : 'dark',
-      palette: _str(j['palette'], 'mono'),
       weeklyGoalMinutes: _int(g['weeklyMinutes'], 600).clamp(60, 6000),
       streakMinMinutes: _int(g['streakMinMinutes'], 60).clamp(5, 600),
     );
@@ -453,7 +448,6 @@ class Settings {
         },
         'flow': {'breakPercent': flowBreakPercent},
         'theme': themeMode,
-        'palette': palette,
         'goals': {'weeklyMinutes': weeklyGoalMinutes, 'streakMinMinutes': streakMinMinutes},
       };
 

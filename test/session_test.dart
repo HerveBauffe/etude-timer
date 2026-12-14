@@ -415,17 +415,6 @@ void main() {
       expect(pomo.blockIndex, 2);
     });
 
-    test('restore : instantané v2.4 « cycleComplete » → au repos, bloc 1', () {
-      store.save(SessionSnapshot(
-          mode: 'pomodoro',
-          courseLabel: '',
-          savedAt: clock.t,
-          pomodoro: {'phase': 'cycleComplete', 'blockIndex': 4, 'totalSeconds': 900, 'paused': false, 'courseId': 'c1'}));
-      expect(coord.restore().restored, isFalse);
-      expect(pomo.phase, PomoPhase.idle);
-      expect(pomo.blockIndex, 1);
-    });
-
     test('une erreur de la notification ne remonte pas à l\'appli', () async {
       backend.failing = true;
       pomo.startWork('c1');
