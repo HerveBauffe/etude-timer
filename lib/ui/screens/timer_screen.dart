@@ -150,10 +150,27 @@ class TimerScreen extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, box) {
           if (inReview) return _FlowReview(c: c);
-          final layout = timerLayoutFor(box.biggest, markerLines: markers, compact: compact);
+          // Clavier logiciel ouvert : le Scaffold rétrécit le corps (et retire l'encart de son
+          // MediaQuery). La disposition est calculée sur la hauteur sans clavier, sinon le panneau
+          // des repères en saisie serait démonté (focus perdu, clavier refermé) ; le bas de l'écran
+          // passe simplement sous le clavier.
+          final view = View.of(context);
+          final keyboard = view.viewInsets.bottom / view.devicePixelRatio;
+          final area = Size(box.maxWidth, box.maxHeight + keyboard);
+          final layout = timerLayoutFor(area, markerLines: markers, compact: compact);
           final disc = SizedBox.square(dimension: layout.discSize, child: _disc(layout));
-          if (!layout.chrome) return Center(child: disc);
-          return Align(
+          // Même arbre avec ou sans clavier : sinon le panneau serait recréé et sa saisie perdue.
+          Widget sized(Widget child) => ClipRect(
+                clipBehavior: keyboard > 0 ? Clip.hardEdge : Clip.none,
+                child: OverflowBox(
+                  alignment: Alignment.topCenter,
+                  minHeight: area.height,
+                  maxHeight: area.height,
+                  child: child,
+                ),
+              );
+          if (!layout.chrome) return sized(Center(child: disc));
+          return sized(Align(
             alignment: Alignment.topCenter,
             child: SizedBox(
               width: math.min(box.maxWidth, 760),
@@ -198,7 +215,7 @@ class TimerScreen extends StatelessWidget {
                 ],
               ),
             ),
-          );
+          ));
         },
       ),
     );

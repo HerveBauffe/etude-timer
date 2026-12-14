@@ -60,6 +60,8 @@ of 1.1.0 are kept; existing `data.json` files are read as-is.
   appear in the history.
 - **Manual time**: "Temps" button to add duration + date after the fact; the history shows one row per
   day (the day's total, e.g. 25 + 75 min → 100 min); ✎ fixes that day's total (the date stays), 🗑 deletes the day.
+  If two devices fix the same day's total while offline, each keeps its own manual entry and both
+  survive the sync, so the day shows their sum: fix it once more afterwards.
 - **Statistics**: today/week/month cards, yearly heatmap, minutes-per-day line chart (30/90/365 days),
   monthly total with ISO-week breakdown, per-course filter, and **study time per course** (all time /
   this month / this week). Only work time counts. Everything follows the quadrimester filter. A timed block that crosses midnight counts on each day for its part.

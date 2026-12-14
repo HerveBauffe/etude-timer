@@ -67,6 +67,9 @@ class AppController extends ChangeNotifier {
   Stream<String> get messages => _messages.stream;
 
   Timer? _ticker;
+
+  /// Rafraîchissement unique de l'écran de repos Pomodoro (règle des 30 min).
+  Timer? _restTimer;
   Timer? _syncTimer;
   bool _disposed = false;
 
@@ -378,6 +381,7 @@ class AppController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _ticker?.cancel();
+    _restTimer?.cancel();
     _syncTimer?.cancel();
     _timetableTimer?.cancel();
     store.removeListener(_onStoreChanged);
@@ -432,6 +436,11 @@ class AppController extends ChangeNotifier {
     if (busy) return; // pas de changement de cours pendant un bloc de travail
     selectedCourseId = id;
     view = AppView.timer;
+    if (pomodoro.isBreak && id != null && pomodoro.courseId != id) {
+      // Pendant une pause : fin de pause, notification et reprise après un arrêt suivent le cours choisi.
+      pomodoro.courseId = id;
+      _syncSession();
+    }
     _notifySafe();
   }
 
@@ -480,6 +489,29 @@ class AppController extends ChangeNotifier {
 
   // ───────────── Minuteur ─────────────
 
+  /// Délai avant que la règle des 30 min change l'écran de repos (« Démarrer le bloc N/4 », points du
+  /// cycle), ou null s'il n'y a rien à prévoir. Aucun ticker ne tourne au repos.
+  @visibleForTesting
+  Duration? get restRefreshDelay {
+    final since = pomodoro.restSince;
+    if (!pomodoro.isIdle || since == null) return null;
+    final d = since.add(const Duration(seconds: PomodoroEngine.awayResetSeconds + 1)).difference(pomodoro.now());
+    return d.isNegative ? null : d;
+  }
+
+  /// Programme (ou annule) le rafraîchissement unique de l'écran de repos.
+  void _scheduleRestRefresh() {
+    _restTimer?.cancel();
+    _restTimer = null;
+    final d = restRefreshDelay;
+    if (d == null || _disposed) return;
+    _restTimer = Timer(d, () {
+      _restTimer = null;
+      tick.value++;
+      _notifySafe();
+    });
+  }
+
   void _refreshTicker() {
     final need = (pomodoro.isRunning && !pomodoro.paused) ||
         flow.phase == FlowPhase.working ||
@@ -501,6 +533,7 @@ class AppController extends ChangeNotifier {
       _ticker?.cancel();
       _ticker = null;
     }
+    _scheduleRestRefresh();
     tick.value++;
     _syncSession();
   }

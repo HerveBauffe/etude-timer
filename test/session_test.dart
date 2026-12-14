@@ -20,6 +20,7 @@ class _Backend implements SessionBackend {
 
 void main() {
   _shutdownTests();
+  _breakControllerTests();
   late FakeClock clock;
   late PomodoroEngine pomo;
   late FlowEngine flow;
@@ -533,6 +534,52 @@ void _shutdownTests() {
       expect(snap.pomodoro['blockIndex'], 2);
       expect(snap.pomodoro['restSince'], isNotNull);
       expect(File(c.closeLog.path).readAsStringSync(), contains('état au repos du Pomodoro gardé'));
+      c.dispose();
+    });
+  });
+}
+
+void _breakControllerTests() {
+  group('pause Pomodoro (contrôleur)', () {
+    testWidgets('changer de cours pendant une pause : moteur, session.json et reprise suivent', (t) async {
+      final d = Device.create(FakeClock());
+      final sessionStore = SessionStore('${d.dir.path}/session.json');
+      final c = buildTestController(d, sessionStore: sessionStore);
+      final ue = d.store.addUE('UE');
+      final a = d.store.addCourse('A', ue.id);
+      final b = d.store.addCourse('B', ue.id);
+      c.selectCourse(a.id);
+      c.startPomodoro();
+      c.skipPomodoroPhase(); // → pause courte
+      expect(c.pomodoro.isBreak, isTrue);
+      c.selectCourse(b.id);
+      expect(c.pomodoro.courseId, b.id);
+      final snap = sessionStore.load()!;
+      expect(snap.pomodoro['courseId'], b.id);
+      expect(snap.courseLabel, contains('B'));
+      c.dispose();
+      // Appli tuée pendant la pause : la reprise garde le nouveau cours.
+      final c2 = buildTestController(d, sessionStore: sessionStore);
+      c2.restoreSession();
+      expect(c2.pomodoro.isBreak, isTrue);
+      expect(c2.selectedCourseId, b.id);
+      c2.dispose();
+    });
+
+    testWidgets('au repos, un rafraîchissement est prévu à restSince + 30 min', (t) async {
+      final d = Device.create(FakeClock());
+      final c = buildTestController(d);
+      final ue = d.store.addUE('UE');
+      c.selectCourse(d.store.addCourse('A', ue.id).id);
+      expect(c.restRefreshDelay, isNull);
+      c.startPomodoro();
+      expect(c.restRefreshDelay, isNull); // bloc en cours
+      c.stopPomodoro(); // repos, restSince = maintenant
+      final delay = c.restRefreshDelay!;
+      expect(delay.inSeconds, inInclusiveRange(PomodoroEngine.awayResetSeconds, PomodoroEngine.awayResetSeconds + 1));
+      expect(c.pomodoro.nextBlockIndex, 2);
+      c.pomodoro.restSince = DateTime.now().subtract(const Duration(minutes: 31));
+      expect(c.restRefreshDelay, isNull); // déjà passé : rien à prévoir
       c.dispose();
     });
   });

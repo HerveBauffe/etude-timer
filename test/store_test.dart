@@ -427,6 +427,25 @@ void main() {
       expect(store.data.sessions.any((s) => s.id == foreign.id), isTrue);
     });
 
+    test('setDayTotal sans changement du total n\'écrit rien', () {
+      final ue = store.addUE('UE');
+      final c = store.addCourse('Cours', ue.id);
+      final a = store.addManualTime(courseId: c.id, seconds: 1500, date: '2026-10-01');
+      final b = store.addManualTime(courseId: c.id, seconds: 900, date: '2026-10-01');
+      final stamp = store.data.updatedAt;
+      var notified = 0;
+      store.addListener(() => notified++);
+      store.setDayTotal(c.id, '2026-10-01', 2400);
+      expect(store.data.sessions.map((s) => s.id), containsAll([a.id, b.id]));
+      expect(store.data.tombstones, isEmpty);
+      expect(store.data.updatedAt, equals(stamp));
+      expect(notified, 0);
+      // Jour vide remis à 0 : rien non plus.
+      store.setDayTotal(c.id, '2026-10-05', 0);
+      expect(store.data.updatedAt, equals(stamp));
+      expect(notified, 0);
+    });
+
     test('setDayTotal à 0 supprime le jour sans séance vide', () {
       final ue = store.addUE('UE');
       final c = store.addCourse('Cours', ue.id);

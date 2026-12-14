@@ -213,6 +213,20 @@ void main() {
     });
   });
 
+  test('révisions suggérées : les cours d\'une UE archivée sont écartés', () {
+    final ue = store.addUE('UE');
+    final old = store.addUE('Ancienne');
+    final a = store.addCourse('A', ue.id);
+    final b = store.addCourse('B', old.id);
+    store.addPlan(kind: PlanKind.revision, title: 'active', courseId: a.id, date: '2026-12-14');
+    store.addPlan(kind: PlanKind.revision, title: 'archivée', courseId: b.id, date: '2026-12-14');
+    store.archiveUE(old.id, true);
+    final now = DateTime(2026, 12, 14, 10);
+    expect(suggestedRevisions(store.data, now).map((p) => p.title).toList(), equals(['active']));
+    expect(suggestedRevisions(store.data, now, courseIds: {a.id, b.id}).map((p) => p.title).toList(),
+        equals(['active']));
+  });
+
   group('openRevision', () {
     test('cours choisi et vue minuteur quand rien ne tourne', () {
       final ue = store.addUE('UE');

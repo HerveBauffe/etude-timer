@@ -43,6 +43,9 @@ Future<void> _end(WidgetTester t, AppController c) async {
   c.dispose();
 }
 
+/// L'ouverture automatique d'un repère mis en avant n'a lieu que sur ordinateur.
+final _desktop = TargetPlatformVariant.only(TargetPlatform.linux);
+
 void main() {
   testWidgets('2 repères ; ✓ sur l\'un en laisse 1 et le marque fait', (t) async {
     final (c, id) = await _pump(t, ['page 12', 'exercice 4']);
@@ -129,7 +132,7 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
     expect(t.widget<TextField>(find.byType(TextField)).controller!.text, 'page 12');
     await _end(t, c);
-  });
+  }, variant: _desktop);
 
   testWidgets('mis en avant : une seule ouverture automatique par mise en avant', (t) async {
     final (c, _) = await _pump(t, ['page 12'], emphasize: true);
@@ -143,5 +146,5 @@ void main() {
     await t.pump();
     expect(find.byType(TextField), findsNothing);
     await _end(t, c);
-  });
+  }, variant: _desktop);
 }

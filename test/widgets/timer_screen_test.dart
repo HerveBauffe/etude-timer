@@ -5,6 +5,7 @@ import 'package:etude_timer/ui/theme.dart';
 import 'package:etude_timer/ui/widgets/markers_panel.dart';
 import 'package:etude_timer/ui/widgets/motivation_cards.dart';
 import 'package:etude_timer/ui/widgets/timer_disc.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -46,6 +47,9 @@ Future<void> _end(WidgetTester t, AppController c) async {
   await t.pumpWidget(const SizedBox());
   c.dispose();
 }
+
+/// L'ouverture automatique d'un repère mis en avant n'a lieu que sur ordinateur.
+final _desktop = TargetPlatformVariant.only(TargetPlatform.linux);
 
 void main() {
   testWidgets('1280×920 : le menu ⋯ liste Arrêter, + repère, Temps, Historique ; Arrêter revient au repos', (t) async {
@@ -325,6 +329,48 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
     expect(t.widget<TextField>(find.byType(TextField)).controller!.text, 'page 12');
     await _end(t, c);
+  }, variant: _desktop);
+
+  testWidgets('pause Pomodoro sur Android : repères mis en avant, aucune saisie ouverte', (t) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      final c = await _pump(t, const Size(1280, 920));
+      c.addNote(c.selectedCourseId!, 'page 12');
+      c.startPomodoro();
+      await t.pump();
+      c.skipPomodoroPhase();
+      await t.pump();
+      await t.pump();
+      expect(c.pomodoro.isBreak, isTrue);
+      expect(t.widget<MarkersPanel>(find.byType(MarkersPanel)).emphasize, isTrue);
+      expect(find.byType(TextField), findsNothing);
+      await _end(t, c);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('téléphone 390×844 : le clavier ouvert ne démonte pas le repère en saisie', (t) async {
+    final c = await _pump(t, const Size(390, 844), sidebarVisible: false);
+    c.addNote(c.selectedCourseId!, 'page 12');
+    await t.pump();
+    await t.tap(find.text('page 12'));
+    await t.pump();
+    await t.pump();
+    expect(find.byType(TextField), findsOneWidget);
+    // Le clavier s'ouvre (≈ 340 dp) : le corps du Scaffold rétrécit.
+    t.view.viewInsets = const FakeViewPadding(bottom: 340);
+    await t.pump();
+    await t.pump();
+    expect(t.takeException(), isNull);
+    expect(find.byType(MarkersPanel), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'page 15');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pump();
+    expect(c.store.openNotesFor(c.selectedCourseId!).single.text, 'page 15');
+    t.view.resetViewInsets();
+    await _end(t, c);
   });
 
   testWidgets('⋯ → + repère ouvre un champ vide dans le panneau ; Entrée ajoute le repère', (t) async {
@@ -356,5 +402,5 @@ void main() {
     expect(panel.courseId, c.selectedCourseId);
     expect(t.widget<TextField>(find.byType(TextField)).controller!.text, 'page 12');
     await _end(t, c);
-  });
+  }, variant: _desktop);
 }

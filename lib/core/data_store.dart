@@ -345,8 +345,10 @@ class DataStore {
   /// Fixe le total de travail d'un cours pour un jour : les séances de ce jour
   /// sont supprimées (tombstones) puis remplacées par une seule séance manuelle.
   /// À 0 s, le jour disparaît sans laisser de séance vide. Un seul `_touch()`.
+  /// Total inchangé : rien n'est écrit (ni tombstone, ni séance manuelle).
   void setDayTotal(String courseId, String date, int seconds) {
     final old = data.sessions.where((s) => s.courseId == courseId && s.kind == SessionKind.work && s.date == date).toList();
+    if (old.fold<int>(0, (sum, s) => sum + s.seconds) == (seconds > 0 ? seconds : 0)) return;
     for (final s in old) {
       data.sessions.remove(s);
       _tomb(s.id);

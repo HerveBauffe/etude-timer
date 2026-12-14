@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -14,8 +15,9 @@ import '../theme.dart';
 /// « + repère » pour en ajouter un. Toucher un texte l'ouvre en saisie : Entrée ou la perte du focus
 /// enregistre, Échap annule. ✓ marque le repère comme fait (il disparaît).
 ///
-/// [emphasize] (pause Pomodoro, bilan Flow Zone) : bordure braise, et le premier repère s'ouvre en
-/// saisie une fois par mise en avant.
+/// [emphasize] (pause Pomodoro, bilan Flow Zone) : bordure braise ; sur ordinateur, le premier repère
+/// s'ouvre aussi en saisie une fois par mise en avant (pas sur Android/iOS : le clavier logiciel
+/// s'ouvrirait de lui-même à chaque pause).
 class MarkersPanel extends StatefulWidget {
   final AppController c;
   final String courseId;
@@ -25,6 +27,10 @@ class MarkersPanel extends StatefulWidget {
   @override
   State<MarkersPanel> createState() => _MarkersPanelState();
 }
+
+/// Plateforme tactile (clavier logiciel) : pas d'ouverture automatique de la saisie.
+bool get _touchPlatform =>
+    defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
 
 /// Identifiant de saisie d'un nouveau repère (aucun repère réel n'a un id vide).
 const String _kNew = '';
@@ -92,7 +98,7 @@ class _MarkersPanelState extends State<MarkersPanel> {
 
   /// Ouvre le premier repère en saisie (ou un nouveau s'il n'y en a pas), une fois par mise en avant.
   void _autoOpen() {
-    if (!mounted || !widget.emphasize || _autoOpened || _editingId != null) return;
+    if (!mounted || !widget.emphasize || _autoOpened || _editingId != null || _touchPlatform) return;
     _autoOpened = true;
     final notes = _notes;
     _startEdit(notes.isEmpty ? _kNew : notes.first.id);

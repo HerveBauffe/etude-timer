@@ -12,14 +12,18 @@ List<PlanItem> plansOn(AppData d, String date, {Set<String>? courseIds}) {
 }
 
 /// Révisions à faire aujourd'hui ou demain (non faites), triées par date puis par titre.
+/// Les cours d'une UE archivée sont écartés.
 List<PlanItem> suggestedRevisions(AppData d, DateTime now, {Set<String>? courseIds}) {
   final today = dateKey(now);
   final tomorrow = dateKey(DateTime(now.year, now.month, now.day + 1));
+  final archivedUes = {for (final u in d.ues) if (u.archived) u.id};
+  final archivedCourses = {for (final c in d.courses) if (archivedUes.contains(c.ueId)) c.id};
   final l = d.plans
       .where((p) =>
           !p.isExam &&
           !p.done &&
           (p.date == today || p.date == tomorrow) &&
+          !archivedCourses.contains(p.courseId) &&
           (courseIds == null || courseIds.contains(p.courseId)))
       .toList();
   l.sort((a, b) {
