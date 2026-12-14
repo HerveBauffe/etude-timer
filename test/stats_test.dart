@@ -147,4 +147,22 @@ void main() {
       expect(weeklyAverages(const []), isEmpty);
     });
   });
+
+  group('dailyTotalsForCourse', () {
+    test('une ligne par jour, somme des morceaux, récent d\'abord, pauses ignorées', () {
+      final d = AppData(
+        sessions: [
+          s('2026-10-01', 25),
+          s('2026-10-01', 75),
+          s('2026-10-03', 10),
+          s('2026-10-02', 99, kind: SessionKind.brk),
+          s('2026-10-04', 5, course: 'c2'),
+          s('2026-10-05', 0),
+        ],
+      );
+      final r = dailyTotalsForCourse(d, 'c1');
+      expect(r.map((e) => e.date).toList(), equals(['2026-10-03', '2026-10-01']));
+      expect(r.map((e) => e.seconds).toList(), equals([600, 6000]));
+    });
+  });
 }

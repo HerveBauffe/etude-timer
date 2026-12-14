@@ -342,6 +342,24 @@ class DataStore {
     _touch();
   }
 
+  /// Fixe le total de travail d'un cours pour un jour : les séances de ce jour
+  /// sont supprimées (tombstones) puis remplacées par une seule séance manuelle.
+  /// À 0 s, le jour disparaît sans laisser de séance vide. Un seul `_touch()`.
+  void setDayTotal(String courseId, String date, int seconds) {
+    final old = data.sessions.where((s) => s.courseId == courseId && s.kind == SessionKind.work && s.date == date).toList();
+    for (final s in old) {
+      data.sessions.remove(s);
+      _tomb(s.id);
+    }
+    if (seconds > 0) {
+      addManualTime(courseId: courseId, seconds: seconds, date: date); // touche
+    } else {
+      _touch();
+    }
+  }
+
+  void deleteDay(String courseId, String date) => setDayTotal(courseId, date, 0);
+
   /// Corrige la durée et/ou la date d'une séance existante.
   void updateSessionTime(String id, {int? seconds, String? date}) => _edit(data.sessions, id, (s, _) {
     if (seconds != null && seconds >= 0) s.seconds = seconds;

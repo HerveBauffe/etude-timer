@@ -1,6 +1,6 @@
 Application Vibe-coded.
 
-# Étude Timer (Flutter edition, v2.4.0)
+# Étude Timer (Flutter edition, v2.5.0)
 
 App for Windows/Linux **and Android** (phone and tablet) that tracks study time per course, with two timer methods
 (Pomodoro, Flow Zone), statistics (heatmap, graphs, weekly/monthly summary, exam-cram periods) and
@@ -58,8 +58,8 @@ of 1.1.0 are kept; existing `data.json` files are read as-is.
   an empty text deletes it), tick ✓ when that part is finished (it disappears), and add one with
   "+ repère" (also in the ⋯ menu, with or without a timer). Markers are not study sessions and never
   appear in the history.
-- **Manual time**: "Temps" button to add duration + date after the fact; ✎ on any history entry to fix
-  its duration/date.
+- **Manual time**: "Temps" button to add duration + date after the fact; the history shows one row per
+  day (the day's total, e.g. 25 + 75 min → 100 min); ✎ fixes that day's total (the date stays), 🗑 deletes the day.
 - **Statistics**: today/week/month cards, yearly heatmap, minutes-per-day line chart (30/90/365 days),
   monthly total with ISO-week breakdown, per-course filter, and **study time per course** (all time /
   this month / this week). Only work time counts. Everything follows the quadrimester filter. A timed block that crosses midnight counts on each day for its part.
@@ -266,7 +266,7 @@ flutter test
 
 They cover the store, sync/merge (two simulated machines with an
 in-memory server, plans included), the WebDAV client (against a local fake server), Pomodoro/Flow state
-machines (fake clock), statistics (including per-course totals), blocus, the quadrimester filter, the planning calendar, the single-instance lock, the background-session logic (notification plan, alarms, restore, headless Pause/Resume) (about 290 tests).
+machines (fake clock), statistics (including per-course totals), blocus, the quadrimester filter, the planning calendar, the single-instance lock, the background-session logic (notification plan, alarms, restore, headless Pause/Resume) (about 415 tests).
 
 ## Project layout
 

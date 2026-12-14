@@ -154,6 +154,7 @@ Future<DurationResult?> promptDuration(
   int initialMinutes = 30,
   String? initialDate,
   String confirmLabel = 'Ajouter',
+  bool lockDate = false,
 }) {
   return showDialog<DurationResult>(
     context: context,
@@ -163,6 +164,7 @@ Future<DurationResult?> promptDuration(
       initialMinutes: initialMinutes,
       initialDate: initialDate ?? dateKey(DateTime.now()),
       confirmLabel: confirmLabel,
+      lockDate: lockDate,
     ),
   );
 }
@@ -173,12 +175,14 @@ class _DurationDialog extends StatefulWidget {
   final int initialMinutes;
   final String initialDate;
   final String confirmLabel;
+  final bool lockDate;
   const _DurationDialog({
     required this.title,
     required this.message,
     required this.initialMinutes,
     required this.initialDate,
     required this.confirmLabel,
+    this.lockDate = false,
   });
 
   @override
@@ -240,7 +244,7 @@ class _DurationDialogState extends State<_DurationDialog> {
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
-              onPressed: _pickDate,
+              onPressed: widget.lockDate ? null : _pickDate,
               icon: const Icon(Icons.calendar_today_outlined, size: 18),
               label: Text('Date : ${formatDateFr(_date)}'),
             ),

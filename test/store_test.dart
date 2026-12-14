@@ -407,4 +407,43 @@ void main() {
       expect(p.bootstrapDir, equals('${root.path}/EtudeTimerData'));
     });
   });
+
+  group('total par jour', () {
+    test('setDayTotal remplace les séances du jour par une seule', () {
+      final ue = store.addUE('UE');
+      final c = store.addCourse('Cours', ue.id);
+      final o = store.addCourse('Autre', ue.id);
+      final a = store.addManualTime(courseId: c.id, seconds: 1500, date: '2026-10-01');
+      final b = store.addManualTime(courseId: c.id, seconds: 4500, date: '2026-10-01');
+      final other = store.addManualTime(courseId: c.id, seconds: 600, date: '2026-10-02');
+      final foreign = store.addManualTime(courseId: o.id, seconds: 600, date: '2026-10-01');
+      store.setDayTotal(c.id, '2026-10-01', 5400);
+      final day = store.data.sessions.where((s) => s.courseId == c.id && s.date == '2026-10-01').toList();
+      expect(day, hasLength(1));
+      expect(day.single.seconds, equals(5400));
+      expect(store.data.tombstones.containsKey(a.id), isTrue);
+      expect(store.data.tombstones.containsKey(b.id), isTrue);
+      expect(store.data.sessions.any((s) => s.id == other.id), isTrue);
+      expect(store.data.sessions.any((s) => s.id == foreign.id), isTrue);
+    });
+
+    test('setDayTotal à 0 supprime le jour sans séance vide', () {
+      final ue = store.addUE('UE');
+      final c = store.addCourse('Cours', ue.id);
+      store.addManualTime(courseId: c.id, seconds: 1500, date: '2026-10-01');
+      store.addManualTime(courseId: c.id, seconds: 600, date: '2026-10-02');
+      store.setDayTotal(c.id, '2026-10-01', 0);
+      expect(store.data.sessions.where((s) => s.date == '2026-10-01'), isEmpty);
+      expect(store.data.sessions.where((s) => s.seconds == 0), isEmpty);
+      expect(store.data.sessions, hasLength(1));
+    });
+
+    test('deleteDay supprime les séances du jour', () {
+      final ue = store.addUE('UE');
+      final c = store.addCourse('Cours', ue.id);
+      store.addManualTime(courseId: c.id, seconds: 1500, date: '2026-10-01');
+      store.deleteDay(c.id, '2026-10-01');
+      expect(store.data.sessions, isEmpty);
+    });
+  });
 }

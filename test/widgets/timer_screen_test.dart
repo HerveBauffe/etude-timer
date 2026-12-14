@@ -104,7 +104,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Historique'));
     await t.pumpAndSettle();
-    expect(find.byTooltip('Corriger la durée'), findsOneWidget);
+    expect(find.byTooltip('Corriger le total du jour'), findsOneWidget);
     await _end(t, c);
   });
 

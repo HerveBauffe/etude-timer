@@ -13,6 +13,25 @@ List<Session> workSessions(AppData data, {String? courseId, Set<String>? courseI
         (courseIds == null || courseIds.contains(s.courseId)))
     .toList();
 
+/// Total de travail d'un cours pour un jour (AAAA-MM-JJ).
+class DayTotal {
+  final String date;
+  final int seconds;
+  const DayTotal(this.date, this.seconds);
+}
+
+/// Totaux par jour d'un cours (séances de travail uniquement), du plus récent
+/// au plus ancien ; les jours à 0 s sont omis.
+List<DayTotal> dailyTotalsForCourse(AppData d, String courseId) {
+  final secs = <String, int>{};
+  for (final s in workSessions(d, courseId: courseId)) {
+    secs[s.date] = (secs[s.date] ?? 0) + s.seconds;
+  }
+  final out = [for (final e in secs.entries) if (e.value > 0) DayTotal(e.key, e.value)];
+  out.sort((a, b) => b.date.compareTo(a.date));
+  return out;
+}
+
 int sumSeconds(Iterable<Session> sessions, String fromKey, String toKey) {
   var total = 0;
   for (final s in sessions) {

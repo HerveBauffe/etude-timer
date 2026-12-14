@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/flow.dart';
 import '../../core/formatting.dart';
+import '../../core/stats.dart';
 import '../../core/models.dart';
 import '../../core/planning.dart';
 import '../../core/pomodoro.dart';
@@ -671,7 +672,7 @@ class _FlowReview extends StatelessWidget {
 
 // ───────────────────────── Historique ─────────────────────────
 
-/// Feuille « Historique » : séances de travail du cours, avec correction (✎) et suppression.
+/// Feuille « Historique » : une ligne par jour (total du cours), avec correction (✎) et suppression.
 Future<void> _showHistory(BuildContext context, AppController c, String courseId) {
   return showModalBottomSheet<void>(
     context: context,
@@ -693,35 +694,36 @@ class _History extends StatelessWidget {
   final String courseId;
   const _History({required this.c, required this.courseId});
 
-  Future<void> _edit(BuildContext context, Session s) async {
-    final initial = (s.seconds / 60).round().clamp(1, 24 * 60);
+  Future<void> _edit(BuildContext context, DayTotal d) async {
+    final initial = (d.seconds / 60).round().clamp(1, 24 * 60);
     final r = await promptDuration(
       context,
-      title: 'Corriger cette durée',
+      title: 'Corriger le total du jour',
       initialMinutes: initial,
-      initialDate: s.date,
+      initialDate: d.date,
       confirmLabel: 'Mettre à jour',
+      lockDate: true,
     );
     if (r == null) return;
-    // Durée inchangée : on garde les secondes exactes, seule la date bouge.
-    c.store.updateSessionTime(s.id, seconds: r.minutes == initial ? s.seconds : r.minutes * 60, date: r.date);
+    // Total inchangé : on garde les secondes exactes.
+    c.store.setDayTotal(courseId, d.date, r.minutes == initial ? d.seconds : r.minutes * 60);
   }
 
-  Future<void> _delete(BuildContext context, Session s) async {
+  Future<void> _delete(BuildContext context, DayTotal d) async {
     final ok = await confirmDialog(
       context,
-      title: 'Supprimer cet élément ?',
-      message: 'Cette action est définitive.',
+      title: 'Supprimer ce jour ?',
+      message: 'Tout le temps de ce jour pour ce cours sera supprimé. Cette action est définitive.',
       confirmLabel: 'Supprimer',
       danger: true,
     );
-    if (ok) c.store.deleteSession(s.id);
+    if (ok) c.store.deleteDay(courseId, d.date);
   }
 
   @override
   Widget build(BuildContext context) {
     final g = GaletColors.of(context);
-    final items = c.store.sessionsForCourse(courseId);
+    final items = dailyTotalsForCourse(c.store.data, courseId);
     final name = c.store.courseById(courseId)?.name ?? '';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -743,28 +745,26 @@ class _History extends StatelessWidget {
     );
   }
 
-  Widget _row(BuildContext context, Session s, GaletColors g) {
-    final kindLabel = s.mode == 'flow' ? 'Flow' : (s.mode == null ? 'Temps ajouté' : 'Travail');
+  Widget _row(BuildContext context, DayTotal d, GaletColors g) {
     return ListTile(
       leading: Icon(Icons.timer_outlined, color: g.muted),
-      title: Text('$kindLabel · ${relativeDate(s.end)}'),
+      title: Text(relativeDate('${d.date}T12:00:00')),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (s.seconds > 0)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: Text(formatHMS(s.seconds), style: const TextStyle(fontFeatures: tabularFigures)),
-            ),
-          IconButton(
-            tooltip: 'Corriger la durée',
-            icon: const Icon(Icons.edit_outlined, size: 20),
-            onPressed: () => _edit(context, s),
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: Text(formatMinutesLabel(d.seconds), style: const TextStyle(fontFeatures: tabularFigures)),
           ),
           IconButton(
-            tooltip: 'Supprimer',
+            tooltip: 'Corriger le total du jour',
+            icon: const Icon(Icons.edit_outlined, size: 20),
+            onPressed: () => _edit(context, d),
+          ),
+          IconButton(
+            tooltip: 'Supprimer ce jour',
             icon: const Icon(Icons.close, size: 20),
-            onPressed: () => _delete(context, s),
+            onPressed: () => _delete(context, d),
           ),
         ],
       ),
