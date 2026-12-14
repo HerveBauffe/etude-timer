@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'day_split.dart';
 import 'exam_import.dart';
 import 'merge.dart';
 import 'models.dart';
@@ -279,6 +280,7 @@ class DataStore {
   // ───────────── Séances ─────────────
 
   /// Enregistre un bloc de travail (ou une note libre avec `kind: note`).
+  /// Renvoie la dernière séance créée (un bloc peut être découpé à minuit).
   Session addSession({
     required String courseId,
     String? mode,
@@ -292,22 +294,30 @@ class DataStore {
     final secs = kind == SessionKind.note
         ? 0
         : (seconds ?? end.difference(start).inSeconds).clamp(0, 1 << 31);
-    final s = Session(
-      id: newId(),
-      courseId: courseId,
-      mode: mode,
-      kind: kind,
-      start: isoUtc(start),
-      end: isoUtc(end),
-      seconds: secs,
-      completed: completed,
-      date: dateKey(start),
-      note: note.trim(),
-      updatedAt: _stamp(),
-    );
-    data.sessions.add(s);
+    // Un bloc de travail minuté qui franchit minuit compte sur chaque jour.
+    // Le temps manuel (mode == null) et les notes ne sont jamais découpés.
+    final pieces = kind == SessionKind.work && mode != null
+        ? splitAtMidnight(start, end, secs)
+        : [DayPiece(start, end, secs)];
+    late Session last;
+    for (final p in pieces) {
+      last = Session(
+        id: newId(),
+        courseId: courseId,
+        mode: mode,
+        kind: kind,
+        start: isoUtc(p.start),
+        end: isoUtc(p.end),
+        seconds: p.seconds,
+        completed: completed,
+        date: dateKey(p.start),
+        note: note.trim(),
+        updatedAt: _stamp(),
+      );
+      data.sessions.add(last);
+    }
     _touch();
-    return s;
+    return last;
   }
 
   /// Temps ajouté à la main (oubli de lancer le minuteur) : durée + date (AAAA-MM-JJ).

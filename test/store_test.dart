@@ -88,6 +88,21 @@ void main() {
       expect(s.seconds, equals(1500));
     });
 
+    test('un bloc Pomodoro qui franchit minuit est découpé en deux séances', () {
+      final start = DateTime(2026, 12, 14, 23);
+      final last = store.addSession(courseId: course.id, mode: 'pomodoro', start: start, end: DateTime(2026, 12, 15, 0, 10), seconds: 4200);
+      final ss = store.data.sessions;
+      expect(ss.map((s) => s.date), ['2026-12-14', '2026-12-15']);
+      expect(ss.map((s) => s.seconds), [3600, 600]);
+      expect(last.id, ss.last.id);
+    });
+
+    test('le temps manuel long n\'est jamais découpé', () {
+      store.addManualTime(courseId: course.id, seconds: 15 * 3600, date: '2026-12-14');
+      expect(store.data.sessions.length, 1);
+      expect(store.data.sessions.single.seconds, 15 * 3600);
+    });
+
     test('temps manuel, correction de durée et de date', () {
       final s = store.addManualTime(courseId: course.id, seconds: 1800, date: '2026-10-10');
       expect(s.date, equals('2026-10-10'));

@@ -51,7 +51,7 @@ of 1.1.0 are kept; existing `data.json` files are read as-is.
   its duration/date.
 - **Statistics**: today/week/month cards, yearly heatmap, minutes-per-day line chart (30/90/365 days),
   monthly total with ISO-week breakdown, per-course filter, and **study time per course** (all time /
-  this month / this week). Only work time counts. Everything follows the quadrimester filter.
+  this month / this week). Only work time counts. Everything follows the quadrimester filter. A timed block that crosses midnight counts on each day for its part.
 - **Blocus (exam-cram periods)**: named date ranges; for the filtered course, one independent total per
   blocus next to the total over the whole period. Several blocus can coexist; deleting one never deletes
   study time.
