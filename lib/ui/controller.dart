@@ -43,6 +43,9 @@ class AppController extends ChangeNotifier {
   final AlertService alerts;
   final WindowService window;
 
+  /// Version de l'appli (`version` de pubspec.yaml, lue dans le build) ; vide si inconnue.
+  final String appVersion;
+
   /// Autorisations de la notification du chrono (Android) ; null ailleurs.
   final SessionPermissions? sessionPermissions;
 
@@ -104,6 +107,7 @@ class AppController extends ChangeNotifier {
     required this.device,
     required this.alerts,
     required this.window,
+    this.appVersion = '',
     SessionBackend? sessionBackend,
     SessionStore? sessionStore,
     this.sessionPermissions,
@@ -115,12 +119,12 @@ class AppController extends ChangeNotifier {
         : 'Notification du chrono indisponible : $sessionInitError (relance le build avec scripts/build_android).';
     pomodoro = PomodoroEngine(
       settings: () => store.data.settings,
-      onWorkLogged: _logPomodoroWork,
+      onWorkLogged: _logWork,
       onEvent: _onPomodoroEvent,
     );
     flow = FlowEngine(
       settings: () => store.data.settings,
-      onWorkLogged: _logFlowWork,
+      onWorkLogged: _logWork,
       onBreakEnded: _onFlowBreakEnded,
     );
     sync = SyncService(store, device, () => WebDavClient(device.webdav));
@@ -600,11 +604,7 @@ class AppController extends ChangeNotifier {
     _notifySafe();
   }
 
-  void _logPomodoroWork(WorkLog l) {
-    store.addSession(courseId: l.courseId, mode: l.mode, start: l.start, end: l.end, seconds: l.seconds);
-  }
-
-  void _logFlowWork(WorkLog l) {
+  void _logWork(WorkLog l) {
     store.addSession(courseId: l.courseId, mode: l.mode, start: l.start, end: l.end, seconds: l.seconds);
   }
 

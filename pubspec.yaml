@@ -7,9 +7,9 @@ environment:
   sdk: ">=3.10.0 <4.0.0"
   flutter: ">=3.38.1"
 
-# Volontairement minimal : quatre plugins seulement (fenêtre, sélecteur de dossier, dossier privé mobile, notifications Android).
-# Tout le reste (stockage JSON, WebDAV, minuteurs, stats, graphiques) est du Dart pur,
-# pour garder l'exécutable le plus léger possible.
+# Paquets permis s'ils sont bien maintenus et légers. Plugins natifs : fenêtre, sélecteur de dossier,
+# dossier privé mobile, notifications Android, version de l'appli (package_info_plus). Dart pur : timezone et rrule (horaire ECAM).
+# Restent écrits à la main : stockage JSON, client WebDAV, minuteurs, graphiques, textes français.
 dependencies:
   flutter:
     sdk: flutter
@@ -21,6 +21,7 @@ dependencies:
   flutter_local_notifications: ^22.3.3
   timezone: ^0.11.0
   rrule: ^0.2.18
+  package_info_plus: ^10.2.2
 
 dev_dependencies:
   flutter_test:

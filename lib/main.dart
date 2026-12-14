@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'core/data_store.dart';
@@ -64,7 +65,14 @@ Future<void> main() async {
     }
   }
 
+  // Version de l'appli lue dans le build (elle vient de pubspec.yaml) : jamais recopiée à la main.
+  String version = '';
+  try {
+    version = (await PackageInfo.fromPlatform()).version;
+  } catch (_) {}
+
   final controller = AppController(
+    appVersion: version,
     paths: paths,
     store: store,
     device: device,

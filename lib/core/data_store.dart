@@ -172,9 +172,9 @@ class DataStore {
 
   // ───────────── Dossiers ─────────────
 
-  Folder addFolder(String name, {String? parentId, String type = 'custom'}) {
+  Folder addFolder(String name, {String? parentId}) {
     final t = _stamp();
-    final f = Folder(id: newId(), name: name.trim(), parentId: parentId, type: type, createdAt: t, updatedAt: t);
+    final f = Folder(id: newId(), name: name.trim(), parentId: parentId, createdAt: t, updatedAt: t);
     data.folders.add(f);
     _touch();
     return f;
@@ -286,16 +286,14 @@ class DataStore {
   Session addSession({
     required String courseId,
     String? mode,
-    SessionKind kind = SessionKind.work,
     required DateTime start,
     required DateTime end,
     int? seconds,
-    bool completed = true,
   }) {
     final secs = (seconds ?? end.difference(start).inSeconds).clamp(0, 1 << 31);
     // Un bloc de travail minuté qui franchit minuit compte sur chaque jour.
     // Le temps manuel (mode == null) n'est jamais découpé.
-    final pieces = kind == SessionKind.work && mode != null
+    final pieces = mode != null
         ? splitAtMidnight(start, end, secs)
         : [DayPiece(start, end, secs)];
     late Session last;
@@ -304,11 +302,9 @@ class DataStore {
         id: newId(),
         courseId: courseId,
         mode: mode,
-        kind: kind,
         start: isoUtc(p.start),
         end: isoUtc(p.end),
         seconds: p.seconds,
-        completed: completed,
         date: dateKey(p.start),
         updatedAt: _stamp(),
       );
@@ -329,17 +325,10 @@ class DataStore {
     return addSession(
       courseId: courseId,
       mode: null,
-      kind: SessionKind.work,
       start: start,
       end: start.add(Duration(seconds: seconds)),
       seconds: seconds,
     );
-  }
-
-  void deleteSession(String id) {
-    data.sessions.removeWhere((s) => s.id == id);
-    _tomb(id);
-    _touch();
   }
 
   /// Fixe le total de travail d'un cours pour un jour : les séances de ce jour
@@ -362,23 +351,6 @@ class DataStore {
 
   void deleteDay(String courseId, String date) => setDayTotal(courseId, date, 0);
 
-  /// Corrige la durée et/ou la date d'une séance existante.
-  void updateSessionTime(String id, {int? seconds, String? date}) => _edit(data.sessions, id, (s, _) {
-    if (seconds != null && seconds >= 0) s.seconds = seconds;
-    // On ne ré-ancre à midi que si la date change réellement : corriger
-    // seulement la durée garde l'heure de début d'origine.
-    final d = date == null ? null : parseDateKey(date);
-    final oldStart = DateTime.tryParse(s.start)?.toLocal();
-    DateTime anchor;
-    if (d != null && (date != s.date || oldStart == null)) {
-      s.date = date!;
-      anchor = DateTime(d.year, d.month, d.day, 12);
-    } else {
-      anchor = oldStart ?? now();
-    }
-    s.start = isoUtc(anchor);
-    s.end = isoUtc(anchor.add(Duration(seconds: s.seconds)));
-  });
 
   // ───────────── Blocus ─────────────
 
@@ -584,13 +556,6 @@ class DataStore {
       if (u.id == id) return u;
     }
     return null;
-  }
-
-  /// Séances de travail d'un cours, de la plus récente à la plus ancienne.
-  List<Session> sessionsForCourse(String courseId) {
-    final l = data.sessions.where((s) => s.courseId == courseId && s.kind == SessionKind.work).toList();
-    l.sort((a, b) => compareIso(b.end, a.end));
-    return l;
   }
 
   /// Repères ouverts d'un cours, du plus ancien au plus récent.

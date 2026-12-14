@@ -103,34 +103,6 @@ void main() {
       expect(store.data.sessions.single.seconds, 15 * 3600);
     });
 
-    test('temps manuel, correction de durée et de date', () {
-      final s = store.addManualTime(courseId: course.id, seconds: 1800, date: '2026-10-10');
-      expect(s.date, equals('2026-10-10'));
-      expect(s.mode, isNull);
-      store.updateSessionTime(s.id, seconds: 3600, date: '2026-10-11');
-      final u = store.data.sessions.single;
-      expect(u.seconds, equals(3600));
-      expect(u.date, equals('2026-10-11'));
-      expect(DateTime.parse(u.end).difference(DateTime.parse(u.start)).inSeconds, equals(3600));
-    });
-
-    test('corriger la durée sans changer la date garde l\'heure de début', () {
-      final start = DateTime(2026, 10, 20, 9, 0);
-      final s = store.addSession(courseId: course.id, mode: 'pomodoro', start: start, end: start.add(const Duration(minutes: 25)));
-      store.updateSessionTime(s.id, seconds: 45 * 60, date: '2026-10-20');
-      var u = store.data.sessions.single;
-      expect(DateTime.parse(u.start).toLocal(), equals(start));
-      expect(DateTime.parse(u.end).toLocal(), equals(DateTime(2026, 10, 20, 9, 45)));
-      expect(u.date, equals('2026-10-20'));
-      expect(u.seconds, equals(45 * 60));
-      // Date différente : ré-ancrage à midi sur la nouvelle date.
-      store.updateSessionTime(s.id, seconds: 45 * 60, date: '2026-10-21');
-      u = store.data.sessions.single;
-      expect(DateTime.parse(u.start).toLocal(), equals(DateTime(2026, 10, 21, 12)));
-      expect(DateTime.parse(u.end).toLocal(), equals(DateTime(2026, 10, 21, 12, 45)));
-      expect(u.date, equals('2026-10-21'));
-    });
-
     test('repère : aucune séance créée, le plus récent est le dernier des repères ouverts', () {
       store.addNote(course.id, '  page 12  ');
       expect(store.data.sessions, isEmpty);
@@ -140,9 +112,9 @@ void main() {
       expect(store.openNotesFor(course.id).last.text, equals('page 20'));
     });
 
-    test('supprimer une séance', () {
+    test('supprimer un jour', () {
       final s = store.addManualTime(courseId: course.id, seconds: 60, date: '2026-10-10');
-      store.deleteSession(s.id);
+      store.deleteDay(course.id, '2026-10-10');
       expect(store.data.sessions, isEmpty);
       expect(store.data.tombstones.containsKey(s.id), isTrue);
     });
@@ -331,7 +303,7 @@ void main() {
       final a = DataStore(AppPaths.at(dev.dir.path), now: clock.call)..load();
       final b = DataStore(AppPaths.at(dev.dir.path), now: clock.call)..load();
       clock.advance(minutes: 1);
-      a.deleteSession(s.id);
+      a.deleteDay(c.id, '2026-10-20');
       clock.advance(minutes: 1);
       b.addUE('Autre UE');
       expect(b.data.sessions, isEmpty);

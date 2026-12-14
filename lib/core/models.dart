@@ -150,7 +150,6 @@ String _kindTo(SessionKind k) => switch (k) {
 /// Une séance : bloc de travail.
 /// Les pauses ne sont jamais enregistrées, mais l'ancien format pouvait en contenir :
 /// elles sont conservées à la lecture et ignorées par les statistiques.
-/// Les notes (format 3 : `kind: note` ou champ `note`) sont devenues des [Note] : voir [AppData.fromJson].
 class Session extends Entity {
   @override
   final String id;
@@ -535,60 +534,21 @@ class AppData {
         if (k is String && v is String) tomb[k] = v;
       });
     }
-    final (sessions, notes) = _migrateNotes(j['sessions'], j['notes']);
     return AppData(
       version: _int(j['version'], currentVersion),
       updatedAt: _strN(j['updatedAt']) ?? epochIso,
       folders: _list(j['folders'], Folder.fromJson).where((e) => e.id.isNotEmpty).toList(),
       ues: _list(j['ues'], UE.fromJson).where((e) => e.id.isNotEmpty).toList(),
       courses: _list(j['courses'], Course.fromJson).where((e) => e.id.isNotEmpty).toList(),
-      sessions: sessions,
+      sessions: _list(j['sessions'], Session.fromJson).where((e) => e.id.isNotEmpty).toList(),
       blocus: _list(j['blocus'], Blocus.fromJson).where((e) => e.id.isNotEmpty).toList(),
       plans: _list(j['plans'], PlanItem.fromJson).where((e) => e.id.isNotEmpty).toList(),
-      notes: notes,
+      notes: _list(j['notes'], Note.fromJson).where((e) => e.id.isNotEmpty).toList(),
       timetableLinks: _list(j['timetableLinks'], TimetableLink.fromJson).where((e) => e.id.isNotEmpty).toList(),
       tombstones: tomb,
       settings: Settings.fromJson(rawSettings),
       settingsUpdatedAt: _strN(j['settingsUpdatedAt']) ?? _strN(j['updatedAt']) ?? epochIso,
     );
-  }
-
-  /// Migration des notes du format 3, appliquée à chaque lecture (donc aussi aux données v3 reçues
-  /// par synchronisation) ; idempotente. Une séance `kind: note` devient un [Note] d'id `note-<id séance>`
-  /// et disparaît des séances (sans pierre tombale) ; une séance de travail avec une note devient un
-  /// [Note] et garde son temps. Par cours, seul le plus récent des repères ainsi créés reste ouvert.
-  /// Un id déjà présent dans `notes` n'est jamais écrasé (il a pu être coché ou modifié depuis).
-  static (List<Session>, List<Note>) _migrateNotes(Object? rawSessions, Object? rawNotes) {
-    final notes = _list(rawNotes, Note.fromJson).where((e) => e.id.isNotEmpty).toList();
-    final known = notes.map((n) => n.id).toSet();
-    final sessions = <Session>[];
-    final migrated = <Note>[];
-    if (rawSessions is List) {
-      for (final e in rawSessions) {
-        if (e is! Map) continue;
-        final j = e.cast<String, Object?>();
-        final s = Session.fromJson(j);
-        if (s.id.isEmpty) continue;
-        final isNote = _str(j['kind']) == 'note';
-        final text = noteLine(_str(j['note']));
-        if (!isNote) sessions.add(s);
-        final id = 'note-${s.id}';
-        if (text.isEmpty || known.contains(id)) continue;
-        known.add(id);
-        migrated.add(Note(id: id, courseId: s.courseId, text: text, createdAt: s.end, updatedAt: s.updatedAt));
-      }
-    }
-    // Par cours, le plus récent (puis le plus grand id, pour un résultat déterministe) reste ouvert.
-    final newest = <String, Note>{};
-    for (final n in migrated) {
-      final cur = newest[n.courseId];
-      final c = cur == null ? 1 : compareIso(n.createdAt, cur.createdAt);
-      if (c > 0 || (c == 0 && n.id.compareTo(cur!.id) > 0)) newest[n.courseId] = n;
-    }
-    for (final n in migrated) {
-      n.done = !identical(newest[n.courseId], n);
-    }
-    return (sessions, [...notes, ...migrated]);
   }
 
   /// JSON "canonique" : tri stable par id pour que deux jeux identiques produisent

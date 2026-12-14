@@ -25,7 +25,6 @@ class ExamImportPlan {
   bool get isEmpty => create.isEmpty && update.isEmpty && delete.isEmpty;
 }
 
-String _two(int n) => n.toString().padLeft(2, '0');
 
 ExamImportPlan planExamImport(AppData d, Timetable t, {required DateTime now, required bool fresh}) {
   final today = dateKey(now);
@@ -59,7 +58,7 @@ ExamImportPlan planExamImport(AppData d, Timetable t, {required DateTime now, re
       title: x.kind == null ? name : '$name (${x.kind})',
       courseId: course,
       date: date,
-      time: '${_two(local.hour)}:${_two(local.minute)}',
+      time: '${pad2(local.hour)}:${pad2(local.minute)}',
       importKey: '${x.code}|$date',
       feedFetchedAt: t.fetchedAt,
     );

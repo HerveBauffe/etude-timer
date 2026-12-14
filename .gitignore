@@ -14,3 +14,6 @@ build/
 EtudeTimerData/
 dist/
 .superpowers/
+
+# Généré par scripts/build_windows.ps1 (version de pubspec.yaml)
+installer/version.iss

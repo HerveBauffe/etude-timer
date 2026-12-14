@@ -61,13 +61,14 @@ class _NoWindow extends WindowService {
 /// À libérer avec `dispose()` en fin de test (le minuteur périodique est alors arrêté).
 /// Avec [sessionStore], la séance est sauvegardée (sans notification : [NoopSessionBackend]).
 AppController buildTestController(Device d,
-        {Future<String> Function(String url)? downloadIcs, SessionStore? sessionStore}) =>
+        {Future<String> Function(String url)? downloadIcs, SessionStore? sessionStore, String appVersion = ''}) =>
     AppController(
       paths: d.paths,
       store: d.store,
       device: d.config,
       alerts: _SilentAlerts(),
       window: _NoWindow(),
+      appVersion: appVersion,
       downloadIcs: downloadIcs,
       sessionBackend: sessionStore == null ? null : const NoopSessionBackend(),
       sessionStore: sessionStore,

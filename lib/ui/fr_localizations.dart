@@ -2,6 +2,9 @@ import 'package:flutter/cupertino.dart' show CupertinoLocalizations, DefaultCupe
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../core/formatting.dart';
+import '../core/util.dart' show pad2;
+
 /// Textes Material en français (sélecteur de date, boutons, info-bulles…).
 ///
 /// On évite volontairement le paquet `flutter_localizations` : il embarque les traductions de
@@ -11,31 +14,21 @@ class FrMaterialLocalizations extends DefaultMaterialLocalizations {
 
   static const LocalizationsDelegate<MaterialLocalizations> delegate = _FrDelegate();
 
-  static const _months = [
-    'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-    'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
-  ];
-  static const _shortMonths = [
-    'janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin',
-    'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.',
-  ];
   static const _weekdays = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
   static const _shortWeekdays = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
 
-  static String _two(int n) => n.toString().padLeft(2, '0');
-
   @override
-  String formatCompactDate(DateTime d) => '${_two(d.day)}/${_two(d.month)}/${d.year}';
+  String formatCompactDate(DateTime d) => '${pad2(d.day)}/${pad2(d.month)}/${d.year}';
   @override
-  String formatShortDate(DateTime d) => '${d.day} ${_shortMonths[d.month - 1]} ${d.year}';
+  String formatShortDate(DateTime d) => '${d.day} ${monthsFrShort[d.month - 1]} ${d.year}';
   @override
-  String formatMediumDate(DateTime d) => '${_shortWeekdays[d.weekday - 1]} ${d.day} ${_shortMonths[d.month - 1]}';
+  String formatMediumDate(DateTime d) => '${_shortWeekdays[d.weekday - 1]} ${d.day} ${monthsFrShort[d.month - 1]}';
   @override
-  String formatFullDate(DateTime d) => '${_weekdays[d.weekday - 1]} ${d.day} ${_months[d.month - 1]} ${d.year}';
+  String formatFullDate(DateTime d) => '${_weekdays[d.weekday - 1]} ${d.day} ${monthsFr[d.month - 1]} ${d.year}';
   @override
-  String formatMonthYear(DateTime d) => '${_months[d.month - 1]} ${d.year}';
+  String formatMonthYear(DateTime d) => '${monthsFr[d.month - 1]} ${d.year}';
   @override
-  String formatShortMonthDay(DateTime d) => '${d.day} ${_shortMonths[d.month - 1]}';
+  String formatShortMonthDay(DateTime d) => '${d.day} ${monthsFrShort[d.month - 1]}';
 
   @override
   DateTime? parseCompactDate(String? s) {

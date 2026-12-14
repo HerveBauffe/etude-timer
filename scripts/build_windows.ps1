@@ -3,6 +3,12 @@
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 
+# Version de l'installeur : celle de pubspec.yaml (« 2.5.0+1 » → 2.5.0), jamais recopiée à la main.
+$m = Select-String -Path 'pubspec.yaml' -Pattern '^version:\s*([0-9]+\.[0-9]+\.[0-9]+)' | Select-Object -First 1
+if (-not $m) { Write-Error 'Version introuvable dans pubspec.yaml' }
+$version = $m.Matches[0].Groups[1].Value
+Set-Content -Path 'installer\version.iss' -Value "#define AppVersion `"$version`"" -Encoding ASCII
+
 flutter build windows --release --split-debug-info=build\debug-info
 
 $rel = 'build\windows\x64\runner\Release'

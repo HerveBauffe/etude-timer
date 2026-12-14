@@ -6,7 +6,34 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers.dart';
 
+Future<void> _pump(WidgetTester t, Widget home) => t.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.dark),
+      locale: const Locale('fr'),
+      supportedLocales: const [Locale('fr')],
+      localizationsDelegates: const [
+        FrMaterialLocalizations.delegate,
+        DefaultWidgetsLocalizations.delegate,
+        FrCupertinoDelegate(),
+      ],
+      home: Scaffold(body: home),
+    ));
+
 void main() {
+  testWidgets('la version affichée est celle du build (pubspec.yaml), absente si inconnue', (t) async {
+    t.view.physicalSize = const Size(1280, 3000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final c = buildTestController(Device.create(FakeClock()), appVersion: '9.8.7');
+    await _pump(t, SettingsScreen(c: c));
+    expect(find.text('Version 9.8.7'), findsOneWidget);
+    final unknown = buildTestController(Device.create(FakeClock()));
+    await _pump(t, SettingsScreen(c: unknown));
+    expect(find.textContaining('Version'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+    c.dispose();
+    unknown.dispose();
+  });
+
   testWidgets('les objectifs ont leur propre section, après Pomodoro et Flow Zone', (t) async {
     t.view.physicalSize = const Size(1280, 3000);
     t.view.devicePixelRatio = 1;

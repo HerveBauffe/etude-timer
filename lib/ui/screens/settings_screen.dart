@@ -9,8 +9,6 @@ import '../layout.dart';
 import '../widgets/dialogs.dart';
 import 'timetable_links_screen.dart';
 
-const String appVersion = '2.4.0';
-
 class SettingsScreen extends StatelessWidget {
   final AppController c;
   const SettingsScreen({super.key, required this.c});
@@ -29,7 +27,8 @@ class SettingsScreen extends StatelessWidget {
             children: [
               Text('Réglages', style: text.headlineSmall),
               const SizedBox(height: 4),
-              Text('Version $appVersion', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              if (c.appVersion.isNotEmpty)
+                Text('Version ${c.appVersion}', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
               _PomodoroSection(c: c),
               _FlowSection(c: c),
               _GoalsSection(c: c),

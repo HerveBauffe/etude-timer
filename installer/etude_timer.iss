@@ -1,9 +1,10 @@
 ; Script Inno Setup (https://jrsoftware.org/isinfo.php) — installeur Windows optionnel.
-; Prérequis : avoir lancé scripts\build_windows.ps1 (dossier build\windows\x64\runner\Release).
+; Prérequis : avoir lancé scripts\build_windows.ps1 (dossier build\windows\x64\runner\Release, et
+; version.iss, qu'il écrit à côté de ce fichier avec la version de pubspec.yaml).
 ; Les données restent dans %APPDATA%\etude-timer : elles survivent à une mise à jour ou une désinstallation.
 
 #define AppName "Étude Timer"
-#define AppVersion "2.4.0"
+#include "version.iss"
 #define AppExe "etude_timer.exe"
 
 [Setup]

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/formatting.dart';
 import '../../core/models.dart';
 import '../../core/util.dart';
 import '../theme.dart';
@@ -732,5 +731,3 @@ class _PlanDialogState extends State<_PlanDialog> {
   }
 }
 
-/// Formate une durée pour l'historique (ex. « 25 min »).
-String durationLabel(int seconds) => seconds <= 0 ? '' : formatMinutesLabel(seconds);

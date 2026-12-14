@@ -7,9 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
 
-/// Données au format 3 : deux notes libres et une séance Flow avec note, pour le cours A.
-Map<String, Object?> v3Json() => {
-      'version': 3,
+/// Jeu de départ : trois repères sur le cours A (seul le plus récent est ouvert), des séances
+/// sur A et B.
+Map<String, Object?> baseJson() => {
+      'version': 4,
       'updatedAt': '2026-10-10T00:00:00.000Z',
       'ues': [
         {'id': 'u1', 'name': 'UE', 'updatedAt': '2026-09-01T00:00:00.000Z'},
@@ -20,17 +21,6 @@ Map<String, Object?> v3Json() => {
       ],
       'sessions': [
         {
-          'id': 'n1',
-          'courseId': 'A',
-          'kind': 'note',
-          'start': '2026-10-01T08:00:00.000Z',
-          'end': '2026-10-01T08:00:00.000Z',
-          'seconds': 0,
-          'date': '2026-10-01',
-          'note': '  page 4  ',
-          'updatedAt': '2026-10-01T08:00:00.000Z',
-        },
-        {
           'id': 'f1',
           'courseId': 'A',
           'mode': 'flow',
@@ -39,19 +29,7 @@ Map<String, Object?> v3Json() => {
           'end': '2026-10-02T09:00:00.000Z',
           'seconds': 3600,
           'date': '2026-10-02',
-          'note': 'exercice 3\nlire le chapitre 2',
           'updatedAt': '2026-10-02T09:00:00.000Z',
-        },
-        {
-          'id': 'n2',
-          'courseId': 'A',
-          'kind': 'note',
-          'start': '2026-10-03T08:00:00.000Z',
-          'end': '2026-10-03T08:00:00.000Z',
-          'seconds': 0,
-          'date': '2026-10-03',
-          'note': 'page 20',
-          'updatedAt': '2026-10-03T08:00:00.000Z',
         },
         {
           'id': 'w2',
@@ -62,79 +40,38 @@ Map<String, Object?> v3Json() => {
           'end': '2026-10-02T08:25:00.000Z',
           'seconds': 1500,
           'date': '2026-10-02',
-          'note': '',
           'updatedAt': '2026-10-02T08:25:00.000Z',
         },
       ],
+      'notes': [
+        for (final (id, text, at, done) in [
+          ('note-n1', 'page 4', '2026-10-01T08:00:00.000Z', true),
+          ('note-f1', 'exercice 3', '2026-10-02T09:00:00.000Z', true),
+          ('note-n2', 'page 20', '2026-10-03T08:00:00.000Z', false),
+        ])
+          {'id': id, 'courseId': 'A', 'text': text, 'done': done, 'createdAt': at, 'updatedAt': at},
+      ],
     };
 
-AppData v3() => AppData.fromJson(jsonDecode(jsonEncode(v3Json())) as Map<String, Object?>);
+AppData base() => AppData.fromJson(jsonDecode(jsonEncode(baseJson())) as Map<String, Object?>);
 
 void main() {
   final now = DateTime(2026, 10, 20);
 
-  group('migration des notes (format 3 → 4)', () {
-    test('notes libres et note de séance → repères ; seul le plus récent reste ouvert', () {
-      final d = v3();
-      expect(d.notes.map((n) => n.id).toSet(), equals({'note-n1', 'note-f1', 'note-n2'}));
-      Note byId(String id) => d.notes.firstWhere((n) => n.id == id);
-      expect(byId('note-n1').text, equals('page 4'));
-      expect(byId('note-f1').text, equals('exercice 3 / lire le chapitre 2'));
-      expect(byId('note-n2').done, isFalse);
-      expect(byId('note-n1').done, isTrue);
-      expect(byId('note-f1').done, isTrue);
-      expect(byId('note-n2').createdAt, equals('2026-10-03T08:00:00.000Z'));
-      expect(byId('note-f1').updatedAt, equals('2026-10-02T09:00:00.000Z'));
-      expect(d.notes.every((n) => n.courseId == 'A'), isTrue);
-      // Les notes libres disparaissent des séances ; la séance Flow garde son temps.
-      expect(d.sessions.map((s) => s.id).toSet(), equals({'f1', 'w2'}));
-      expect(d.sessions.firstWhere((s) => s.id == 'f1').seconds, equals(3600));
-      expect(d.tombstones, isEmpty);
-    });
-
-    test('aller-retour JSON : version 4, notes, plus de clé note sur les séances', () {
-      final j = jsonDecode(jsonEncode(v3().toJson())) as Map<String, Object?>;
-      expect(j['version'], equals(4));
-      expect(j['notes'], hasLength(3));
-      for (final s in j['sessions'] as List) {
-        expect((s as Map).containsKey('note'), isFalse);
-      }
-      final again = AppData.fromJson(j);
-      expect(canonicalJson(again), equals(canonicalJson(v3())));
-    });
-
-    test('idempotente : relire les mêmes données donne les mêmes repères', () {
-      expect(canonicalJson(v3()), equals(canonicalJson(v3())));
-      expect(AppData.currentVersion, equals(4));
-    });
-
-    test('un id migré déjà présent dans notes n\'est pas écrasé', () {
-      final j = v3Json();
-      j['notes'] = [
-        {
-          'id': 'note-n2',
-          'courseId': 'A',
-          'text': 'page 20 relue',
-          'done': true,
-          'createdAt': '2026-10-03T08:00:00.000Z',
-          'updatedAt': '2026-10-05T00:00:00.000Z',
-        },
-      ];
-      final d = AppData.fromJson(j);
-      final n2 = d.notes.firstWhere((n) => n.id == 'note-n2');
-      expect(n2.text, equals('page 20 relue'));
-      expect(n2.done, isTrue);
-      expect(d.notes, hasLength(3));
-    });
+  test('aller-retour JSON : version 4, repères conservés', () {
+    final j = jsonDecode(jsonEncode(base().toJson())) as Map<String, Object?>;
+    expect(j['version'], equals(4));
+    expect(j['notes'], hasLength(3));
+    expect(canonicalJson(AppData.fromJson(j)), equals(canonicalJson(base())));
   });
 
   group('fusion des repères', () {
-    test('un repère coché localement reste coché face à des données v3 (les deux ordres)', () {
-      final local = v3();
+    test('un repère coché localement reste coché face à une autre copie (les deux ordres)', () {
+      final local = base();
       final n2 = local.notes.firstWhere((n) => n.id == 'note-n2');
       n2.done = true;
       n2.updatedAt = '2026-10-15T00:00:00.000Z';
-      final remote = v3();
+      final remote = base();
       final ab = mergeData(local, remote, now: now);
       final ba = mergeData(remote, local, now: now);
       expect(canonicalJson(ab), equals(canonicalJson(ba)));
@@ -143,11 +80,11 @@ void main() {
       expect(ab.sessions.map((s) => s.id).toSet(), equals({'f1', 'w2'}));
     });
 
-    test('un repère supprimé localement n\'est pas ressuscité par des données v3', () {
-      final local = v3();
+    test('un repère supprimé localement n\'est pas ressuscité par une autre copie', () {
+      final local = base();
       local.notes.removeWhere((n) => n.id == 'note-n2');
       local.tombstones['note-n2'] = '2026-10-15T00:00:00.000Z';
-      final remote = v3();
+      final remote = base();
       final ab = mergeData(local, remote, now: now);
       expect(canonicalJson(ab), equals(canonicalJson(mergeData(remote, local, now: now))));
       expect(ab.notes.map((n) => n.id), isNot(contains('note-n2')));
@@ -163,10 +100,10 @@ void main() {
     });
 
     test('un repère modifié après la suppression de son cours ressuscite le cours', () {
-      final local = v3();
+      final local = base();
       local.courses.removeWhere((c) => c.id == 'B');
       local.tombstones['B'] = '2026-10-10T00:00:00.000Z';
-      final remote = v3();
+      final remote = base();
       remote.notes.add(Note(
           id: 'nb', courseId: 'B', text: 'chapitre 5',
           createdAt: '2026-10-12T00:00:00.000Z', updatedAt: '2026-10-12T00:00:00.000Z'));
