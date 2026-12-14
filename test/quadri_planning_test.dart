@@ -226,7 +226,25 @@ void main() {
       expect(c.view, AppView.timer);
     });
 
-    test('pendant un Pomodoro, seule la vue change', () {
+    test('pendant une pause Pomodoro, le cours de la révision est choisi', () {
+      final ue = store.addUE('UE');
+      final a = store.addCourse('A', ue.id);
+      final b = store.addCourse('B', ue.id);
+      final p = store.addPlan(kind: PlanKind.revision, title: 'R', courseId: b.id, date: '2026-10-23');
+      final c = buildTestController(dev);
+      addTearDown(c.dispose);
+      c.selectCourse(a.id);
+      c.startPomodoro();
+      c.skipPomodoroPhase(); // → pause courte
+      expect(c.pomodoro.isBreak, isTrue);
+      c.setView(AppView.planning);
+      c.openRevision(p);
+      expect(c.selectedCourseId, b.id);
+      expect(c.view, AppView.timer);
+      c.stopPomodoro();
+    });
+
+    test('pendant un bloc de travail Pomodoro, seule la vue change', () {
       final ue = store.addUE('UE');
       final a = store.addCourse('A', ue.id);
       final b = store.addCourse('B', ue.id);

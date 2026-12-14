@@ -436,8 +436,8 @@ class _DataSection extends StatelessWidget {
   const _DataSection({required this.c});
 
   Future<void> _choose(BuildContext context) async {
-    if (c.busy) {
-      c.showMessage("Termine d'abord la session en cours.");
+    if (c.timerActive) {
+      c.showMessage("Arrête d'abord le minuteur en cours.");
       return;
     }
     final dir = await getDirectoryPath(confirmButtonText: 'Utiliser ce dossier');
@@ -477,7 +477,7 @@ class _DataSection extends StatelessWidget {
           ),
           if (custom)
             OutlinedButton.icon(
-              onPressed: c.busy ? null : c.resetDataDir,
+              onPressed: c.timerActive ? null : c.resetDataDir,
               icon: const Icon(Icons.restore, size: 18),
               label: const Text('Revenir au dossier par défaut'),
             ),

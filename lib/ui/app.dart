@@ -105,7 +105,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   void _onBack() {
     if (c.view != AppView.timer) {
       c.setView(AppView.timer);
-    } else if (c.busy) {
+    } else if (c.timerActive) {
       c.showMessage("Une séance est en cours : utilise le bouton Accueil pour laisser l'appli en arrière-plan.");
     }
   }
@@ -246,7 +246,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 );
               }
               return PopScope(
-                canPop: c.view == AppView.timer && !c.busy,
+                canPop: c.view == AppView.timer && !c.timerActive,
                 onPopInvokedWithResult: (didPop, _) {
                   if (!didPop) _onBack();
                 },
@@ -316,7 +316,7 @@ class _CoursePill extends StatelessWidget {
       borderRadius: BorderRadius.circular(22),
       child: InkWell(
         borderRadius: BorderRadius.circular(22),
-        // Pas de changement de cours pendant une séance.
+        // Pas de changement de cours pendant un bloc de travail.
         onTap: c.busy ? null : () => showCoursePickerSheet(context, c),
         child: Container(
           height: 44,

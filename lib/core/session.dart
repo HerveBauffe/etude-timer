@@ -173,7 +173,7 @@ SessionPlan planSession(SessionSnapshot s, DateTime now) {
 
   if (s.mode == 'pomodoro') {
     final p = _pomo(s, now);
-    if (!p.isRunning) return SessionPlan.inactive; // attente d'un démarrage manuel : rien à faire tourner
+    if (!p.isRunning) return SessionPlan.inactive; // au repos (attente d'un démarrage manuel) : rien à faire tourner
     final remaining = p.remainingSeconds;
     final isWork = p.isWork;
     final long = p.phase == PomoPhase.longBreak;
@@ -346,7 +346,9 @@ class SessionCoordinator {
 
   SessionSnapshot? _snapshot() {
     final t = now();
-    if (pomodoro.inSession) {
+    // Au repos avec une fin de phase connue : on garde l'instantané (index du bloc, règle des 30 min
+    // après un redémarrage) ; planSession le traite comme inactif.
+    if (pomodoro.isRunning || (pomodoro.isIdle && pomodoro.restSince != null)) {
       return SessionSnapshot(mode: 'pomodoro', courseLabel: courseLabel(pomodoro.courseId), savedAt: t, pomodoro: pomodoro.toJson());
     }
     if (flow.isBusy) {
@@ -377,16 +379,26 @@ class SessionCoordinator {
     }
   }
 
+  /// Fermeture de l'appli, une fois le travail en cours enregistré : aucune séance ne doit être
+  /// reprise (et comptée deux fois) au prochain démarrage. Seul l'état au repos du Pomodoro est
+  /// gardé (index du bloc, règle des 30 min).
+  void saveOnClose() {
+    final snap = _snapshot();
+    if (snap != null && snap.mode == 'pomodoro' && pomodoro.isIdle) {
+      store.save(snap);
+    } else {
+      store.clear();
+    }
+  }
+
   /// Au démarrage : remet les moteurs dans l'état de la séance sauvegardée, s'il y en a une.
   RestoreResult restore() {
     final snap = store.load();
     if (snap == null) return RestoreResult.none;
     if (snap.mode == 'pomodoro') {
       pomodoro.restore(snap.pomodoro);
-      if (!pomodoro.inSession) {
-        store.clear();
-        return RestoreResult.none;
-      }
+      // Au repos : seul l'état du cycle est repris (pas de « séance restaurée »), fichier gardé.
+      if (!pomodoro.isRunning) return RestoreResult.none;
       var stale = false;
       if (pomodoro.isWork && pomodoro.elapsedSeconds > pomodoro.totalSeconds + staleOvertimeSeconds) {
         pomodoro.capElapsed(pomodoro.totalSeconds.toDouble());

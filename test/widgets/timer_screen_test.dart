@@ -47,25 +47,31 @@ Future<void> _end(WidgetTester t, AppController c) async {
 }
 
 void main() {
-  testWidgets('1280×920 : le menu ⋯ liste Note, Temps, Historique, Terminer', (t) async {
+  testWidgets('1280×920 : le menu ⋯ liste Arrêter, Note, Temps, Historique ; Arrêter revient au repos', (t) async {
     final c = await _pump(t, const Size(1280, 920));
     c.startPomodoro();
     await t.pump();
     await t.tap(find.byTooltip("Plus d'actions"));
     await t.pumpAndSettle();
+    expect(find.text('Arrêter'), findsOneWidget);
     expect(find.text('Note'), findsOneWidget);
     expect(find.text('Temps'), findsOneWidget);
     expect(find.text('Historique'), findsOneWidget);
-    expect(find.text("Terminer la session d'étude"), findsOneWidget);
+    expect(find.text("Terminer la session d'étude"), findsNothing);
+    await t.tap(find.text('Arrêter'));
+    await t.pumpAndSettle();
+    expect(c.pomodoro.isIdle, isTrue);
+    // Le bloc arrêté compte comme fait : le cycle continue au bloc 2.
+    expect(find.byTooltip('Démarrer le bloc 2/4 (25 min)'), findsOneWidget);
     await _end(t, c);
   });
 
-  testWidgets('au repos, pas de « Terminer » ; le gros bouton démarre le bloc', (t) async {
+  testWidgets('au repos, pas d\'« Arrêter » ; le gros bouton démarre le bloc', (t) async {
     final c = await _pump(t, const Size(1280, 920));
     expect(find.byTooltip('Démarrer le bloc 1/4 (25 min)'), findsOneWidget);
     await t.tap(find.byTooltip("Plus d'actions"));
     await t.pumpAndSettle();
-    expect(find.text("Terminer la session d'étude"), findsNothing);
+    expect(find.text('Arrêter'), findsNothing);
     await t.tapAt(const Offset(5, 5));
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('Démarrer le bloc 1/4 (25 min)'));

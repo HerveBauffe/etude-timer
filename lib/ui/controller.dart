@@ -302,7 +302,7 @@ class AppController extends ChangeNotifier {
     _shuttingDown = true;
     closeLog.add('arrêt : début (pomodoro=${pomodoro.phase.name}, flow=${flow.phase.name})');
     try {
-      if (pomodoro.isWork) pomodoro.endSession();
+      if (pomodoro.isWork) pomodoro.stop();
       flow.flushOnClose();
       closeLog.add('arrêt : séance en cours enregistrée');
     } catch (e) {
@@ -310,8 +310,9 @@ class AppController extends ChangeNotifier {
     }
     try {
       // Le travail vient d'être enregistré : la séance sauvegardée ne doit pas être reprise (et
-      // comptée une 2e fois) au prochain démarrage. _syncSession est inactif pendant l'arrêt.
-      _session?.store.clear();
+      // comptée une 2e fois) au prochain démarrage ; seul l'état au repos du Pomodoro est gardé.
+      // _syncSession est inactif pendant l'arrêt.
+      _session?.saveOnClose();
       closeLog.add('arrêt : séance sauvegardée effacée');
     } catch (e) {
       closeLog.add('arrêt : erreur à l\'effacement de la séance sauvegardée $e');
@@ -424,7 +425,7 @@ class AppController extends ChangeNotifier {
   }
 
   void selectCourse(String? id) {
-    if (busy) return; // pas de changement de cours pendant une session
+    if (busy) return; // pas de changement de cours pendant un bloc de travail
     selectedCourseId = id;
     view = AppView.timer;
     _notifySafe();
@@ -441,7 +442,7 @@ class AppController extends ChangeNotifier {
   }
 
   void setMode(TimerMode m) {
-    if (busy) return;
+    if (timerActive) return; // pas de Flow pendant une pause Pomodoro (deux minuteurs à la fois)
     mode = m;
     _notifySafe();
   }
@@ -451,12 +452,17 @@ class AppController extends ChangeNotifier {
     _notifySafe();
   }
 
-  /// Une session (Pomodoro ou Flow) est en cours : on ne change ni de cours ni de mode.
-  bool get busy => pomodoro.inSession || flow.isBusy;
+  /// Un bloc de travail Pomodoro ou une séance Flow est en cours : on ne change ni de cours ni de
+  /// mode. Pendant une pause Pomodoro et au repos, le cours peut changer (le prochain bloc l'utilise).
+  bool get busy => pomodoro.isWork || flow.isBusy;
 
-  /// Cours affiché : celui de la session en cours, sinon celui sélectionné.
+  /// Un minuteur tourne (bloc, pause Pomodoro ou séance Flow) : règle du bouton Retour Android,
+  /// changement de dossier de données.
+  bool get timerActive => pomodoro.isRunning || flow.isBusy;
+
+  /// Cours affiché : celui du bloc / de la séance en cours, sinon celui sélectionné.
   String? get activeCourseId {
-    if (pomodoro.inSession && mode == TimerMode.pomodoro) return pomodoro.courseId;
+    if (pomodoro.isWork && mode == TimerMode.pomodoro) return pomodoro.courseId;
     if (flow.isBusy && mode == TimerMode.flow) return flow.courseId;
     return selectedCourseId;
   }
@@ -510,22 +516,18 @@ class AppController extends ChangeNotifier {
   }
 
   void skipPomodoroPhase() {
+    // Pendant une pause, le cours a pu changer : le bloc suivant utilise le cours choisi.
+    final c = selectedCourseId;
+    if (pomodoro.isBreak && c != null) pomodoro.courseId = c;
     pomodoro.skip();
     _refreshTicker();
     _notifySafe();
   }
 
-  /// Termine la session d'étude. Retourne le cours (pour proposer la note de fin de session).
-  String? endPomodoroSession() {
-    final c = pomodoro.endSession() ?? selectedCourseId;
+  /// « Arrêter » : enregistre le bloc en cours (ou interrompt la pause) et revient au repos.
+  void stopPomodoro() {
+    pomodoro.stop();
     _refreshTicker();
-    _notifySafe();
-    return c;
-  }
-
-  void newPomodoroCycle() {
-    pomodoro.resetToIdle();
-    _syncSession();
     _notifySafe();
   }
 

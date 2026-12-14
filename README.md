@@ -44,8 +44,12 @@ of 1.1.0 are kept; existing `data.json` files are read as-is.
   Each phase is started manually. When the target is reached you get a sound + desktop notification +
   the window comes to the front, **but the timer keeps running** (overtime) so your real study time is
   recorded. **Pause/Resume** (not counted as a break) and **Skip** (jump straight to the next phase).
-  Breaks are never recorded. **End study session** saves the running block silently and *then* offers
-  an optional note — the only moment a note is requested.
+  Breaks are never recorded. The cycle rolls on: after the long break the next block is block 1 again
+  (no study session to end). **Stop** (⋯ menu, first item) saves the running block and returns to rest;
+  the stopped block counts as done, so the next Start continues the cycle. It can also stop a break.
+  After **more than 30 min at rest**, the next Start restarts at block 1 (this survives a restart of
+  the app). The course can be changed during a break and at rest; it is locked only while a work block
+  runs. Notes are added anytime from ⋯ → Note.
 - **Flow Zone**: free stopwatch. On stop you get a review screen (optional note) and an earned break
   (adjustable % of the time worked) that you can start or skip.
 - **Notes**: a "Resume" banner shows the latest note of the selected course; a "Note" button adds one
@@ -78,7 +82,7 @@ On **desktop windows** the thresholds differ: the course panel shows from 1000 p
   devices is the WebDAV sync** (same server + same file path as on the computer: the `data.json` format is
   identical). Android's automatic backup covers the study data but **excludes `device.json`** (WebDAV
   password), see `android/app/src/main/res/xml/`.
-- The system **Back** button returns to the timer tab; during a running session it never closes the app.
+- The system **Back** button returns to the timer tab; while a timer runs (work block, break or Flow) it never closes the app.
 - **Background timer (v2.3):** with the screen off or the app in the background, the timer keeps running.
   - A **persistent notification** (foreground service) shows the current time — drawn by Android itself
     (native chronometer), so it stays exact even when the app is frozen — with a **Pause / Resume**

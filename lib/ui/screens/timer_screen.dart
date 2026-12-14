@@ -63,10 +63,6 @@ class TimerScreen extends StatelessWidget {
             p.elapsedSeconds / p.totalSeconds, DiscPhase.pause,
             startPlanet: _pomodoroStart(p),
             endPlanet: _hhmm(p.now().add(Duration(seconds: rem.ceil()))));
-      case PomoPhase.breakEnded:
-        return _DiscView(ready, 'Pause terminée', 0, DiscPhase.work);
-      case PomoPhase.cycleComplete:
-        return _DiscView(ready, 'Cycle terminé', 0, DiscPhase.work);
     }
   }
 
@@ -338,7 +334,8 @@ class _ModePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = GaletColors.of(context);
-    final busy = c.busy;
+    // Le mode ne change pas tant qu'un minuteur tourne (pause Pomodoro comprise).
+    final busy = c.timerActive;
 
     Widget segment(String label, TimerMode m) {
       final selected = c.mode == m;
@@ -465,21 +462,6 @@ class _Controls extends StatelessWidget {
     if (r != null) c.store.addManualTime(courseId: courseId, seconds: r.minutes * 60, date: r.date);
   }
 
-  Future<void> _endSession(BuildContext context) async {
-    final course = c.endPomodoroSession();
-    if (course == null) return;
-    final note = await promptText(
-      context,
-      title: 'Où en es-tu ?',
-      message: 'Note un repère pour reprendre plus facilement la prochaine fois (optionnel).',
-      label: 'Note',
-      multiline: true,
-      allowEmpty: true,
-      confirmLabel: 'Enregistrer',
-    );
-    if (note != null && note.isNotEmpty) c.addNote(course, note);
-  }
-
   @override
   Widget build(BuildContext context) {
     final g = GaletColors.of(context);
@@ -499,15 +481,9 @@ class _Controls extends StatelessWidget {
       main = switch (p.phase) {
         PomoPhase.idle => (
             Icons.play_arrow,
-            'Démarrer le bloc 1/$n (${s.workMin} min)',
+            'Démarrer le bloc ${p.nextBlockIndex}/$n (${s.workMin} min)',
             hasCourse ? c.startPomodoro : null
           ),
-        PomoPhase.breakEnded => (
-            Icons.play_arrow,
-            'Démarrer le bloc ${p.blockIndex}/$n (${s.workMin} min)',
-            hasCourse ? c.startPomodoro : null
-          ),
-        PomoPhase.cycleComplete => (Icons.refresh, 'Nouveau cycle', c.newPomodoroCycle),
         _ => (p.paused ? Icons.play_arrow : Icons.pause, p.paused ? 'Reprendre' : 'Pause', c.togglePomodoroPause),
       };
     } else {
@@ -547,6 +523,12 @@ class _Controls extends StatelessWidget {
                 onPressed: () => menu.isOpen ? menu.close() : menu.open(),
               ),
               menuChildren: [
+                if (c.mode == TimerMode.pomodoro && p.isRunning)
+                  MenuItemButton(
+                    leadingIcon: const Icon(Icons.stop_circle_outlined, size: 18),
+                    onPressed: c.stopPomodoro,
+                    child: const Text('Arrêter'),
+                  ),
                 MenuItemButton(
                   leadingIcon: const Icon(Icons.sticky_note_2_outlined, size: 18),
                   onPressed: courseId == null ? null : () => _quickNote(context, courseId),
@@ -562,12 +544,6 @@ class _Controls extends StatelessWidget {
                   onPressed: courseId == null ? null : () => _showHistory(context, c, courseId),
                   child: const Text('Historique'),
                 ),
-                if (c.mode == TimerMode.pomodoro && p.inSession)
-                  MenuItemButton(
-                    leadingIcon: const Icon(Icons.stop_circle_outlined, size: 18),
-                    onPressed: () => _endSession(context),
-                    child: const Text("Terminer la session d'étude"),
-                  ),
               ],
             ),
           ],
@@ -634,10 +610,9 @@ class _CycleDots extends StatelessWidget {
     final g = GaletColors.of(context);
     Color color(int i) {
       final done = switch (p.phase) {
-        PomoPhase.idle => false,
-        PomoPhase.work || PomoPhase.breakEnded => i < p.blockIndex,
+        PomoPhase.idle => i < p.nextBlockIndex,
+        PomoPhase.work => i < p.blockIndex,
         PomoPhase.shortBreak || PomoPhase.longBreak => i <= p.blockIndex,
-        PomoPhase.cycleComplete => true,
       };
       if (done) return g.ink;
       if (p.phase == PomoPhase.work && i == p.blockIndex) return g.braise;

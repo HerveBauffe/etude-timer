@@ -10,7 +10,8 @@ class WorkLog {
   const WorkLog(this.courseId, this.mode, this.start, this.end, this.seconds);
 }
 
-enum PomoPhase { idle, work, shortBreak, longBreak, breakEnded, cycleComplete }
+/// `idle` = au repos (avant le premier bloc, après une pause terminée ou après « Arrêter »).
+enum PomoPhase { idle, work, shortBreak, longBreak }
 
 enum PomoEvent {
   /// La durée prévue du bloc est atteinte : notification, mais le minuteur continue.
@@ -25,16 +26,24 @@ enum PomoEvent {
 /// segment actif depuis `_segmentStart`. Cela permet Pause/Reprendre ET le dépassement
 /// (un bloc de travail ne s'arrête jamais tout seul).
 class PomodoroEngine {
+  /// Au repos depuis plus longtemps que ça : le prochain démarrage repart au bloc 1.
+  static const awayResetSeconds = 30 * 60;
+
   final DateTime Function() now;
   final Settings Function() settings;
   final void Function(WorkLog log) onWorkLogged;
   final void Function(PomoEvent event, String? courseId) onEvent;
 
   PomoPhase phase = PomoPhase.idle;
+
+  /// Numéro du bloc en cours ou du prochain bloc (1..N).
   int blockIndex = 1;
   int totalSeconds = 0;
   bool paused = false;
   String? courseId;
+
+  /// Fin de la dernière phase (fin prévue d'une pause, ou instant de l'arrêt) ; null si inconnue.
+  DateTime? restSince;
 
   double _elapsedBeforePause = 0;
   DateTime? _segmentStart;
@@ -51,9 +60,6 @@ class PomodoroEngine {
   bool get isRunning => phase == PomoPhase.work || phase == PomoPhase.shortBreak || phase == PomoPhase.longBreak;
   bool get isWork => phase == PomoPhase.work;
   bool get isBreak => phase == PomoPhase.shortBreak || phase == PomoPhase.longBreak;
-
-  /// Vrai dès qu'une session d'étude est en cours (y compris entre deux blocs).
-  bool get inSession => phase != PomoPhase.idle;
 
   double get elapsedSeconds {
     final seg = (paused || _segmentStart == null) ? 0.0 : now().difference(_segmentStart!).inMilliseconds / 1000.0;
@@ -74,9 +80,16 @@ class PomodoroEngine {
     _overtimeNotified = false;
   }
 
-  /// Démarre un bloc de travail (depuis idle, après une pause terminée ou un cycle terminé).
+  /// Bloc que [startWork] lancerait maintenant : au repos depuis plus de 30 min, le cycle repart au bloc 1.
+  int get nextBlockIndex {
+    final since = restSince;
+    if (phase == PomoPhase.idle && since != null && now().difference(since).inSeconds > awayResetSeconds) return 1;
+    return blockIndex;
+  }
+
+  /// Démarre le prochain bloc ([nextBlockIndex]) depuis le repos.
   void startWork(String course) {
-    if (phase == PomoPhase.cycleComplete) blockIndex = 1;
+    blockIndex = nextBlockIndex;
     courseId = course;
     _begin(PomoPhase.work, settings().workMin * 60);
   }
@@ -111,26 +124,36 @@ class PomodoroEngine {
       final long = blockIndex >= s.blocksBeforeLongBreak;
       _begin(long ? PomoPhase.longBreak : PomoPhase.shortBreak, (long ? s.longBreakMin : s.shortBreakMin) * 60);
     } else {
-      if (phase == PomoPhase.longBreak) {
-        blockIndex = 1;
-      } else {
-        blockIndex += 1;
-      }
+      _advanceIndex();
       _begin(PomoPhase.work, s.workMin * 60);
     }
   }
 
-  /// Termine toute la session : enregistre silencieusement le travail en cours.
-  /// Retourne le cours concerné (pour proposer la note de fin de session).
-  String? endSession() {
-    final c = courseId;
-    _logWork();
+  /// Bloc suivant du cycle : après le dernier bloc (pause longue), on repart au bloc 1.
+  void _advanceIndex() {
+    if (phase == PomoPhase.longBreak || blockIndex >= settings().blocksBeforeLongBreak) {
+      blockIndex = 1;
+    } else {
+      blockIndex += 1;
+    }
+  }
+
+  /// Retour au repos ; [at] = fin de la phase (sert à la règle des 30 min).
+  void _rest(DateTime at) {
     phase = PomoPhase.idle;
-    blockIndex = 1;
+    restSince = at;
     paused = false;
     _segmentStart = null;
     _elapsedBeforePause = 0;
-    return c;
+  }
+
+  /// « Arrêter » : enregistre le bloc en cours (il compte comme fait : le cycle avance comme si sa
+  /// pause avait été prise) ou interrompt la pause, puis retour au repos.
+  void stop() {
+    if (!isRunning) return;
+    _logWork();
+    _advanceIndex();
+    _rest(now());
   }
 
   /// À appeler régulièrement (≈ 2×/s). Déclenche les événements de fin de phase.
@@ -144,14 +167,10 @@ class PomodoroEngine {
     } else if (isBreak) {
       if (remainingSeconds <= 0) {
         final long = phase == PomoPhase.longBreak;
-        if (long) {
-          phase = PomoPhase.cycleComplete;
-          blockIndex = 1;
-        } else {
-          blockIndex += 1;
-          phase = PomoPhase.breakEnded;
-        }
-        _segmentStart = null;
+        // Fin prévue de la pause, même si le tick arrive en retard (appli absente).
+        final end = now().subtract(Duration(milliseconds: ((elapsedSeconds - totalSeconds) * 1000).round()));
+        _advanceIndex();
+        _rest(end);
         onEvent(long ? PomoEvent.longBreakEnded : PomoEvent.shortBreakEnded, courseId);
       }
     }
@@ -168,13 +187,19 @@ class PomodoroEngine {
         'elapsedBeforePause': _elapsedBeforePause,
         'segmentStart': _segmentStart?.toUtc().toIso8601String(),
         'overtimeNotified': _overtimeNotified,
+        'restSince': restSince?.toUtc().toIso8601String(),
       };
 
   /// Remet le moteur dans l'état sauvegardé. Le temps passé « mort » (appli tuée) compte comme
   /// du temps écoulé, puisque le modèle est basé sur l'horloge : un chrono qui tournait continue.
   void restore(Map<String, dynamic> j) {
-    phase = PomoPhase.values.asNameMap()[j['phase']] ?? PomoPhase.idle;
+    final name = j['phase'];
+    phase = PomoPhase.values.asNameMap()[name] ?? PomoPhase.idle;
     blockIndex = (j['blockIndex'] as num?)?.toInt() ?? 1;
+    // Phases de la v2.4 : « pause finie » → repos (index gardé) ; « cycle terminé » → repos, bloc 1.
+    if (name == 'cycleComplete' || blockIndex < 1) blockIndex = 1;
+    final rest = j['restSince'];
+    restSince = rest is String ? DateTime.tryParse(rest)?.toLocal() : null;
     totalSeconds = (j['totalSeconds'] as num?)?.toInt() ?? 0;
     paused = j['paused'] == true;
     courseId = j['courseId'] as String?;
@@ -194,13 +219,5 @@ class PomodoroEngine {
     _elapsedBeforePause = maxSeconds;
     _segmentStart = null;
     paused = true;
-  }
-
-  /// Depuis « Nouveau cycle ».
-  void resetToIdle() {
-    if (phase == PomoPhase.cycleComplete || phase == PomoPhase.breakEnded) {
-      phase = PomoPhase.idle;
-      blockIndex = 1;
-    }
   }
 }

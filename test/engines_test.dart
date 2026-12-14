@@ -110,14 +110,14 @@ void main() {
       expect(pomo.blockIndex, equals(1));
     });
 
-    test('fin naturelle d\'une pause courte : attend un démarrage manuel, rien d\'enregistré', () {
+    test('fin naturelle d\'une pause courte : au repos, rien d\'enregistré, le cycle continue', () {
       pomo.startWork('c1');
       clock.advance(minutes: 25);
       pomo.skip();
       logs.clear();
       clock.advance(minutes: 5, seconds: 1);
       pomo.tick();
-      expect(pomo.phase, PomoPhase.breakEnded);
+      expect(pomo.phase, PomoPhase.idle);
       expect(pomo.blockIndex, equals(2));
       expect(events, equals([PomoEvent.shortBreakEnded]));
       expect(logs, isEmpty);
@@ -126,52 +126,129 @@ void main() {
       expect(pomo.blockIndex, equals(2));
     });
 
-    test('fin naturelle d\'une pause longue : cycle terminé', () {
-      settings.blocksBeforeLongBreak = 1;
+    test('cycle complet 25/5 ×3 puis 25/15 : après la pause longue, au repos et bloc 1', () {
       pomo.startWork('c1');
-      clock.advance(minutes: 25);
-      pomo.skip();
-      expect(pomo.phase, PomoPhase.longBreak);
-      clock.advance(minutes: 16);
-      pomo.tick();
-      expect(pomo.phase, PomoPhase.cycleComplete);
-      expect(events, equals([PomoEvent.longBreakEnded]));
+      for (var b = 1; b <= 4; b++) {
+        expect(pomo.blockIndex, equals(b));
+        clock.advance(minutes: 25);
+        pomo.skip();
+        expect(pomo.phase, b < 4 ? PomoPhase.shortBreak : PomoPhase.longBreak);
+        clock.advance(minutes: b < 4 ? 5 : 15);
+        pomo.tick();
+        expect(pomo.phase, PomoPhase.idle);
+        if (b < 4) pomo.startWork('c1');
+      }
+      expect(pomo.blockIndex, equals(1));
+      expect(events.last, PomoEvent.longBreakEnded);
+      expect(logs, hasLength(4));
       pomo.startWork('c1');
       expect(pomo.blockIndex, equals(1));
     });
 
-    test('terminer la session : enregistre le travail en cours et retourne le cours', () {
+    test('retour après moins de 30 min : le cycle continue (bloc 2)', () {
       pomo.startWork('c1');
-      clock.advance(minutes: 7);
-      final c = pomo.endSession();
-      expect(c, equals('c1'));
-      expect(logs, hasLength(1));
-      expect(logs.first.seconds, equals(420));
-      expect(pomo.phase, PomoPhase.idle);
+      clock.advance(minutes: 25);
+      pomo.skip();
+      clock.advance(minutes: 5);
+      pomo.tick();
+      expect(pomo.restSince, equals(clock.t));
+      clock.advance(minutes: 29);
+      pomo.startWork('c1');
+      expect(pomo.blockIndex, equals(2));
     });
 
-    test('terminer pendant une pause : rien d\'enregistré en plus', () {
+    test('retour après plus de 30 min : le cycle repart au bloc 1', () {
+      pomo.startWork('c1');
+      clock.advance(minutes: 25);
+      pomo.skip();
+      clock.advance(minutes: 5);
+      pomo.tick();
+      clock.advance(minutes: 31);
+      pomo.startWork('c1');
+      expect(pomo.blockIndex, equals(1));
+    });
+
+    test('pause finie sans tick (appli absente 2 h) : restSince = fin prévue, donc bloc 1 au démarrage', () {
+      pomo.startWork('c1');
+      clock.advance(minutes: 25);
+      pomo.skip();
+      final scheduledEnd = clock.t.add(const Duration(minutes: 5));
+      clock.advance(hours: 2);
+      pomo.tick();
+      expect(pomo.phase, PomoPhase.idle);
+      expect(pomo.restSince, equals(scheduledEnd));
+      pomo.startWork('c1');
+      expect(pomo.blockIndex, equals(1));
+    });
+
+    test('Arrêter pendant le bloc 2 : enregistre le bloc, au repos, le prochain est le bloc 3', () {
+      pomo.startWork('c1');
+      clock.advance(minutes: 25);
+      pomo.skip();
+      pomo.skip(); // bloc 2
+      logs.clear();
+      clock.advance(minutes: 7);
+      pomo.stop();
+      expect(logs, hasLength(1));
+      expect(logs.single.seconds, equals(420));
+      expect(pomo.phase, PomoPhase.idle);
+      expect(pomo.restSince, equals(clock.t));
+      clock.advance(minutes: 10);
+      pomo.startWork('c1');
+      expect(pomo.blockIndex, equals(3));
+    });
+
+    test('Arrêter pendant le bloc 4 : le prochain est le bloc 1', () {
+      pomo.startWork('c1');
+      for (var b = 1; b < 4; b++) {
+        clock.advance(minutes: 25);
+        pomo.skip();
+        pomo.skip();
+      }
+      expect(pomo.blockIndex, equals(4));
+      clock.advance(minutes: 10);
+      pomo.stop();
+      expect(pomo.blockIndex, equals(1));
+      pomo.startWork('c1');
+      expect(pomo.blockIndex, equals(1));
+    });
+
+    test('Arrêter pendant une pause : au repos, rien d\'enregistré, index avancé', () {
       pomo.startWork('c1');
       clock.advance(minutes: 25);
       pomo.skip();
       logs.clear();
       clock.advance(minutes: 2);
-      pomo.endSession();
+      pomo.stop();
+      expect(logs, isEmpty);
+      expect(pomo.phase, PomoPhase.idle);
+      expect(pomo.blockIndex, equals(2));
+      expect(pomo.restSince, equals(clock.t));
+    });
+
+    test('Arrêter un bloc de moins d\'une seconde : rien d\'enregistré', () {
+      pomo.startWork('c1');
+      pomo.stop();
       expect(logs, isEmpty);
       expect(pomo.phase, PomoPhase.idle);
     });
 
-    test('terminer un bloc de moins d\'une seconde : rien d\'enregistré', () {
-      pomo.startWork('c1');
-      pomo.endSession();
-      expect(logs, isEmpty);
-    });
-
-    test('terminer en dépassement : enregistre tout le temps (pas plafonné à 25 min)', () {
+    test('Arrêter en dépassement : enregistre tout le temps (pas plafonné à 25 min)', () {
       pomo.startWork('c1');
       clock.advance(minutes: 40);
-      pomo.endSession();
+      pomo.stop();
       expect(logs.single.seconds, equals(2400));
+    });
+
+    test('restSince survit à la sauvegarde / reprise', () {
+      pomo.startWork('c1');
+      clock.advance(minutes: 3);
+      pomo.stop();
+      final j = pomo.toJson();
+      final other = PomodoroEngine(settings: () => settings, now: clock.call, onWorkLogged: (_) {}, onEvent: (_, __) {})..restore(j);
+      expect(other.phase, PomoPhase.idle);
+      expect(other.blockIndex, equals(2));
+      expect(other.restSince, equals(clock.t));
     });
 
     test('respecte une durée de bloc personnalisée', () {

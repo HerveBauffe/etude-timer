@@ -203,8 +203,17 @@ void main() {
       pomo.skip();
       clock.advance(minutes: 6);
       pomo.tick();
-      expect(pomo.phase, PomoPhase.breakEnded);
-      expect(planSession(snapPomo('X'), clock.t).active, isFalse);
+      expect(pomo.phase, PomoPhase.idle);
+      expect(planSession(snapPomo('X'), clock.t), same(SessionPlan.inactive));
+    });
+
+    test('au repos après « Arrêter » : instantané idle → plan inactif (ni notification, ni alarme)', () {
+      pomo.startWork('c1');
+      clock.advance(minutes: 10);
+      pomo.stop();
+      final plan = planSession(snapPomo('X'), clock.t);
+      expect(plan, same(SessionPlan.inactive));
+      expect(plan.alarmAtMs, isNull);
     });
 
     test('Flow : chrono natif croissant, décalé par les pauses', () {
@@ -337,14 +346,63 @@ void main() {
       expect(backend.plans.length, equals(n + 2));
     });
 
-    test('fin de séance : fichier supprimé, service arrêté', () async {
+    test('« Arrêter » : service arrêté, mais l\'état au repos reste sauvegardé (règle des 30 min)', () async {
       pomo.startWork('c1');
       clock.advance(minutes: 3);
       await coord.sync();
-      pomo.endSession();
+      pomo.stop();
       await coord.sync();
-      expect(store.load(), isNull);
+      final snap = store.load()!;
+      expect(snap.pomodoro['phase'], 'idle');
+      expect(snap.pomodoro['restSince'], isNotNull);
       expect(backend.plans.last.active, isFalse);
+      // redémarrage 10 min plus tard : le cycle continue, sans message « séance restaurée »
+      clock.advance(minutes: 10);
+      final p2 = newPomo();
+      final c2 = SessionCoordinator(pomodoro: p2, flow: newFlow(), store: store, backend: backend, courseLabel: (_) => '', now: clock.call);
+      expect(c2.restore(), same(RestoreResult.none));
+      expect(store.load(), isNotNull); // pas effacé
+      expect(p2.phase, PomoPhase.idle);
+      expect(p2.blockIndex, 2);
+      p2.startWork('c1');
+      expect(p2.blockIndex, 2);
+    });
+
+    test('fermeture : séance effacée, mais l\'état au repos du Pomodoro est gardé', () async {
+      pomo.startWork('c1');
+      clock.advance(minutes: 10);
+      await coord.sync();
+      coord.saveOnClose(); // bloc encore en cours : jamais repris au démarrage
+      expect(store.load(), isNull);
+      pomo.stop();
+      coord.saveOnClose();
+      expect(store.load()!.pomodoro['phase'], 'idle');
+      expect(coord.restore().restored, isFalse);
+    });
+
+    test('restore : instantané v2.4 « breakEnded » → au repos, index gardé', () {
+      store.save(SessionSnapshot(
+          mode: 'pomodoro',
+          courseLabel: '',
+          savedAt: clock.t,
+          pomodoro: {'phase': 'breakEnded', 'blockIndex': 2, 'totalSeconds': 300, 'paused': false, 'courseId': 'c1'}));
+      expect(coord.restore().restored, isFalse);
+      expect(pomo.phase, PomoPhase.idle);
+      expect(pomo.blockIndex, 2);
+      expect(planSession(store.load()!, clock.t), same(SessionPlan.inactive));
+      pomo.startWork('c1');
+      expect(pomo.blockIndex, 2);
+    });
+
+    test('restore : instantané v2.4 « cycleComplete » → au repos, bloc 1', () {
+      store.save(SessionSnapshot(
+          mode: 'pomodoro',
+          courseLabel: '',
+          savedAt: clock.t,
+          pomodoro: {'phase': 'cycleComplete', 'blockIndex': 4, 'totalSeconds': 900, 'paused': false, 'courseId': 'c1'}));
+      expect(coord.restore().restored, isFalse);
+      expect(pomo.phase, PomoPhase.idle);
+      expect(pomo.blockIndex, 1);
     });
 
     test('une erreur de la notification ne remonte pas à l\'appli', () async {
@@ -433,7 +491,7 @@ void main() {
       expect(coord.restore().restored, isFalse);
       store.save(SessionSnapshot(mode: 'pomodoro', courseLabel: '', savedAt: clock.t, pomodoro: {'phase': 'idle'}));
       expect(coord.restore().restored, isFalse);
-      expect(store.load(), isNull); // nettoyé
+      expect(pomo.phase, PomoPhase.idle);
     });
   });
 }
