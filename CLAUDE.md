@@ -48,6 +48,7 @@ Three layers under `lib/`:
 - Fonts are allowed as assets (Fraunces, Bricolage Grotesque, Atkinson Hyperlegible Next, OFL, in `assets/fonts/`; no `google_fonts` package). Measured size cost: about +0.5 MB archive on Linux.
 - No hex colours outside `lib/ui/theme.dart`: use `GaletColors` (`Theme.of(context).extension<GaletColors>()`) and `courseColor(...)`.
 - The version shown in Réglages is read at start-up by `package_info_plus` (`AppController.appVersion`): bump it only in `pubspec.yaml`, never in code.
+- The timer must stay light to run (it is left on for hours): one rebuild per second, aligned on the displayed second (`AppController._scheduleTick`), only the disc rebuilds (`tick`), and the disc sits in a `RepaintBoundary` with its blurred shadows in their own layers. No continuous animation (`repeat()`, pulsing halo) on the timer screen: it forces 60 frames per second.
 - Breaks are never recorded as study time. Only work sessions count in stats.
 - Tests use `test/helpers.dart` (`FakeClock`, `Device.create` with a temporary data dir).
 - The platform folders (`android/`, `linux/`, `windows/`) are tracked in git. Changes to the Android manifest, Gradle setup or backup rules are made directly in `android/` (the old `tool/patch_android.dart` was removed on 2026-12-01). The Android namespace/applicationId is `be.etudetimer.etude_timer` (changed from `com.example.etude_timer`; an old install is a different app).

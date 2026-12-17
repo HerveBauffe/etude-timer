@@ -42,7 +42,7 @@ Future<AppController> _pump(WidgetTester t, Size size, {bool sidebarVisible = tr
 
 String _hhmm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
-/// Démonte l'écran puis libère le contrôleur (arrête son minuteur périodique).
+/// Démonte l'écran puis libère le contrôleur (arrête son minuteur de rafraîchissement).
 Future<void> _end(WidgetTester t, AppController c) async {
   await t.pumpWidget(const SizedBox());
   c.dispose();

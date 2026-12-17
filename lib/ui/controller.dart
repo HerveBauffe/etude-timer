@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:isolate';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show FocusNode;
@@ -113,16 +114,20 @@ class AppController extends ChangeNotifier {
     this.sessionPermissions,
     String? sessionInitError,
     Future<String> Function(String url)? downloadIcs,
+    // Horloge des moteurs (tests) ; par défaut l'heure réelle.
+    DateTime Function()? engineClock,
   }) : _downloadIcs = downloadIcs ?? source.downloadIcs {
     _restoreMessage = sessionInitError == null
         ? null
         : 'Notification du chrono indisponible : $sessionInitError (relance le build avec scripts/build_android).';
     pomodoro = PomodoroEngine(
+      now: engineClock,
       settings: () => store.data.settings,
       onWorkLogged: _logWork,
       onEvent: _onPomodoroEvent,
     );
     flow = FlowEngine(
+      now: engineClock,
       settings: () => store.data.settings,
       onWorkLogged: _logWork,
       onBreakEnded: _onFlowBreakEnded,
@@ -516,27 +521,54 @@ class AppController extends ChangeNotifier {
     });
   }
 
-  void _refreshTicker() {
-    final need = (pomodoro.isRunning && !pomodoro.paused) ||
-        flow.phase == FlowPhase.working ||
-        flow.phase == FlowPhase.breakTime;
-    if (need && _ticker == null) {
-      _ticker = Timer.periodic(const Duration(milliseconds: 500), (_) {
-        pomodoro.tick();
-        flow.tick();
-        tick.value++;
-        if (!((pomodoro.isRunning && !pomodoro.paused) ||
-            flow.phase == FlowPhase.working ||
-            flow.phase == FlowPhase.breakTime)) {
-          _ticker?.cancel();
-          _ticker = null;
-          _notifySafe();
-        }
-      });
-    } else if (!need) {
-      _ticker?.cancel();
-      _ticker = null;
+  /// Un moteur avance : l'affichage change chaque seconde.
+  bool get _needsTicker =>
+      (pomodoro.isRunning && !pomodoro.paused) ||
+      (flow.phase == FlowPhase.working && !flow.paused) ||
+      flow.phase == FlowPhase.breakTime;
+
+  /// Délai jusqu'au prochain changement de la seconde affichée. Le minuteur se recale ainsi sur
+  /// les secondes du moteur : un seul rafraîchissement par seconde, jamais en retard d'une seconde.
+  Duration _nextTickDelay() {
+    var ms = 1000;
+    int untilNext(double secs) {
+      final frac = ((secs - secs.floorToDouble()) * 1000).round();
+      return frac <= 0 || frac >= 1000 ? 1000 : 1000 - frac;
     }
+
+    if (pomodoro.isRunning && !pomodoro.paused) ms = math.min(ms, untilNext(pomodoro.elapsedSeconds));
+    if (flow.phase == FlowPhase.working && !flow.paused) ms = math.min(ms, untilNext(flow.elapsedMs / 1000));
+    if (flow.phase == FlowPhase.breakTime) {
+      // Le décompte affiché (arrondi supérieur) change quand le reste franchit un entier.
+      final r = flow.breakRemainingSeconds;
+      final frac = ((r - r.floorToDouble()) * 1000).round();
+      ms = math.min(ms, frac <= 0 ? 1000 : frac);
+    }
+    // Petite marge pour tomber juste après le changement, pas juste avant.
+    return Duration(milliseconds: ms.clamp(20, 1000) + 15);
+  }
+
+  void _scheduleTick() {
+    _ticker?.cancel();
+    _ticker = null;
+    if (_disposed || !_needsTicker) return;
+    _ticker = Timer(_nextTickDelay(), _onTick);
+  }
+
+  void _onTick() {
+    _ticker = null;
+    pomodoro.tick();
+    flow.tick();
+    tick.value++;
+    if (_needsTicker) {
+      _scheduleTick();
+    } else {
+      _notifySafe();
+    }
+  }
+
+  void _refreshTicker() {
+    _scheduleTick();
     _scheduleRestRefresh();
     tick.value++;
     _syncSession();

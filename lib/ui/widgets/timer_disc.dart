@@ -8,9 +8,15 @@ import '../theme.dart';
 enum DiscPhase { work, overtime, pause, flow }
 
 /// Galet du minuteur : disque clair dans un anneau de progression, deux
-/// « planètes » sur l'anneau et un halo pulsant en dépassement.
+/// « planètes » sur l'anneau et un halo fixe en dépassement.
 /// Toutes les dimensions sont exprimées pour une référence de 420 px.
-class TimerDisc extends StatefulWidget {
+///
+/// Sobriété : le disque est reconstruit une fois par seconde, rien d'autre ne
+/// bouge. Le halo est fixe (une pulsation forcerait 60 images/s avec un flou
+/// et un calque d'opacité), et les ombres floues, qui ne changent pas, sont
+/// isolées dans leurs propres calques ([RepaintBoundary]) pour ne pas être
+/// redessinées à chaque seconde, pas plus que le reste de l'écran.
+class TimerDisc extends StatelessWidget {
   final double size;
   final double progress;
   final DiscPhase phase;
@@ -40,56 +46,18 @@ class TimerDisc extends StatefulWidget {
     this.semanticsLabel,
   });
 
-  @override
-  State<TimerDisc> createState() => _TimerDiscState();
-}
+  bool get _overtime => phase == DiscPhase.overtime;
 
-class _TimerDiscState extends State<TimerDisc>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 3200));
-
-  bool get _overtime => widget.phase == DiscPhase.overtime;
-
-  /// Le halo pulsant n'existe qu'en dépassement, minuteur en marche.
-  bool get _halo => _overtime && !widget.paused;
-
-  /// Lance ou arrête la pulsation selon la phase et la préférence de mouvement.
-  void _syncPulse() {
-    final animate = _halo && !MediaQuery.disableAnimationsOf(context);
-    if (animate) {
-      if (!_pulse.isAnimating) _pulse.repeat(reverse: true);
-    } else {
-      _pulse.stop();
-      _pulse.value = 0.5;
-    }
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _syncPulse();
-  }
-
-  @override
-  void didUpdateWidget(TimerDisc old) {
-    super.didUpdateWidget(old);
-    _syncPulse();
-  }
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
+  /// Le halo n'existe qu'en dépassement, minuteur en marche.
+  bool get _halo => _overtime && !paused;
 
   @override
   Widget build(BuildContext context) {
     final g = GaletColors.of(context);
-    final s = widget.size / 420;
-    final ringColor = widget.paused ? g.muted : (widget.phase == DiscPhase.pause ? g.petale : g.braise);
-    final progress = _overtime ? 1.0 : widget.progress.clamp(0.0, 1.0);
-    final digitSize = widget.digits.length > 5 ? 70.0 : 86.0;
+    final s = size / 420;
+    final ringColor = paused ? g.muted : (phase == DiscPhase.pause ? g.petale : g.braise);
+    final ringProgress = _overtime ? 1.0 : progress.clamp(0.0, 1.0);
+    final digitSize = digits.length > 5 ? 70.0 : 86.0;
 
     Widget planet(String text, double angleDeg, {bool cup = false}) {
       final a = angleDeg * math.pi / 180;
@@ -130,109 +98,116 @@ class _TimerDiscState extends State<TimerDisc>
       );
     }
 
-    final body = SizedBox(
-      width: widget.size,
-      height: widget.size,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          if (_halo)
-            Positioned.fill(
-              key: const ValueKey('disc-halo'),
-              child: Center(
-                child: AnimatedBuilder(
-                  animation: _pulse,
-                  builder: (_, child) => Opacity(
-                    opacity: 0.35 + 0.35 * _pulse.value,
-                    child: Transform.scale(
-                        scale: 1 + 0.04 * _pulse.value, child: child),
-                  ),
-                  child: Container(
-                    width: 380 * s,
-                    height: 380 * s,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                            color: g.braise.withValues(alpha: 0.45),
-                            blurRadius: 60 * s,
-                            spreadRadius: 18 * s),
-                      ],
+    final body = RepaintBoundary(
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            if (_halo)
+              Positioned.fill(
+                key: const ValueKey('disc-halo'),
+                child: RepaintBoundary(
+                  child: Center(
+                    child: Container(
+                      width: 388 * s,
+                      height: 388 * s,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                              color: g.braise.withValues(alpha: 0.24),
+                              blurRadius: 61 * s,
+                              spreadRadius: 18 * s),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          Positioned.fill(
-            child: CustomPaint(
-              painter: _RingPainter(
-                scale: s,
-                progress: progress,
-                color: ringColor,
-                track: g.track,
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: _RingPainter(
+                    scale: s,
+                    progress: ringProgress,
+                    color: ringColor,
+                    track: g.track,
+                  ),
+                ),
               ),
             ),
-          ),
-          Center(
-            child: Container(
-              width: 300 * s,
-              height: 300 * s,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: g.disc,
-                boxShadow: [
-                  BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.45),
-                      blurRadius: 60 * s,
-                      offset: Offset(0, 24 * s)),
-                ],
+            // Disque et son ombre : fixes, dans leur propre calque.
+            Center(
+              child: RepaintBoundary(
+                child: Container(
+                  width: 300 * s,
+                  height: 300 * s,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: g.disc,
+                    boxShadow: [
+                      BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.45),
+                          blurRadius: 60 * s,
+                          offset: Offset(0, 24 * s)),
+                    ],
+                  ),
+                ),
               ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Semantics(
-                    label: widget.semanticsLabel ?? widget.digits,
-                    excludeSemantics: true,
-                    // Réduit les chiffres longs (« 1:18:42 ») pour qu'ils tiennent dans le disque.
-                    child: SizedBox(
-                      width: 300 * s * 0.85,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(widget.digits,
-                            maxLines: 1,
-                            style: timerDigitsStyle(context,
-                                size: digitSize * s)),
+            ),
+            Center(
+              child: SizedBox(
+                width: 300 * s,
+                height: 300 * s,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Semantics(
+                      label: semanticsLabel ?? digits,
+                      excludeSemantics: true,
+                      // Réduit les chiffres longs (« 1:18:42 ») pour qu'ils tiennent dans le disque.
+                      child: SizedBox(
+                        width: 300 * s * 0.85,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(digits,
+                              maxLines: 1,
+                              style: timerDigitsStyle(context,
+                                  size: digitSize * s)),
+                        ),
                       ),
                     ),
-                  ),
-                  SizedBox(height: 6 * s),
-                  SizedBox(
-                    width: 300 * s * 0.85,
-                    child: Text(widget.label,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 15 * s, color: g.discLabel)),
-                  ),
-                ],
+                    SizedBox(height: 6 * s),
+                    SizedBox(
+                      width: 300 * s * 0.85,
+                      child: Text(label,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 15 * s, color: g.discLabel)),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          if (widget.showPlanets && widget.startPlanet != null)
-            planet(widget.startPlanet!, -45),
-          if (widget.showPlanets && widget.endPlanet != null)
-            // En dépassement (« prête »), la pause n'est pas encore lancée : pas de tasse.
-            planet(widget.endPlanet!, 135, cup: widget.endPlanet != 'prête'),
-        ],
+            if (showPlanets && startPlanet != null)
+              planet(startPlanet!, -45),
+            if (showPlanets && endPlanet != null)
+              // En dépassement (« prête »), la pause n'est pas encore lancée : pas de tasse.
+              planet(endPlanet!, 135, cup: endPlanet != 'prête'),
+          ],
+        ),
       ),
     );
 
-    if (widget.onTap == null) return body;
+    if (onTap == null) return body;
     return Semantics(
       button: true,
       child: GestureDetector(
-          behavior: HitTestBehavior.opaque, onTap: widget.onTap, child: body),
+          behavior: HitTestBehavior.opaque, onTap: onTap, child: body),
     );
   }
 }

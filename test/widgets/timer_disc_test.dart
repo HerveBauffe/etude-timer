@@ -68,13 +68,19 @@ void main() {
     expect(n, 1);
   });
 
-  testWidgets('dépassement avec animations désactivées se stabilise',
-      (t) async {
-    await t.pumpWidget(
-        _host(_disc(phase: DiscPhase.overtime), reduce: true));
-    await t.pumpAndSettle();
-    expect(find.text('18:42'), findsOneWidget);
-  });
+  // Sobriété : le halo est fixe, aucune animation continue (même animations
+  // activées), sinon pumpAndSettle dépasserait son délai.
+  for (final reduce in [false, true]) {
+    testWidgets('dépassement : halo fixe, rien d\'animé (reduce: $reduce)',
+        (t) async {
+      await t.pumpWidget(
+          _host(_disc(phase: DiscPhase.overtime), reduce: reduce));
+      expect(find.byKey(const ValueKey('disc-halo')), findsOneWidget);
+      await t.pumpAndSettle();
+      expect(t.binding.hasScheduledFrame, isFalse);
+      expect(find.text('18:42'), findsOneWidget);
+    });
+  }
 
   testWidgets('chiffres longs à 160 px sans débordement', (t) async {
     await t.pumpWidget(_host(const TimerDisc(
@@ -121,7 +127,7 @@ void main() {
 
   // En pause, rien ne tourne : la braise (« un minuteur tourne ») disparaît.
   for (final phase in DiscPhase.values) {
-    testWidgets('en pause ($phase) : anneau muted, pas de halo pulsant', (t) async {
+    testWidgets('en pause ($phase) : anneau muted, pas de halo', (t) async {
       await t.pumpWidget(_host(_disc(phase: phase, paused: true)));
       expect(_ringColor(t), GaletColors.dark.muted);
       expect(find.byKey(const ValueKey('disc-halo')), findsNothing);

@@ -39,11 +39,15 @@ class FlowEngine {
   bool get isBusy => phase != FlowPhase.idle;
 
   int get elapsedSeconds {
-    if (phase == FlowPhase.working && _startedAt != null) {
-      final seg = (paused || _segmentStart == null) ? 0 : now().difference(_segmentStart!).inMilliseconds;
-      return (_elapsedBeforeMs + seg) ~/ 1000;
-    }
+    if (phase == FlowPhase.working && _startedAt != null) return elapsedMs ~/ 1000;
     return phase == FlowPhase.review ? reviewSeconds : 0;
+  }
+
+  /// Temps de travail écoulé en millisecondes (phase de travail uniquement, sinon 0).
+  int get elapsedMs {
+    if (phase != FlowPhase.working || _startedAt == null) return 0;
+    final seg = (paused || _segmentStart == null) ? 0 : now().difference(_segmentStart!).inMilliseconds;
+    return _elapsedBeforeMs + seg;
   }
 
   double get breakRemainingSeconds {
