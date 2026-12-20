@@ -1,0 +1,71 @@
+import 'package:etude_timer/core/models.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers.dart';
+import 'planning_helpers.dart';
+
+void main() {
+  Device setup() {
+    final d = Device.create(FakeClock(planningToday));
+    final ue = d.store.addUE('UE');
+    final a = d.store.addCourse('Cours A', ue.id);
+    final b = d.store.addCourse('Cours B', ue.id);
+    d.store.addPlan(kind: PlanKind.exam, title: 'Exam A', courseId: a.id, date: '2027-01-08');
+    d.store.addPlan(kind: PlanKind.revision, title: 'Rév A', courseId: a.id, date: '2026-12-22');
+    d.store.addPlan(kind: PlanKind.revision, title: 'Rév B', courseId: b.id, date: '2026-12-19');
+    return d;
+  }
+
+  /// Opacité appliquée à l'élément du planning qui porte ce texte (l'`Opacity` la plus proche).
+  double opacityOf(WidgetTester t, String label) {
+    final f = find.ancestor(of: find.text(label).first, matching: find.byType(Opacity)).first;
+    return t.widget<Opacity>(f).opacity;
+  }
+
+  testWidgets('toucher un examen estompe les autres cours', (t) async {
+    await pumpPlanning(t, setup());
+    await t.tap(find.text('Exam A').first);
+    await t.pump();
+    expect(opacityOf(t, 'Rév B'), lessThan(1));
+    expect(opacityOf(t, 'Rév A'), 1);
+    expect(opacityOf(t, 'Exam A'), 1);
+    expect(find.byType(Dialog), findsNothing);
+  });
+
+  testWidgets("retoucher l'examen désactive", (t) async {
+    await pumpPlanning(t, setup());
+    await t.tap(find.text('Exam A').first);
+    await t.pump();
+    await t.tap(find.text('Exam A').first);
+    await t.pump();
+    expect(opacityOf(t, 'Rév B'), 1);
+  });
+
+  testWidgets('toucher une case vide désactive sans créer', (t) async {
+    await pumpPlanning(t, setup());
+    await t.tap(find.text('Exam A').first);
+    await t.pump();
+    await t.tap(find.text('25'));
+    await t.pump();
+    expect(opacityOf(t, 'Rév B'), 1);
+    expect(find.byType(Dialog), findsNothing);
+  });
+
+  testWidgets("appui long sur un examen ouvre l'édition", (t) async {
+    await pumpPlanning(t, setup());
+    await t.longPress(find.text('Exam A').first);
+    await t.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget);
+  });
+
+  testWidgets('passer en vue Semaine garde la mise en évidence', (t) async {
+    await pumpPlanning(t, setup());
+    await t.tap(find.text('Exam A').first);
+    await t.pump();
+    await t.tap(find.text('Semaine'));
+    await t.pump();
+    expect(t.takeException(), isNull);
+    expect(opacityOf(t, 'Rév B'), lessThan(1));
+  });
+}

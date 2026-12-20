@@ -30,6 +30,39 @@ class _PlanningScreenState extends State<PlanningScreen> {
   /// Vue mois : null = fenêtre glissante, sinon le 1ᵉʳ du mois complet affiché.
   DateTime? _month;
 
+  /// Examen touché : ses révisions (même cours) restent visibles, le reste s'estompe.
+  String? _focusExamId;
+
+  String? get _focusCourseId {
+    final id = _focusExamId;
+    if (id == null) return null;
+    return c.store.data.plans.where((p) => p.id == id).firstOrNull?.courseId;
+  }
+
+  /// Élément estompé : une mise en évidence est active et il n'est ni l'examen choisi ni une
+  /// révision de son cours.
+  bool _dimmed(PlanItem p) {
+    final course = _focusCourseId;
+    if (course == null || p.id == _focusExamId) return false;
+    return p.isExam || p.courseId != course;
+  }
+
+  bool _highlighted(PlanItem p) => _focusCourseId != null && !_dimmed(p);
+
+  void _tapExam(PlanItem p) => setState(() => _focusExamId = _focusExamId == p.id ? null : p.id);
+
+  /// Case d'un jour : désactive la mise en évidence si elle est active, sinon crée une révision.
+  void _tapDay(DateTime day) {
+    if (_focusCourseId != null) {
+      setState(() => _focusExamId = null);
+      return;
+    }
+    _add(PlanKind.revision, day);
+  }
+
+  BorderSide _outline(PlanItem p) =>
+      _highlighted(p) ? BorderSide(color: GaletColors.of(context).ink, width: 1.5) : BorderSide.none;
+
   DateTime _today() {
     final n = widget.now();
     return DateTime(n.year, n.month, n.day);
@@ -184,20 +217,21 @@ class _PlanningScreenState extends State<PlanningScreen> {
     final label = exam
         ? '${p.time ?? ''} ${p.title}'.trim()
         : (p.estimatedMinutes != null ? '${p.title} · ${estimateLabel(p.estimatedMinutes!)}' : p.title);
-    return Tooltip(
+    final chip = Tooltip(
       message: _tooltip(p),
       waitDuration: const Duration(milliseconds: 400),
       child: Padding(
         padding: const EdgeInsets.only(bottom: 2),
         child: Material(
           color: bg,
-          borderRadius: BorderRadius.circular(8),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: _outline(p)),
           child: InkWell(
             borderRadius: BorderRadius.circular(8),
-            // Une révision ouvre le minuteur ; l'édition passe par appui long ou clic droit.
-            onTap: () => exam ? _edit(p) : c.openRevision(p),
-            onLongPress: exam ? null : () => _edit(p),
-            onSecondaryTap: exam ? null : () => _edit(p),
+            // Une révision ouvre le minuteur, un examen met en évidence les révisions de son cours ;
+            // l'édition passe par appui long ou clic droit.
+            onTap: () => exam ? _tapExam(p) : c.openRevision(p),
+            onLongPress: () => _edit(p),
+            onSecondaryTap: () => _edit(p),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
               child: Row(children: [
@@ -224,6 +258,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
         ),
       ),
     );
+    return Opacity(opacity: _dimmed(p) ? 0.3 : 1, child: chip);
   }
 
   Widget _weekCard(PlanItem p, {bool fill = false}) {
@@ -235,14 +270,16 @@ class _PlanningScreenState extends State<PlanningScreen> {
       if (exam && p.time != null) 'à ${p.time}',
       if (!exam && p.estimatedMinutes != null) '~ ${estimateLabel(p.estimatedMinutes!)}',
     ].join(' · ');
-    return SizedBox(
+    final card = SizedBox(
       width: fill ? double.infinity : 300,
       child: Material(
         color: exam ? scheme.secondary : scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: _outline(p)),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: () => exam ? _edit(p) : c.openRevision(p),
+          onTap: () => exam ? _tapExam(p) : c.openRevision(p),
+          onLongPress: () => _edit(p),
+          onSecondaryTap: () => _edit(p),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
             child: Row(children: [
@@ -292,6 +329,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
         ),
       ),
     );
+    return Opacity(opacity: _dimmed(p) ? 0.3 : 1, child: card);
   }
 
   // ───────────── Vues ─────────────
@@ -339,7 +377,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: () => _add(PlanKind.revision, day),
+          onTap: () => _tapDay(day),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(4, 4, 4, 2),
             child: ClipRect(
@@ -385,7 +423,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
             ),
             child: InkWell(
               borderRadius: BorderRadius.circular(18),
-              onTap: () => _add(PlanKind.revision, day),
+              onTap: () => _tapDay(day),
               child: Padding(
                 padding: const EdgeInsets.all(10),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -492,6 +530,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
     final items = plansOn(c.store.data, dateKey(day), courseIds: c.visibleIds);
     final hasExam = items.any((p) => p.isExam);
     final revisions = items.where((p) => !p.isExam).length;
+    final allDimmed = items.isNotEmpty && items.every(_dimmed);
     return Padding(
       padding: const EdgeInsets.all(2),
       child: Material(
@@ -515,12 +554,15 @@ class _PlanningScreenState extends State<PlanningScreen> {
               ),
             ),
             const SizedBox(height: 3),
-            SizedBox(
-              height: 8,
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                if (hasExam) _dot(scheme.secondary, big: true),
-                for (var i = 0; i < revisions.clamp(0, 3); i++) _dot(scheme.onSurfaceVariant),
-              ]),
+            Opacity(
+              opacity: allDimmed ? 0.3 : 1,
+              child: SizedBox(
+                height: 8,
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  if (hasExam) _dot(scheme.secondary, big: true),
+                  for (var i = 0; i < revisions.clamp(0, 3); i++) _dot(scheme.onSurfaceVariant),
+                ]),
+              ),
             ),
           ]),
         ),
