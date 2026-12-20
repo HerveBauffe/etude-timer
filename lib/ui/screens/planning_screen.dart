@@ -10,6 +10,7 @@ import '../controller.dart';
 import '../theme.dart';
 import '../widgets/click_friendly_draggable.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/plan_actions.dart';
 
 /// Onglet « Planning » : révisions et examens sur un calendrier (vue mois ou semaine),
 /// limité aux cours du quadrimestre choisi. La vue mois montre par défaut une fenêtre glissante
@@ -204,37 +205,11 @@ class _PlanningScreenState extends State<PlanningScreen> {
 
   // ───────────── Édition ─────────────
 
-  List<({String id, String label})> _courseOptions({String? alsoInclude}) {
-    final ids = {...c.visibleIds, if (alsoInclude != null && c.store.courseById(alsoInclude) != null) alsoInclude};
-    final l = [for (final id in ids) (id: id, label: c.courseLabel(id))]
-      ..sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
-    return l;
-  }
-
   Future<void> _add(PlanKind kind, DateTime day) async {
-    final options = _courseOptions();
-    if (options.isEmpty) {
-      c.showMessage("Aucun cours en ${c.quadri.label} : crée-en d'abord un dans l'onglet Cours.");
-      return;
-    }
-    final r = await promptPlan(
-      context,
-      courses: options,
-      kind: kind,
-      date: dateKey(day),
-      courseId: c.selectedCourseId != null && c.isCourseVisible(c.selectedCourseId) ? c.selectedCourseId : null,
-    );
-    if (r == null || r.delete) return;
-    c.store.addPlan(
-      kind: r.kind,
-      title: r.title,
-      courseId: r.courseId,
-      date: r.date,
-      time: r.time,
-      estimatedMinutes: r.estimatedMinutes,
-    );
+    final date = await addPlanWithDialog(context, c, kind: kind, date: dateKey(day));
+    if (date == null || !mounted) return;
     // Se place sur la date de l'élément créé pour qu'il soit visible.
-    final d = parseDateKey(r.date);
+    final d = parseDateKey(date);
     if (d != null) {
       setState(() {
         _anchor = d;
@@ -250,7 +225,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
   Future<void> _edit(PlanItem p) async {
     final r = await promptPlan(
       context,
-      courses: _courseOptions(alsoInclude: p.courseId),
+      courses: planCourseOptions(c, alsoInclude: p.courseId),
       existing: p,
       date: p.date,
     );

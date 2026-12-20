@@ -4,21 +4,25 @@ import 'dart:ui' show FontFeature, PathMetric;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
+import '../../core/day_study.dart';
 import '../../core/formatting.dart';
+import '../../core/models.dart';
 import '../../core/motivation.dart';
 import '../../core/planning.dart';
 import '../../core/stats.dart';
 import '../../core/util.dart';
 import '../controller.dart';
 import '../theme.dart';
+import 'plan_actions.dart';
 
-/// Hauteur d'une carte (desktop) ; sur téléphone 100 (voir `kCompactCardsHeight`).
-const double _kCardHeight = 112;
-const double _kCompactCardHeight = 100;
+/// Sous cette hauteur de carte, les petites étiquettes en capitales disparaissent (cartes de 112 au
+/// bureau, de 100 sur téléphone) pour que le contenu tienne.
+const double _kRoomyCard = 130;
 
-/// Les trois cartes de motivation sous le minuteur : galets de la semaine, série d'étude et
-/// progression vers le prochain examen (absente s'il n'y en a pas). [compact] = liste horizontale
-/// du téléphone ; sinon grille à 3 colonnes (1,35 / 1 / 1).
+/// Les trois cartes sous le minuteur : la carte du jour (révision prévue aujourd'hui, ou le temps
+/// du jour et « Planifier »), le tas de galets du jour, et le prochain examen (absente s'il n'y en
+/// a pas). Elles remplissent la hauteur reçue (marge du haut comprise) : de 112 à 150 au bureau
+/// selon la fenêtre. [compact] = liste horizontale du téléphone.
 class MotivationCards extends StatelessWidget {
   final AppController c;
   final bool compact;
@@ -31,54 +35,57 @@ class MotivationCards extends StatelessWidget {
     final visible = c.visibleIds;
     final work = workSessions(data, courseIds: visible);
     final s = data.settings;
-    final pebbles = weeklyPebbles(work, now, goalMinutes: s.weeklyGoalMinutes, blockMinutes: s.workMin);
+    final pebbles = todayPebbles(work, now, goalMinutes: s.weeklyGoalMinutes, blockMinutes: s.workMin);
     final streak = studyStreak(work, now, minMinutes: s.streakMinMinutes);
     final exam = examProgress(data, now, visible);
+    final today = dateKey(now);
+    final plans = plansOn(data, today, courseIds: visible);
+    final study = dayStudy(plans, secondsByDateAndCourse(work)[today] ?? const {});
+    final revision = todayRevision(plans);
 
     final cards = <Widget>[
-      _PebblesCard(key: const ValueKey('card-pebbles'), p: pebbles, goalMinutes: s.weeklyGoalMinutes),
-      _StreakCard(key: const ValueKey('card-streak'), streak: streak, now: now),
-      if (exam != null) _ExamCard(key: const ValueKey('card-exam'), c: c, e: exam),
+      _TodayCard(key: const ValueKey('card-today'), c: c, revision: revision, study: study, streak: streak),
+      _WeekCard(key: const ValueKey('card-week'), p: pebbles, streak: streak, goalMinutes: s.weeklyGoalMinutes),
+      if (exam != null) _ExamCard(key: const ValueKey('card-exam'), c: c, e: exam, showPlay: revision == null),
     ];
-    const widths = [272.0, 220.0, 240.0];
+    const widths = [300.0, 240.0, 240.0];
+    const flex = [160, 100, 100];
 
     return Padding(
       padding: EdgeInsets.only(top: compact ? 12 : 16),
-      child: SizedBox(
-        height: compact ? _kCompactCardHeight : _kCardHeight,
-        child: compact
-            ? ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: cards.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 12),
-                itemBuilder: (_, i) => SizedBox(width: widths[i], child: cards[i]),
-              )
-            : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (var i = 0; i < cards.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 12),
-                  Expanded(flex: i == 0 ? 135 : 100, child: cards[i]),
-                ],
-              ]),
-      ),
+      child: compact
+          ? ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: cards.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (_, i) => SizedBox(width: widths[i], child: cards[i]),
+            )
+          : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var i = 0; i < cards.length; i++) ...[
+                if (i > 0) const SizedBox(width: 12),
+                Expanded(flex: flex[i], child: cards[i]),
+              ],
+            ]),
     );
   }
 }
 
+/// Fond et marges d'une carte ; [builder] reçoit `roomy` (assez haute pour les étiquettes).
 class _Card extends StatelessWidget {
-  final Widget child;
-  const _Card({required this.child});
+  final Widget Function(bool roomy) builder;
+  const _Card({required this.builder});
 
   @override
   Widget build(BuildContext context) {
     final g = GaletColors.of(context);
-    // La hauteur vient de la rangée ; les cartes basses du téléphone ont moins de marge verticale.
-    return LayoutBuilder(
-      builder: (context, box) => Container(
-        padding: EdgeInsets.symmetric(horizontal: 16, vertical: box.maxHeight < _kCardHeight ? 8 : 14),
+    return LayoutBuilder(builder: (context, box) {
+      final roomy = box.maxHeight >= _kRoomyCard;
+      return Container(
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: roomy ? 14 : 8),
         decoration: BoxDecoration(color: g.panel, borderRadius: BorderRadius.circular(22)),
-        child: child,
-      ),
-    );
+        child: builder(roomy),
+      );
+    });
   }
 }
 
@@ -87,60 +94,247 @@ TextStyle _headline(GaletColors g) =>
 
 TextStyle _line(GaletColors g) => TextStyle(fontSize: 13, color: g.muted, height: 1.3);
 
+const _tab = [FontFeature.tabularFigures()];
+
+Widget _label(GaletColors g, String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Text(text,
+          maxLines: 1,
+          style: TextStyle(fontSize: 11.5, letterSpacing: 0.6, fontWeight: FontWeight.w600, color: g.muted)),
+    );
+
+Widget _bar(GaletColors g, double ratio, Color color) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: LinearProgressIndicator(value: ratio.clamp(0.0, 1.0), minHeight: 6, color: color, backgroundColor: g.track),
+      ),
+    );
+
 /// « 10 h », « 7 h 30 » : objectif hebdomadaire sans décimales inutiles.
 String _hours(int minutes) {
   final h = minutes ~/ 60, m = minutes % 60;
   return m == 0 ? '$h h' : '$h h ${pad2(m)}';
 }
 
-String _plural(int n, String one, String many) => n == 1 ? '$n $one' : '$n $many';
+String _plural(int n, String one, String many) => n <= 1 ? '$n $one' : '$n $many';
 
-// ───────────────────────── Galets ─────────────────────────
-
-class _PebblesCard extends StatelessWidget {
-  final WeeklyPebbles p;
-  final int goalMinutes;
-  const _PebblesCard({super.key, required this.p, required this.goalMinutes});
+/// Bouton rond ▶ qui sélectionne un cours ; désactivé pendant une session (le cours ne peut pas
+/// changer), comme les puces récentes.
+class _PlayButton extends StatelessWidget {
+  final AppController c;
+  final String courseId;
+  final double size;
+  const _PlayButton({required this.c, required this.courseId, this.size = 44});
 
   @override
   Widget build(BuildContext context) {
     final g = GaletColors.of(context);
-    final n = p.courseIds.length;
-    final goalLabel = _hours(goalMinutes);
-    final k = p.blocksToStayOnPace;
-    final base = _line(g);
-    final bold = base.copyWith(fontWeight: FontWeight.w700, color: g.petaleText);
-    final line = k > 0
-        ? TextSpan(style: base, children: [
-            const TextSpan(text: 'Encore '),
-            TextSpan(text: _plural(k, 'bloc', 'blocs'), style: bold),
-            TextSpan(text: " aujourd'hui pour tenir tes $goalLabel"),
-          ])
-        : TextSpan(style: base, text: 'Dans le rythme pour tes $goalLabel');
-    return _Card(
-      child: Row(children: [
-        SizedBox(
-          width: 118,
-          height: 84,
-          child: CustomPaint(
-            painter: _JarPainter(
-              colors: [for (final id in p.courseIds) courseColor(id)],
-              goal: p.goal,
-              fill: g.ground,
-              emptyStroke: g.muted.withValues(alpha: 0.55),
-            ),
+    final name = c.store.courseById(courseId)?.name ?? '';
+    return Tooltip(
+      message: 'Réviser $name',
+      child: Opacity(
+        opacity: c.busy ? 0.5 : 1,
+        child: Material(
+          color: g.selected,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: c.busy ? null : () => c.selectCourse(courseId),
+            child: SizedBox(width: size, height: size, child: Icon(Icons.play_arrow_rounded, color: g.ink)),
           ),
         ),
-        const SizedBox(width: 14),
+      ),
+    );
+  }
+}
+
+// ───────────────────────── Aujourd'hui ─────────────────────────
+
+class _TodayCard extends StatelessWidget {
+  final AppController c;
+  final ({PlanItem plan, int others})? revision;
+  final DayStudy study;
+  final Streak streak;
+  const _TodayCard({super.key, required this.c, required this.revision, required this.study, required this.streak});
+
+  @override
+  Widget build(BuildContext context) {
+    final g = GaletColors.of(context);
+    final r = revision;
+    return _Card(
+      builder: (roomy) => Row(children: [
         Expanded(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${_plural(n, 'galet', 'galets')} sur ${p.goal}',
-                  style: _headline(g), maxLines: 1, overflow: TextOverflow.ellipsis),
+              if (roomy) _label(g, "AUJOURD'HUI"),
+              ...(r == null ? _nothingPlanned(context, g, roomy) : _planned(g, r.plan, r.others, roomy)),
+            ],
+          ),
+        ),
+        if (r != null) ...[
+          const SizedBox(width: 12),
+          _PlayButton(c: c, courseId: r.plan.courseId, size: roomy ? 52 : 44),
+        ],
+      ]),
+    );
+  }
+
+  List<Widget> _planned(GaletColors g, PlanItem p, int others, bool roomy) {
+    final fill = study.fills.firstWhere((f) => f.plan.id == p.id, orElse: () => PlanFill(p, 0));
+    final est = p.estimatedMinutes;
+    final course = c.store.courseById(p.courseId)?.name ?? '';
+    final done = [
+      '${formatMinutesLabel(fill.seconds)} faites',
+      if (streak.todayMet) 'minimum du jour atteint ✓',
+    ].join(' · ');
+    return [
+      Row(children: [
+        courseDot(p.courseId, size: 10),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(p.title,
+              style: _headline(g).copyWith(decoration: p.done ? TextDecoration.lineThrough : null),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis),
+        ),
+        if (others > 0) ...[
+          const SizedBox(width: 8),
+          Text('+$others', style: _line(g).copyWith(fontWeight: FontWeight.w700)),
+        ],
+      ]),
+      if (roomy)
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text(est != null ? '$course · prévu ${estimateLabel(est)}' : course,
+              style: _line(g), maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      if (est != null) _bar(g, fill.seconds / (est * 60), courseColor(p.courseId)) else const SizedBox(height: 4),
+      Text(done, style: _line(g).copyWith(fontFeatures: _tab), maxLines: 1, overflow: TextOverflow.ellipsis),
+    ];
+  }
+
+  List<Widget> _nothingPlanned(BuildContext context, GaletColors g, bool roomy) {
+    final rows = study.unplanned;
+    final shown = rows.take(2).toList();
+    return [
+      Row(children: [
+        Expanded(
+          child: Text("Rien de prévu aujourd'hui", style: _headline(g), maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+        const SizedBox(width: 8),
+        FilledButton.tonal(
+          onPressed: () => addPlanWithDialog(context, c, kind: PlanKind.revision, date: dateKey(c.store.now())),
+          style: FilledButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+          ),
+          child: const Text('Planifier'),
+        ),
+      ]),
+      SizedBox(height: roomy ? 6 : 2),
+      if (rows.isEmpty)
+        Text("Pas encore étudié aujourd'hui", style: _line(g), maxLines: 1)
+      else
+        for (var i = 0; i < shown.length; i++)
+          _StudiedRow(
+            courseId: shown[i].courseId,
+            name: c.store.courseById(shown[i].courseId)?.name ?? '',
+            seconds: shown[i].seconds,
+            more: i == shown.length - 1 && rows.length > 2 ? rows.length - 2 : 0,
+          ),
+    ];
+  }
+}
+
+/// Ligne « ● Cours ······ 1 h 10 » (temps étudié aujourd'hui sur un cours), « +N » en bout.
+class _StudiedRow extends StatelessWidget {
+  final String courseId, name;
+  final int seconds, more;
+  const _StudiedRow({required this.courseId, required this.name, required this.seconds, this.more = 0});
+
+  @override
+  Widget build(BuildContext context) {
+    final g = GaletColors.of(context);
+    final style = _line(g).copyWith(color: g.ink);
+    return Row(children: [
+      courseDot(courseId, size: 8),
+      const SizedBox(width: 8),
+      Expanded(child: Text(name, style: style, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      const SizedBox(width: 8),
+      Text(formatMinutesLabel(seconds), style: _line(g).copyWith(fontFeatures: _tab)),
+      if (more > 0) ...[
+        const SizedBox(width: 8),
+        Text('+$more', style: _line(g).copyWith(fontWeight: FontWeight.w700)),
+      ],
+    ]);
+  }
+}
+
+// ───────────────────────── Galets du jour ─────────────────────────
+
+class _WeekCard extends StatelessWidget {
+  final TodayPebbles p;
+  final Streak streak;
+  final int goalMinutes;
+  const _WeekCard({super.key, required this.p, required this.streak, required this.goalMinutes});
+
+  @override
+  Widget build(BuildContext context) {
+    final g = GaletColors.of(context);
+    final n = p.courseIds.length;
+    final base = _line(g);
+    final bold = base.copyWith(fontWeight: FontWeight.w700, color: g.petaleText);
+    final line = p.toPace > 0
+        ? TextSpan(style: base, children: [
+            const TextSpan(text: 'Encore '),
+            TextSpan(text: _plural(p.toPace, 'bloc', 'blocs'), style: bold),
+            TextSpan(text: ' pour tenir tes ${_hours(goalMinutes)}'),
+          ])
+        : TextSpan(style: base, children: [
+            const TextSpan(text: 'Dans le rythme. '),
+            TextSpan(text: 'Un de plus ?', style: bold),
+          ]);
+    return _Card(
+      builder: (roomy) => Row(children: [
+        SizedBox(
+          width: roomy ? 104 : 84,
+          child: CustomPaint(
+            size: Size.infinite,
+            painter: _PilePainter(
+              colors: [for (final id in p.courseIds) courseColor(id)],
+              dashed: p.dashed + (p.oneMore ? 1 : 0),
+              emptyStroke: g.muted.withValues(alpha: 0.6),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(_plural(n, 'galet', 'galets'), style: _headline(g), maxLines: 1, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 2),
+              Text.rich(line, maxLines: roomy ? 2 : 1, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 4),
-              Text.rich(line, maxLines: 3, overflow: TextOverflow.ellipsis),
+              Text.rich(
+                TextSpan(style: base.copyWith(fontSize: 12), children: [
+                  TextSpan(text: 'Semaine : ${p.weekDone} sur ${p.weekGoal}'),
+                  if (streak.current > 0) ...[
+                    const TextSpan(text: ' · '),
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: Icon(Icons.local_fire_department_rounded, size: 14, color: g.petaleText),
+                    ),
+                    TextSpan(text: ' ${streak.current} j'),
+                  ],
+                ]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ],
           ),
         ),
@@ -149,72 +343,67 @@ class _PebblesCard extends StatelessWidget {
   }
 }
 
-/// Bocal de galets : rangées remplies depuis le bas, de gauche à droite, puis emplacements vides
-/// en pointillés jusqu'à l'objectif. Si tout ne tient pas à taille normale, les galets rétrécissent.
-class _JarPainter extends CustomPainter {
+/// Tas de galets : les galets du jour (couleur du cours) puis les emplacements en pointillés, en
+/// rangées de plus en plus courtes depuis le bas. Si le tas ne tient pas, les galets rétrécissent,
+/// jamais sous 60 % de leur taille (le haut est alors coupé).
+class _PilePainter extends CustomPainter {
   final List<Color> colors;
-  final int goal;
-  final Color fill;
+  final int dashed;
   final Color emptyStroke;
-  _JarPainter({required this.colors, required this.goal, required this.fill, required this.emptyStroke});
+  _PilePainter({required this.colors, required this.dashed, required this.emptyStroke});
+
+  /// Largeurs des rangées, du bas vers le haut (au moins 3 galets en bas).
+  static List<int> rowsFor(int n) {
+    var w = math.max(3, ((math.sqrt(8 * n + 1) - 1) / 2).ceil());
+    final rows = <int>[];
+    var left = n;
+    while (left > 0) {
+      final k = math.min(w, left);
+      rows.add(k);
+      left -= k;
+      w = math.max(1, w - 1);
+    }
+    return rows;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final jar = RRect.fromRectAndCorners(
-      Offset.zero & size,
-      topLeft: const Radius.circular(16),
-      topRight: const Radius.circular(16),
-      bottomLeft: const Radius.circular(32),
-      bottomRight: const Radius.circular(32),
-    );
-    canvas.drawRRect(jar, Paint()..color = fill);
+    final n = colors.length + dashed;
+    if (n == 0) return;
+    final rows = rowsFor(n);
+    const pw = 22.0, ph = 15.0, dx = 24.0, dy = 16.0;
+    final scale = math.max(0.6, math.min(1.0, math.min(size.width / (rows.first * dx), size.height / (rows.length * dy))));
     canvas.save();
-    canvas.clipRRect(jar);
-
-    const pad = 8.0, gap = 2.0;
-    final total = math.max(colors.length, goal);
-    if (total == 0) {
-      canvas.restore();
-      return;
-    }
-    final w = size.width - 2 * pad, h = size.height - 2 * pad;
-    // Échelle décroissante jusqu'à ce que tous les emplacements tiennent (pas de débordement).
-    var scale = 1.0;
-    int cols(double s) => math.max(1, (w / (18 * s + gap)).floor());
-    int rows(double s) => math.max(1, (h / (13 * s + gap)).floor());
-    while (scale > 0.25 && cols(scale) * rows(scale) < total) {
-      scale -= 0.05;
-    }
-    final nc = cols(scale);
-    final cellW = w / nc;
-    final cellH = 13 * scale + gap;
-
-    for (var i = 0; i < total; i++) {
-      final row = i ~/ nc, col = i % nc;
-      // Variation déterministe par indice : taille 15–18 × 11–13 et légère rotation.
-      final pw = (15 + (i * 7) % 4) * scale, ph = (11 + (i * 5) % 3) * scale;
-      final angle = (((i * 37) % 13) - 6) * 0.025;
-      final cx = pad + cellW * (col + 0.5);
-      final cy = size.height - pad - cellH * (row + 0.5);
-      canvas.save();
-      canvas.translate(cx, cy);
-      canvas.rotate(angle);
-      final r = RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset.zero, width: pw, height: ph), Radius.circular(ph * 0.5));
-      if (i < colors.length) {
-        canvas.drawRRect(r, Paint()..color = colors[i]);
-      } else {
-        _dashed(canvas, Path()..addRRect(r), Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = emptyStroke);
+    canvas.clipRect(Offset.zero & size);
+    var k = 0;
+    for (var r = 0; r < rows.length; r++) {
+      final cnt = rows[r];
+      for (var j = 0; j < cnt; j++) {
+        // Léger décalage et rotation déterministes par indice : un tas, pas une grille.
+        final jitter = (((r * 7 + j * 3) % 3) - 1) * scale;
+        final cx = size.width / 2 + (j - (cnt - 1) / 2) * dx * scale + jitter;
+        final cy = size.height - (ph / 2 + 1) * scale - r * dy * scale;
+        canvas.save();
+        canvas.translate(cx, cy);
+        canvas.rotate((((k * 37) % 13) - 6) * 0.025);
+        final rect = RRect.fromRectAndRadius(
+            Rect.fromCenter(center: Offset.zero, width: pw * scale, height: ph * scale), Radius.circular(ph * scale / 2));
+        if (k < colors.length) {
+          canvas.drawRRect(rect, Paint()..color = colors[k]);
+        } else {
+          _dashedPath(canvas, Path()..addRRect(rect), Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1
+            ..color = emptyStroke);
+        }
+        canvas.restore();
+        k++;
       }
-      canvas.restore();
     }
     canvas.restore();
   }
 
-  void _dashed(Canvas canvas, Path path, Paint paint) {
+  void _dashedPath(Canvas canvas, Path path, Paint paint) {
     for (final PathMetric m in path.computeMetrics()) {
       for (var d = 0.0; d < m.length; d += 5) {
         canvas.drawPath(m.extractPath(d, math.min(d + 3, m.length)), paint);
@@ -223,78 +412,8 @@ class _JarPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_JarPainter old) =>
-      old.goal != goal ||
-      old.fill != fill ||
-      old.emptyStroke != emptyStroke ||
-      !listEquals(old.colors, colors);
-}
-
-// ───────────────────────── Série ─────────────────────────
-
-class _StreakCard extends StatelessWidget {
-  final Streak streak;
-  final DateTime now;
-  const _StreakCard({super.key, required this.streak, required this.now});
-
-  @override
-  Widget build(BuildContext context) {
-    final g = GaletColors.of(context);
-    const initials = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
-    final head = streak.current == 0 ? 'Pas encore de série' : "${_plural(streak.current, 'jour', 'jours')} d'affilée";
-    return _Card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(head, style: _headline(g), maxLines: 1, overflow: TextOverflow.ellipsis),
-          const SizedBox(height: 2),
-          Text('Record : ${_plural(streak.best, 'jour', 'jours')}', style: _line(g), maxLines: 1),
-          const SizedBox(height: 8),
-          Row(children: [
-            for (var i = 0; i < 7; i++) ...[
-              if (i > 0) const SizedBox(width: 6),
-              _Day(
-                met: streak.last7[i],
-                today: i == 6,
-                // i = 6 est aujourd'hui ; les autres reculent jour par jour.
-                initial: initials[DateTime(now.year, now.month, now.day - (6 - i)).weekday - 1],
-                g: g,
-              ),
-            ],
-          ]),
-        ],
-      ),
-    );
-  }
-}
-
-class _Day extends StatelessWidget {
-  final bool met, today;
-  final String initial;
-  final GaletColors g;
-  const _Day({required this.met, required this.today, required this.initial, required this.g});
-
-  @override
-  Widget build(BuildContext context) {
-    final color = !met ? g.emptyDot : (today ? g.braise : g.ink);
-    return SizedBox(
-      width: 14,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Container(
-          width: 14,
-          height: 14,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-            boxShadow: met && today ? [BoxShadow(color: g.braise.withValues(alpha: 0.5), blurRadius: 8)] : null,
-          ),
-        ),
-        const SizedBox(height: 3),
-        Text(initial, style: TextStyle(fontSize: 11, color: g.muted, height: 1.1)),
-      ]),
-    );
-  }
+  bool shouldRepaint(_PilePainter old) =>
+      old.dashed != dashed || old.emptyStroke != emptyStroke || !listEquals(old.colors, colors);
 }
 
 // ───────────────────────── Examen ─────────────────────────
@@ -302,67 +421,58 @@ class _Day extends StatelessWidget {
 class _ExamCard extends StatelessWidget {
   final AppController c;
   final ExamProgress e;
-  const _ExamCard({super.key, required this.c, required this.e});
+
+  /// ▶ seulement s'il n'y a pas de révision prévue aujourd'hui (sinon il est sur la carte du jour).
+  final bool showPlay;
+  const _ExamCard({super.key, required this.c, required this.e, required this.showPlay});
 
   @override
   Widget build(BuildContext context) {
     final g = GaletColors.of(context);
-    final course = c.store.courseById(e.exam.courseId);
-    final name = course?.name ?? e.exam.title;
-    final color = courseColor(e.exam.courseId);
-    final when = e.days > 1 ? 'dans ${e.days} jours' : daysUntilLabel(e.days);
-    final studied = formatMinutesLabel(e.studiedSeconds);
+    // Le nom de l'examen (« Sign & syst (écrit) ») ; la pastille donne le cours.
+    final name = e.exam.title;
     final planned = e.plannedMinutes;
-    final ratio = planned <= 0 ? 0.0 : (e.studiedSeconds / (planned * 60)).clamp(0.0, 1.0);
-    const tab = [FontFeature.tabularFigures()];
+    final studied = formatMinutesLabel(e.studiedSeconds);
+    Widget when(bool roomy) {
+      final big = TextStyle(
+          fontFamily: kTitleFont, fontSize: roomy ? 30 : 24, fontWeight: FontWeight.w600, color: g.ink, height: 1.05);
+      return e.days > 1
+          ? Text.rich(TextSpan(children: [
+              TextSpan(text: '${e.days}', style: big),
+              TextSpan(text: ' jours', style: _line(g).copyWith(fontSize: 14)),
+            ]), maxLines: 1)
+        : Text(daysUntilLabel(e.days), style: big.copyWith(fontSize: roomy ? 24 : 20), maxLines: 1);
+    }
+
     return _Card(
-      child: Row(children: [
+      builder: (roomy) => Row(children: [
         Expanded(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(children: [
-                courseDot(e.exam.courseId, size: 10),
-                const SizedBox(width: 8),
-                Expanded(child: Text(name, style: _headline(g), maxLines: 1, overflow: TextOverflow.ellipsis)),
-              ]),
+              if (roomy) _label(g, 'PROCHAIN EXAMEN'),
+              when(roomy),
               const SizedBox(height: 2),
-              Text('Examen $when', style: _line(g), maxLines: 1, overflow: TextOverflow.ellipsis),
-              const SizedBox(height: 8),
-              if (planned > 0) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(3),
-                  child: LinearProgressIndicator(value: ratio, minHeight: 5, color: color, backgroundColor: g.track),
-                ),
-                const SizedBox(height: 4),
-              ],
+              Row(children: [
+                courseDot(e.exam.courseId, size: 8),
+                const SizedBox(width: 6),
+                Expanded(child: Text(name, style: _line(g), maxLines: 1, overflow: TextOverflow.ellipsis)),
+              ]),
+              if (planned > 0) _bar(g, e.studiedSeconds / (planned * 60), courseColor(e.exam.courseId)),
               Text(
                 planned > 0 ? '$studied / ${formatMinutesLabel(planned * 60)}' : '$studied révisées',
-                style: TextStyle(fontSize: 12, color: g.muted, fontFeatures: tab),
+                style: TextStyle(fontSize: 12, color: g.muted, fontFeatures: _tab),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ],
           ),
         ),
-        const SizedBox(width: 10),
-        // Pendant une session, le cours ne peut pas changer : ▶ désactivé, comme les puces récentes.
-        Tooltip(
-          message: 'Réviser $name',
-          child: Opacity(
-            opacity: c.busy ? 0.5 : 1,
-            child: Material(
-              color: g.selected,
-              shape: const CircleBorder(),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: c.busy ? null : () => c.selectCourse(e.exam.courseId),
-                child: SizedBox(width: 44, height: 44, child: Icon(Icons.play_arrow_rounded, color: g.ink)),
-              ),
-            ),
-          ),
-        ),
+        if (showPlay) ...[
+          const SizedBox(width: 10),
+          _PlayButton(c: c, courseId: e.exam.courseId),
+        ],
       ]),
     );
   }

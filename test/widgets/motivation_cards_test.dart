@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../helpers.dart';
 
 Future<(AppController, Device)> _pump(WidgetTester t, {bool withData = true, bool exam = false, bool compact = false,
-    DateTime? at, void Function(Device d, Course a, Course b)? setup}) async {
+    DateTime? at, double? height, void Function(Device d, Course a, Course b)? setup}) async {
   t.view.physicalSize = compact ? const Size(400, 800) : const Size(1280, 920);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
@@ -39,7 +39,13 @@ Future<(AppController, Device)> _pump(WidgetTester t, {bool withData = true, boo
     home: Scaffold(
       body: ListenableBuilder(
         listenable: c,
-        builder: (_, __) => Center(child: MotivationCards(c: c, compact: compact)),
+        builder: (_, __) => Center(
+          child: SizedBox(
+            width: double.infinity,
+            height: height ?? (compact ? 112 : 128),
+            child: MotivationCards(c: c, compact: compact),
+          ),
+        ),
       ),
     ),
   ));
@@ -52,104 +58,161 @@ Future<void> _end(WidgetTester t, AppController c) async {
 }
 
 void main() {
-  testWidgets('carte galets : 3 galets sur 24 et rythme', (t) async {
-    final (c, _) = await _pump(t);
-    expect(find.text('3 galets sur 24'), findsOneWidget);
-    expect(find.textContaining('Encore 4 blocs aujourd\'hui pour tenir tes 10 h'), findsOneWidget);
+  group('carte du jour', () {
+    testWidgets('révision prévue : remplissage et ▶ sélectionne le cours', (t) async {
+      final (c, d) = await _pump(t, setup: (d, _, b) {
+        d.store.addPlan(kind: PlanKind.revision, title: 'Chapitre 3', courseId: b.id, date: '2026-12-01', estimatedMinutes: 60);
+      });
+      final today = find.byKey(const ValueKey('card-today'));
+      expect(find.descendant(of: today, matching: find.text('Chapitre 3')), findsOneWidget);
+      expect(find.descendant(of: today, matching: find.textContaining('30 min faites')), findsOneWidget);
+      await t.tap(find.byTooltip('Réviser Algèbre'));
+      await t.pump();
+      final b = d.store.data.courses.firstWhere((x) => x.name == 'Algèbre');
+      expect(c.selectedCourseId, b.id);
+      await _end(t, c);
+    });
+
+    testWidgets('deux révisions : +1', (t) async {
+      final (c, _) = await _pump(t, setup: (d, a, b) {
+        d.store.addPlan(kind: PlanKind.revision, title: 'R1', courseId: b.id, date: '2026-12-01');
+        d.store.addPlan(kind: PlanKind.revision, title: 'R2', courseId: a.id, date: '2026-12-01');
+      });
+      expect(find.text('+1'), findsOneWidget);
+      await _end(t, c);
+    });
+
+    testWidgets('sans révision : temps du jour et Planifier', (t) async {
+      final (c, _) = await _pump(t);
+      final today = find.byKey(const ValueKey('card-today'));
+      expect(find.descendant(of: today, matching: find.text("Rien de prévu aujourd'hui")), findsOneWidget);
+      expect(find.descendant(of: today, matching: find.text('Algèbre')), findsOneWidget);
+      expect(find.descendant(of: today, matching: find.text('30 min')), findsOneWidget);
+      await t.tap(find.text('Planifier'));
+      await t.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
+      await _end(t, c);
+    });
+
+    testWidgets('▶ désactivé pendant une session', (t) async {
+      final (c, d) = await _pump(t, setup: (d, _, b) {
+        d.store.addPlan(kind: PlanKind.revision, title: 'R', courseId: b.id, date: '2026-12-01');
+      });
+      final a = d.store.data.courses.firstWhere((x) => x.name == 'Analyse');
+      c.selectCourse(a.id);
+      c.startPomodoro();
+      await t.pump();
+      final ink = t.widget<InkWell>(find.descendant(of: find.byTooltip('Réviser Algèbre'), matching: find.byType(InkWell)));
+      expect(ink.onTap, isNull);
+      await _end(t, c);
+    });
+  });
+
+  group('carte semaine', () {
+    testWidgets('galets du jour et vrai nombre', (t) async {
+      final (c, _) = await _pump(t);
+      final week = find.byKey(const ValueKey('card-week'));
+      expect(find.descendant(of: week, matching: find.text('1 galet')), findsOneWidget);
+      expect(find.descendant(of: week, matching: find.textContaining('Encore 4 blocs pour tenir tes 10 h')), findsOneWidget);
+      expect(find.descendant(of: week, matching: find.textContaining('Semaine : 3 sur 24')), findsOneWidget);
+      await _end(t, c);
+    });
+
+    testWidgets('en retard : texte non plafonné', (t) async {
+      final (c, _) = await _pump(t, withData: false, setup: (d, _, __) {
+        d.store.updateSettings((s) => s.weeklyGoalMinutes = 1200);
+      });
+      expect(find.textContaining('Encore 14 blocs'), findsOneWidget);
+      expect(find.text('0 galet'), findsOneWidget);
+      await _end(t, c);
+    });
+
+    testWidgets('dans le rythme : un de plus', (t) async {
+      final (c, _) = await _pump(t, withData: false, at: DateTime(2026, 12, 7, 10), setup: (d, a, _) {
+        d.store.addSession(courseId: a.id, start: DateTime(2026, 12, 7, 8), end: DateTime(2026, 12, 7, 18, 30));
+      });
+      expect(find.textContaining('Dans le rythme. Un de plus ?'), findsOneWidget);
+      await _end(t, c);
+    });
+
+    testWidgets('un seul bloc : singulier', (t) async {
+      final (c, _) = await _pump(t, withData: false, setup: (d, a, _) {
+        d.store.addSession(courseId: a.id, start: DateTime(2026, 12, 1, 10), end: DateTime(2026, 12, 1, 10, 25));
+        d.store.updateSettings((s) => s.weeklyGoalMinutes = 175); // cible 50 min, 25 min faites
+      });
+      expect(find.textContaining('Encore 1 bloc pour'), findsOneWidget);
+      expect(find.textContaining('1 blocs'), findsNothing);
+      await _end(t, c);
+    });
+  });
+
+  group('carte examen', () {
+    testWidgets('jours restants, nom, progression ; absente sans examen', (t) async {
+      final (c, _) = await _pump(t, exam: true);
+      final exam = find.byKey(const ValueKey('card-exam'));
+      expect(find.descendant(of: exam, matching: find.text('12 jours')), findsOneWidget);
+      expect(find.descendant(of: exam, matching: find.text('Examen')), findsOneWidget);
+      expect(find.descendant(of: exam, matching: find.textContaining('/ 8 h')), findsOneWidget);
+      await _end(t, c);
+      final (c2, _) = await _pump(t);
+      expect(find.byKey(const ValueKey('card-exam')), findsNothing);
+      expect(find.byKey(const ValueKey('card-today')), findsOneWidget);
+      expect(find.byKey(const ValueKey('card-week')), findsOneWidget);
+      await _end(t, c2);
+    });
+
+    testWidgets('sans révision du jour, ▶ de l\'examen sélectionne son cours', (t) async {
+      final (c, d) = await _pump(t, exam: true);
+      await t.tap(find.descendant(of: find.byKey(const ValueKey('card-exam')), matching: find.byTooltip('Réviser Algèbre')));
+      await t.pump();
+      expect(c.selectedCourseId, d.store.data.courses.firstWhere((x) => x.name == 'Algèbre').id);
+      await _end(t, c);
+    });
+
+    testWidgets('aujourd\'hui, demain, sans minutes planifiées', (t) async {
+      final (c, _) = await _pump(t, withData: false, setup: (d, _, b) {
+        d.store.addPlan(kind: PlanKind.exam, title: 'E', courseId: b.id, date: '2026-12-01');
+        d.store.addSession(courseId: b.id, start: DateTime(2026, 12, 1, 10), end: DateTime(2026, 12, 1, 11, 30));
+      });
+      expect(find.text("aujourd'hui"), findsOneWidget);
+      expect(find.text('1 h 30 révisées'), findsOneWidget);
+      await _end(t, c);
+      final (c2, _) = await _pump(t, withData: false, setup: (d, _, b) {
+        d.store.addPlan(kind: PlanKind.exam, title: 'E', courseId: b.id, date: '2026-12-02');
+      });
+      expect(find.text('demain'), findsOneWidget);
+      await _end(t, c2);
+    });
+  });
+
+  testWidgets('téléphone : liste horizontale, ordre jour, semaine, examen', (t) async {
+    final (c, _) = await _pump(t, exam: true, compact: true);
+    expect(find.byType(ListView), findsOneWidget);
+    double x(String k) => t.getTopLeft(find.byKey(ValueKey(k))).dx;
+    expect(x('card-today'), lessThan(x('card-week')));
+    await t.drag(find.byType(ListView), const Offset(-400, 0));
+    await t.pump();
+    expect(x('card-week'), lessThan(x('card-exam')));
     await _end(t, c);
   });
 
-  testWidgets('sans examen : deux cartes seulement', (t) async {
-    final (c, _) = await _pump(t);
-    expect(find.byKey(const ValueKey('card-pebbles')), findsOneWidget);
-    expect(find.byKey(const ValueKey('card-streak')), findsOneWidget);
-    expect(find.byKey(const ValueKey('card-exam')), findsNothing);
-    await _end(t, c);
-  });
-
-  testWidgets('carte examen : jours, progression, ▶ sélectionne le cours', (t) async {
-    final (c, d) = await _pump(t, exam: true);
-    expect(find.byKey(const ValueKey('card-exam')), findsOneWidget);
-    expect(find.text('Examen dans 12 jours'), findsOneWidget);
-    expect(find.textContaining('/ 8 h'), findsOneWidget);
-    await t.tap(find.byTooltip('Réviser Algèbre'));
-    await t.pump();
-    final b = d.store.data.courses.firstWhere((x) => x.name == 'Algèbre');
-    expect(c.selectedCourseId, b.id);
-    await _end(t, c);
-  });
-
-  testWidgets('carte examen : ▶ désactivé pendant une session', (t) async {
-    final (c, d) = await _pump(t, exam: true);
-    final a = d.store.data.courses.firstWhere((x) => x.name == 'Analyse');
-    c.selectCourse(a.id);
-    c.startPomodoro();
-    await t.pump();
-    await t.tap(find.byTooltip('Réviser Algèbre'), warnIfMissed: false);
-    await t.pump();
-    expect(c.selectedCourseId, a.id);
-    final ink = t.widget<InkWell>(
-        find.descendant(of: find.byTooltip('Réviser Algèbre'), matching: find.byType(InkWell)));
-    expect(ink.onTap, isNull);
-    await _end(t, c);
-  });
+  for (final (h, compact, label) in const [(128.0, false, false), (166.0, false, true), (112.0, true, false)]) {
+    testWidgets('rangée de $h (${compact ? 'téléphone' : 'bureau'}) : aucun débordement', (t) async {
+      final (c, _) = await _pump(t, exam: true, compact: compact, height: h, setup: (d, _, b) {
+        d.store.addPlan(kind: PlanKind.revision, title: 'Un titre de révision assez long', courseId: b.id, date: '2026-12-01', estimatedMinutes: 90);
+      });
+      expect(t.takeException(), isNull);
+      expect(find.text("AUJOURD'HUI"), label ? findsOneWidget : findsNothing);
+      expect(find.text('PROCHAIN EXAMEN'), label ? findsOneWidget : findsNothing);
+      await _end(t, c);
+    });
+  }
 
   testWidgets('données vides : sans exception', (t) async {
     final (c, _) = await _pump(t, withData: false);
-    expect(find.text('0 galets sur 24'), findsOneWidget);
-    expect(find.text('Pas encore de série'), findsOneWidget);
+    expect(find.text('0 galet'), findsOneWidget);
+    expect(find.text("Rien de prévu aujourd'hui"), findsOneWidget);
     expect(t.takeException(), isNull);
     await _end(t, c);
-  });
-
-  testWidgets('téléphone : liste horizontale', (t) async {
-    final (c, _) = await _pump(t, exam: true, compact: true);
-    expect(find.byType(ListView), findsOneWidget);
-    expect(find.text('3 galets sur 24'), findsOneWidget);
-    await _end(t, c);
-  });
-
-  testWidgets('rythme tenu, 1 galet, 1 jour de série', (t) async {
-    final (c, d) = await _pump(t, withData: false, at: DateTime(2026, 12, 7, 10), setup: (d, a, _) {
-      // dimanche : objectif de 10 h atteint dans la semaine ; un seul galet n'est pas le cas ici
-      d.store.addSession(courseId: a.id, start: DateTime(2026, 12, 7, 8), end: DateTime(2026, 12, 7, 18, 30));
-    });
-    expect(find.textContaining('Dans le rythme pour tes 10 h'), findsOneWidget);
-    expect(find.text("1 jour d'affilée"), findsOneWidget);
-    expect(find.text('Record : 1 jour'), findsOneWidget);
-    await _end(t, c);
-  });
-
-  testWidgets('1 galet sur G et Encore 1 bloc', (t) async {
-    final (c, _) = await _pump(t, withData: false, setup: (d, a, _) {
-      d.store.addSession(courseId: a.id, start: DateTime(2026, 12, 1, 10), end: DateTime(2026, 12, 1, 10, 25));
-      d.store.updateSettings((s) => s.weeklyGoalMinutes = 100); // 4 blocs, cible du jour ~28,6 min
-    });
-    expect(find.text('1 galet sur 4'), findsOneWidget);
-    expect(find.textContaining('Encore 1 bloc aujourd'), findsOneWidget);
-    await _end(t, c);
-    final (c2, _) = await _pump(t, withData: false, setup: (d, a, _) {
-      d.store.addSession(courseId: a.id, start: DateTime(2026, 12, 1, 10), end: DateTime(2026, 12, 1, 10, 25));
-      d.store.updateSettings((s) => s.weeklyGoalMinutes = 175); // cible 50 min, 25 min faites
-    });
-    expect(find.textContaining('Encore 1 bloc aujourd'), findsOneWidget);
-    expect(find.textContaining('1 blocs'), findsNothing);
-    await _end(t, c2);
-  });
-
-  testWidgets('examen aujourd\'hui, demain, sans minutes planifiées', (t) async {
-    final (c, _) = await _pump(t, withData: false, setup: (d, _, b) {
-      d.store.addPlan(kind: PlanKind.exam, title: 'E', courseId: b.id, date: '2026-12-01');
-      d.store.addSession(courseId: b.id, start: DateTime(2026, 12, 1, 10), end: DateTime(2026, 12, 1, 11, 30));
-    });
-    expect(find.text("Examen aujourd'hui"), findsOneWidget);
-    expect(find.text('1 h 30 révisées'), findsOneWidget);
-    expect(find.byType(LinearProgressIndicator), findsNothing);
-    await _end(t, c);
-    final (c2, _) = await _pump(t, withData: false, setup: (d, _, b) {
-      d.store.addPlan(kind: PlanKind.exam, title: 'E', courseId: b.id, date: '2026-12-02');
-    });
-    expect(find.text('Examen demain'), findsOneWidget);
-    await _end(t, c2);
   });
 }
