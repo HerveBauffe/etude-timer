@@ -22,6 +22,7 @@ Future<String?> promptText(
   bool multiline = false,
   bool allowEmpty = false,
   String? hint,
+  bool digitsOnly = false,
 }) {
   return showDialog<String>(
     context: context,
@@ -34,6 +35,7 @@ Future<String?> promptText(
       multiline: multiline,
       allowEmpty: allowEmpty,
       hint: hint,
+      digitsOnly: digitsOnly,
     ),
   );
 }
@@ -47,6 +49,9 @@ class _TextDialog extends StatefulWidget {
   final bool multiline;
   final bool allowEmpty;
   final String? hint;
+
+  /// Saisie numérique : chiffres seulement, deux au plus (crédits ECTS).
+  final bool digitsOnly;
   const _TextDialog({
     required this.title,
     required this.message,
@@ -56,6 +61,7 @@ class _TextDialog extends StatefulWidget {
     required this.multiline,
     required this.allowEmpty,
     required this.hint,
+    this.digitsOnly = false,
   });
 
   @override
@@ -97,6 +103,10 @@ class _TextDialogState extends State<_TextDialog> {
               minLines: widget.multiline ? 3 : 1,
               maxLines: widget.multiline ? 6 : 1,
               textInputAction: widget.multiline ? TextInputAction.newline : TextInputAction.done,
+              keyboardType: widget.digitsOnly ? TextInputType.number : null,
+              inputFormatters: widget.digitsOnly
+                  ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(2)]
+                  : null,
               decoration: InputDecoration(labelText: widget.label, hintText: widget.hint),
               onSubmitted: widget.multiline ? null : (_) => _submit(),
             ),

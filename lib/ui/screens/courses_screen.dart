@@ -136,6 +136,27 @@ class _CoursesScreenState extends State<CoursesScreen> {
     apply(name);
   }
 
+  Future<void> _editCredits(UE u) async {
+    final v = await promptText(
+      context,
+      title: 'Crédits de « ${u.name} »',
+      message: 'Crédits ECTS de l\'UE (laisser vide pour les retirer).',
+      label: 'Crédits',
+      initial: u.credits?.toString() ?? '',
+      confirmLabel: 'Enregistrer',
+      allowEmpty: true,
+      digitsOnly: true,
+    );
+    if (v == null) return;
+    c.store.setUECredits(u.id, int.tryParse(v));
+  }
+
+  /// « 30 ECTS » : total des UE affichées sous le dossier, null s'il vaut 0.
+  String? _folderCreditsLabel(Folder f) {
+    final n = folderCredits(d, f.id, c.quadri);
+    return n > 0 ? '$n ECTS' : null;
+  }
+
   Future<void> _deleteFolder(Folder f) async {
     final doomed = _descendantFolders(f.id);
     final courseIds = d.ues
@@ -247,6 +268,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     Widget? expandIcon,
     String? badge,
     String? dotCourseId,
+    String? trailingInfo,
   }) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
@@ -272,6 +294,11 @@ class _CoursesScreenState extends State<CoursesScreen> {
                   child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
               ),
+              if (trailingInfo != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 8, right: 8),
+                  child: Text(trailingInfo, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant)),
+                ),
               if (badge != null && badge.isNotEmpty) _badge(badge),
               menu,
             ]),
@@ -318,11 +345,13 @@ class _CoursesScreenState extends State<CoursesScreen> {
           icon: Icons.school_outlined,
           title: u.name,
           badge: quadriBadge(ueQuadris(d, u.id)),
+          trailingInfo: u.credits == null ? null : '${u.credits} ECTS',
           expandIcon: _chevron(u.id),
           onTap: () => setState(() => _toggle(u.id)),
           menu: _menu(const [
             ('course', 'Nouveau cours…', Icons.add),
             ('rename', 'Renommer', Icons.edit_outlined),
+            ('credits', 'Crédits…', Icons.school_outlined),
             ('move', 'Déplacer dans un dossier…', Icons.drive_file_move_outline),
             ('archive', 'Archiver', Icons.archive_outlined),
             ('delete', 'Supprimer', Icons.delete_outline),
@@ -332,6 +361,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
                 _addCourse(u);
               case 'rename':
                 _rename("Renommer l'UE", u.name, (n) => c.store.renameUE(u.id, n));
+              case 'credits':
+                _editCredits(u);
               case 'move':
                 _moveUE(u);
               case 'archive':
@@ -349,6 +380,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
           depth: depth,
           icon: _collapsed.contains(f.id) ? Icons.folder_outlined : Icons.folder_open_outlined,
           title: f.name,
+          trailingInfo: _folderCreditsLabel(f),
           expandIcon: _chevron(f.id),
           onTap: () => setState(() => _toggle(f.id)),
           menu: _menu(const [
