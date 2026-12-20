@@ -94,6 +94,23 @@ class SessionStore {
 
 /// Ce que le système doit montrer pour une séance : notification persistante (avec chronomètre
 /// natif, qui avance sans que l'appli ait besoin de tourner) et alarme de fin de phase.
+/// Barre de progression de la phase en cours, montrée par l'extension GNOME (barre du haut).
+class PanelBar {
+  /// 'work' (bloc de travail) ou 'break' (pause courte, longue ou méritée).
+  final String kind;
+
+  /// Début et fin prévue de la phase (ms depuis 1970) ; null quand la barre est figée.
+  final int? startMs;
+  final int? endMs;
+
+  /// Fraction 0..1 figée (minuteur en pause) ; null quand la barre avance.
+  final double? frozen;
+
+  const PanelBar({required this.kind, this.startMs, this.endMs, this.frozen});
+
+  Map<String, Object?> toJson() => {'kind': kind, 'startMs': startMs, 'endMs': endMs, 'frozen': frozen};
+}
+
 class SessionPlan {
   /// Une notification persistante (service de premier plan) doit être affichée.
   final bool active;
@@ -116,6 +133,9 @@ class SessionPlan {
   final String alarmTitle;
   final String alarmBody;
 
+  /// Barre de la barre du haut (GNOME) ; null = pas de barre (Flow au travail, inactif).
+  final PanelBar? bar;
+
   const SessionPlan({
     required this.active,
     this.title = '',
@@ -128,6 +148,7 @@ class SessionPlan {
     this.alarmAtMs,
     this.alarmTitle = '',
     this.alarmBody = '',
+    this.bar,
   });
 
   static const SessionPlan inactive = SessionPlan(active: false);
@@ -144,6 +165,7 @@ class SessionPlan {
         'alarmAtMs': alarmAtMs,
         'alarmTitle': alarmTitle,
         'alarmBody': alarmBody,
+        'bar': bar?.toJson(),
       };
 
   /// Clé de comparaison : deux plans identiques n'ont pas besoin d'être ré-appliqués.
@@ -178,6 +200,7 @@ SessionPlan planSession(SessionSnapshot s, DateTime now) {
     final isWork = p.isWork;
     final long = p.phase == PomoPhase.longBreak;
     final phaseName = isWork ? 'Travail' : (long ? 'Pause longue' : 'Pause');
+    final kind = isWork ? 'work' : 'break';
 
     if (p.paused) {
       final body = isWork
@@ -185,13 +208,22 @@ SessionPlan planSession(SessionSnapshot s, DateTime now) {
               ? 'Bloc ${p.blockIndex} · reste ${formatHMS(remaining)}'
               : 'Bloc ${p.blockIndex} · +${formatHMS(-remaining)} au-delà de l\'objectif')
           : 'Reste ${formatHMS(remaining)}';
-      return SessionPlan(active: true, title: withLabel('En pause'), body: body, paused: true, canToggle: true);
+      final frozen = p.totalSeconds <= 0 ? 0.0 : (p.elapsedSeconds / p.totalSeconds).clamp(0.0, 1.0);
+      return SessionPlan(
+        active: true,
+        title: withLabel('En pause'),
+        body: body,
+        paused: true,
+        canToggle: true,
+        bar: PanelBar(kind: kind, frozen: frozen),
+      );
     }
     if (!isWork && remaining <= 0) return SessionPlan.inactive; // pause finie, l'événement va suivre
 
     final seg = _ms(s.pomodoro['segmentStart']);
     final beforeMs = (((s.pomodoro['elapsedBeforePause'] as num?) ?? 0) * 1000).round();
     final targetMs = seg == null ? nowMs + (remaining * 1000).round() : seg + (p.totalSeconds * 1000 - beforeMs);
+    final bar = PanelBar(kind: kind, startMs: targetMs - p.totalSeconds * 1000, endMs: targetMs);
 
     if (isWork && remaining <= 0) {
       // Dépassement : le chrono repart à 0 à l'instant de l'objectif et continue (le temps compte).
@@ -202,6 +234,7 @@ SessionPlan planSession(SessionSnapshot s, DateTime now) {
         ticking: true,
         chronoMs: targetMs,
         canToggle: true,
+        bar: bar,
       );
     }
     return SessionPlan(
@@ -217,6 +250,7 @@ SessionPlan planSession(SessionSnapshot s, DateTime now) {
       alarmBody: isWork
           ? (label.isEmpty ? 'Le chrono continue : passe à la pause quand tu veux.' : '$label — le chrono continue, passe à la pause quand tu veux.')
           : (label.isEmpty ? 'Prêt à reprendre ?' : '$label — prêt à reprendre ?'),
+      bar: bar,
     );
   }
 
@@ -256,6 +290,7 @@ SessionPlan planSession(SessionSnapshot s, DateTime now) {
       alarmAtMs: end,
       alarmTitle: 'Pause terminée',
       alarmBody: label.isEmpty ? 'Prêt à reprendre ?' : '$label — prêt à reprendre ?',
+      bar: PanelBar(kind: 'break', startMs: end - f.breakTotalSeconds * 1000, endMs: end),
     );
   }
   return SessionPlan.inactive;

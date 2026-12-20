@@ -20,6 +20,7 @@ class _Backend implements SessionBackend {
 
 void main() {
   _shutdownTests();
+  _panelBarTests();
   _breakControllerTests();
   late FakeClock clock;
   late PomodoroEngine pomo;
@@ -576,4 +577,89 @@ void _breakControllerTests() {
 
 extension _Let<T> on T {
   R let<R>(R Function(T) f) => f(this);
+}
+
+void _panelBarTests() {
+  group('barre de la barre du haut (GNOME)', () {
+    late FakeClock clock;
+    late PomodoroEngine pomo;
+    late FlowEngine flow;
+    setUp(() {
+      clock = FakeClock();
+      pomo = PomodoroEngine(settings: Settings.new, onWorkLogged: (_) {}, onEvent: (_, __) {}, now: clock.call);
+      flow = FlowEngine(settings: Settings.new, onWorkLogged: (_) {}, onBreakEnded: (_) {}, now: clock.call);
+    });
+    SessionSnapshot snapPomo() => SessionSnapshot(mode: 'pomodoro', courseLabel: 'X', savedAt: clock.t, pomodoro: pomo.toJson());
+    SessionSnapshot snapFlow() => SessionSnapshot(mode: 'flow', courseLabel: 'X', savedAt: clock.t, flow: flow.toJson());
+    int nowMs() => clock.t.millisecondsSinceEpoch;
+
+    test('bloc de travail : barre « work » du début à l\'objectif', () {
+      pomo.startWork('c1');
+      clock.advance(minutes: 5);
+      final bar = planSession(snapPomo(), clock.t).bar!;
+      expect(bar.kind, 'work');
+      expect(bar.endMs, closeTo(nowMs() + 20 * 60000, 5));
+      expect(bar.endMs! - bar.startMs!, closeTo(25 * 60000, 5));
+      expect(bar.frozen, isNull);
+    });
+
+    test('au-delà de l\'objectif : mêmes bornes (l\'extension la montre pleine)', () {
+      pomo.startWork('c1');
+      clock.advance(minutes: 30);
+      final bar = planSession(snapPomo(), clock.t).bar!;
+      expect(bar.kind, 'work');
+      expect(bar.endMs!, lessThan(nowMs()));
+    });
+
+    test('en pause : barre figée à la fraction écoulée', () {
+      pomo.startWork('c1');
+      clock.advance(minutes: 10);
+      pomo.togglePause();
+      final bar = planSession(snapPomo(), clock.t).bar!;
+      expect(bar.kind, 'work');
+      expect(bar.frozen, closeTo(0.4, 0.001));
+      expect(bar.startMs, isNull);
+      expect(bar.endMs, isNull);
+    });
+
+    test('pause courte : barre « break »', () {
+      pomo.startWork('c1');
+      pomo.skip();
+      clock.advance(minutes: 1);
+      final bar = planSession(snapPomo(), clock.t).bar!;
+      expect(bar.kind, 'break');
+      expect(bar.endMs! - bar.startMs!, closeTo(pomo.totalSeconds * 1000, 5));
+    });
+
+    test('Flow au travail : pas de barre', () {
+      flow.start('c1');
+      clock.advance(minutes: 10);
+      final plan = planSession(snapFlow(), clock.t);
+      expect(plan.active, isTrue);
+      expect(plan.bar, isNull);
+      flow.togglePause();
+      expect(planSession(snapFlow(), clock.t).bar, isNull);
+    });
+
+    test('pause méritée du Flow : barre « break »', () {
+      flow.start('c1');
+      clock.advance(minutes: 50);
+      flow.stop();
+      flow.confirmReview(withBreak: true);
+      clock.advance(minutes: 1);
+      final bar = planSession(snapFlow(), clock.t).bar!;
+      expect(bar.kind, 'break');
+      expect(bar.endMs! - bar.startMs!, closeTo(flow.breakTotalSeconds * 1000, 5));
+    });
+
+    test('inactif : pas de barre', () {
+      expect(SessionPlan.inactive.bar, isNull);
+    });
+
+    test('la barre fait partie de la clé', () {
+      const a = SessionPlan(active: true, bar: PanelBar(kind: 'work', startMs: 1, endMs: 2));
+      const b = SessionPlan(active: true, bar: PanelBar(kind: 'work', frozen: 0.5));
+      expect(a.key, isNot(b.key));
+    });
+  });
 }
