@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/formatting.dart';
@@ -62,6 +63,48 @@ class _PlanningScreenState extends State<PlanningScreen> {
 
   BorderSide _outline(PlanItem p) =>
       _highlighted(p) ? BorderSide(color: GaletColors.of(context).ink, width: 1.5) : BorderSide.none;
+
+  // ───────────── Glisser-déposer (révisions) ─────────────
+
+  /// Bureau : glisser à la souris ; téléphone : appui long pour soulever (l'appui long sert alors
+  /// aussi à l'édition : relâchée sans dépôt, la révision s'ouvre en édition).
+  bool get _mouseDrag => switch (defaultTargetPlatform) {
+        TargetPlatform.linux || TargetPlatform.windows || TargetPlatform.macOS => true,
+        _ => false,
+      };
+
+  /// Rend une révision déplaçable (un examen reste fixe).
+  Widget _draggable(PlanItem p, Widget child, {required double width}) {
+    if (p.isExam) return child;
+    final feedback = Material(
+      type: MaterialType.transparency,
+      child: SizedBox(width: width, child: Opacity(opacity: 0.9, child: child)),
+    );
+    final ghost = Opacity(opacity: 0.4, child: child);
+    if (_mouseDrag) {
+      return Draggable<PlanItem>(data: p, feedback: feedback, childWhenDragging: ghost, child: child);
+    }
+    return LongPressDraggable<PlanItem>(
+      data: p,
+      feedback: feedback,
+      childWhenDragging: ghost,
+      onDraggableCanceled: (_, _) => _edit(p),
+      child: child,
+    );
+  }
+
+  /// Case d'un jour qui accepte une révision venue d'un autre jour ; `hover` : survolée.
+  Widget _dropTarget(DateTime day, Widget Function(bool hover) build) {
+    final key = dateKey(day);
+    return DragTarget<PlanItem>(
+      onWillAcceptWithDetails: (d) => !d.data.isExam && d.data.date != key,
+      onAcceptWithDetails: (d) {
+        c.store.movePlan(d.data.id, key);
+        setState(() => _selected = day);
+      },
+      builder: (context, candidates, _) => build(candidates.isNotEmpty),
+    );
+  }
 
   DateTime _today() {
     final n = widget.now();
@@ -230,7 +273,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
             // Une révision ouvre le minuteur, un examen met en évidence les révisions de son cours ;
             // l'édition passe par appui long ou clic droit.
             onTap: () => exam ? _tapExam(p) : c.openRevision(p),
-            onLongPress: () => _edit(p),
+            onLongPress: exam || _mouseDrag ? () => _edit(p) : null,
             onSecondaryTap: () => _edit(p),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
@@ -258,7 +301,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
         ),
       ),
     );
-    return Opacity(opacity: _dimmed(p) ? 0.3 : 1, child: chip);
+    return _draggable(p, Opacity(opacity: _dimmed(p) ? 0.3 : 1, child: chip), width: 150);
   }
 
   Widget _weekCard(PlanItem p, {bool fill = false}) {
@@ -278,7 +321,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: () => exam ? _tapExam(p) : c.openRevision(p),
-          onLongPress: () => _edit(p),
+          onLongPress: exam || _mouseDrag ? () => _edit(p) : null,
           onSecondaryTap: () => _edit(p),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
@@ -329,7 +372,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
         ),
       ),
     );
-    return Opacity(opacity: _dimmed(p) ? 0.3 : 1, child: card);
+    return _draggable(p, Opacity(opacity: _dimmed(p) ? 0.3 : 1, child: card), width: fill ? 320 : 300);
   }
 
   // ───────────── Vues ─────────────
@@ -359,7 +402,9 @@ class _PlanningScreenState extends State<PlanningScreen> {
     ]);
   }
 
-  Widget _monthCell(DateTime day, DateTime today) {
+  Widget _monthCell(DateTime day, DateTime today) => _dropTarget(day, (hover) => _monthCellBody(day, today, hover));
+
+  Widget _monthCellBody(DateTime day, DateTime today, bool hover) {
     final scheme = Theme.of(context).colorScheme;
     final inMonth = _inPeriod(day);
     final isToday = day == today;
@@ -370,7 +415,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
     return Padding(
       padding: const EdgeInsets.all(2),
       child: Material(
-        color: inMonth ? scheme.surfaceContainerLow : Colors.transparent,
+        color: hover ? GaletColors.of(context).selected : (inMonth ? scheme.surfaceContainerLow : Colors.transparent),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: isToday ? BorderSide(color: GaletColors.of(context).ink, width: 1.5) : BorderSide.none,
@@ -413,10 +458,10 @@ class _PlanningScreenState extends State<PlanningScreen> {
     final today = _today();
     return Column(children: [
       for (final day in weekDays(_anchor))
-        Padding(
+        _dropTarget(day, (hover) => Padding(
           padding: const EdgeInsets.only(bottom: 6),
           child: Material(
-            color: scheme.surfaceContainerLow,
+            color: hover ? GaletColors.of(context).selected : scheme.surfaceContainerLow,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
               side: day == today ? BorderSide(color: GaletColors.of(context).ink, width: 1.5) : BorderSide.none,
@@ -453,7 +498,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
               ),
             ),
           ),
-        ),
+        )),
     ]);
   }
 
@@ -522,7 +567,10 @@ class _PlanningScreenState extends State<PlanningScreen> {
     ]);
   }
 
-  Widget _compactCell(DateTime day, DateTime today, DateTime sel) {
+  Widget _compactCell(DateTime day, DateTime today, DateTime sel) =>
+      _dropTarget(day, (hover) => _compactCellBody(day, today, sel, hover));
+
+  Widget _compactCellBody(DateTime day, DateTime today, DateTime sel, bool hover) {
     final scheme = Theme.of(context).colorScheme;
     final inMonth = _inPeriod(day);
     final isToday = day == today;
@@ -534,7 +582,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
     return Padding(
       padding: const EdgeInsets.all(2),
       child: Material(
-        color: isSel ? GaletColors.of(context).selected : (inMonth ? scheme.surfaceContainerLow : Colors.transparent),
+        color: isSel || hover ? GaletColors.of(context).selected : (inMonth ? scheme.surfaceContainerLow : Colors.transparent),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: isToday ? BorderSide(color: GaletColors.of(context).ink, width: 1.5) : BorderSide.none,
