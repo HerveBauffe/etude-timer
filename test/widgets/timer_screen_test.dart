@@ -448,4 +448,15 @@ void main() {
     expect(t.widget<TextField>(find.byType(TextField)).controller!.text, 'page 12');
     await _end(t, c);
   }, variant: _desktop);
+
+  testWidgets('fenêtre large : cartes plus larges que la colonne du minuteur, sans toute la largeur', (t) async {
+    final c = await _pump(t, const Size(1500, 1000));
+    final cards = t.getRect(find.byType(MotivationCards));
+    expect(cards.width, closeTo(980, 0.5));
+    expect(cards.center.dx, closeTo(750, 0.5));
+    final header = t.getRect(find.text('Analyse').first);
+    expect(header.left, greaterThanOrEqualTo((1500 - 760) / 2 - 0.5));
+    expect(t.takeException(), isNull);
+    await _end(t, c);
+  });
 }

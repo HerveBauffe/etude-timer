@@ -181,21 +181,24 @@ class TimerScreen extends StatelessWidget {
                 ),
               );
           if (!layout.chrome) return sized(Center(child: disc));
+          // En-tête, repères, disque et commandes dans la colonne du minuteur ; les cartes peuvent
+          // déborder de chaque côté quand la fenêtre est large ([cardsWidthFor]).
+          final column = math.min(box.maxWidth, kTimerColumnWidth);
           return sized(Align(
             alignment: Alignment.topCenter,
             child: SizedBox(
-              width: math.min(box.maxWidth, 760),
+              width: box.maxWidth,
               child: Column(
                 children: [
                   SizedBox(
                     height: kHeaderShort,
-                    width: double.infinity,
+                    width: column,
                     child: _Header(c: c, course: course, sidebarVisible: sidebarVisible, topBarPicker: topBarPicker),
                   ),
                   if (layout.note && course != null)
                     SizedBox(
                       height: headerHeightFor(markers) - kHeaderShort,
-                      width: double.infinity,
+                      width: column,
                       child: Align(
                         alignment: Alignment.topLeft,
                         child: ConstrainedBox(
@@ -213,12 +216,14 @@ class TimerScreen extends StatelessWidget {
                   disc,
                   SizedBox(
                     height: kControlsHeight,
+                    width: column,
                     child: _Controls(c: c, course: course, markersVisible: layout.note),
                   ),
                   const Spacer(),
                   if (layout.cards)
                     SizedBox(
                       height: layout.cardsHeight,
+                      width: compact ? column : cardsWidthFor(box.maxWidth),
                       child: MotivationCards(c: c, compact: compact),
                     ),
                 ],

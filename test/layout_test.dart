@@ -309,4 +309,19 @@ void main() {
       expect(l.discSpace, 388);
     });
   });
+
+  group('largeur des cartes', () {
+    test('zone étroite : toute la largeur, comme la colonne du minuteur', () {
+      expect(cardsWidthFor(690), 690);
+      expect(cardsWidthFor(760), 760);
+    });
+    test('zone moyenne : jamais plus étroites que la colonne (760)', () {
+      expect(cardsWidthFor(900), kTimerColumnWidth);
+    });
+    test('zone large : trois quarts de la zone, au plus 980', () {
+      expect(cardsWidthFor(1200), 900);
+      expect(cardsWidthFor(1600), kCardsMaxWidth);
+      expect(kCardsMaxWidth, 980);
+    });
+  });
 }

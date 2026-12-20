@@ -135,6 +135,18 @@ const double kCompactCardsHeight = 112;
 /// disparaissent et le disque reprend leur place.
 const double kDiscMinWithCards = 240;
 
+/// Largeur de la colonne du minuteur (en-tête, repères, disque, commandes).
+const double kTimerColumnWidth = 760;
+
+/// Largeur maximale de la rangée des cartes sous le minuteur.
+const double kCardsMaxWidth = 980;
+
+/// Largeur de la rangée des cartes pour une zone de minuteur large de [areaWidth] : comme la colonne
+/// tant que la zone est étroite, puis trois quarts de la zone (jamais toute la largeur), au plus
+/// [kCardsMaxWidth].
+double cardsWidthFor(double areaWidth) =>
+    math.min(areaWidth, (areaWidth * 0.75).clamp(kTimerColumnWidth, kCardsMaxWidth));
+
 /// Éléments de l'écran minuteur visibles pour une zone donnée, et taille du disque.
 class TimerLayout {
   const TimerLayout({
