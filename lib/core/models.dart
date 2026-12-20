@@ -56,6 +56,13 @@ class Folder extends Entity {
       };
 }
 
+/// Crédits ECTS valides : nombre arrondi, borné à 1–60 ; absent, non numérique ou ≤ 0 → null.
+int? normalizeCredits(Object? v) {
+  if (v is! num || !v.isFinite) return null;
+  final n = v.round();
+  return n <= 0 ? null : n.clamp(1, 60);
+}
+
 class UE extends Entity {
   @override
   final String id;
@@ -63,6 +70,9 @@ class UE extends Entity {
   String? folderId;
   bool archived;
   String? archivedAt;
+
+  /// Crédits ECTS de l'UE (1–60), null = non renseigné.
+  int? credits;
   String createdAt;
 
   UE({
@@ -71,9 +81,11 @@ class UE extends Entity {
     this.folderId,
     this.archived = false,
     this.archivedAt,
+    int? credits,
     String? createdAt,
     String? updatedAt,
-  })  : createdAt = createdAt ?? isoUtc(DateTime.now()),
+  })  : credits = normalizeCredits(credits),
+        createdAt = createdAt ?? isoUtc(DateTime.now()),
         super(updatedAt ?? createdAt ?? isoUtc(DateTime.now()));
 
   factory UE.fromJson(Map<String, Object?> j) => UE(
@@ -82,6 +94,7 @@ class UE extends Entity {
         folderId: _strN(j['folderId']),
         archived: _bool(j['archived'], false),
         archivedAt: _strN(j['archivedAt']),
+        credits: normalizeCredits(j['credits']),
         createdAt: _str(j['createdAt'], epochIso),
         updatedAt: _stamp(j),
       );
@@ -93,6 +106,7 @@ class UE extends Entity {
         'folderId': folderId,
         'archived': archived,
         'archivedAt': archivedAt,
+        'credits': credits,
         'createdAt': createdAt,
         'updatedAt': updatedAt,
       };

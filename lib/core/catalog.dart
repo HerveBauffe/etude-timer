@@ -23,10 +23,9 @@ bool ueVisible(AppData d, UE u, QuadriFilter f) {
   return qs.isEmpty || qs.any(f.matches);
 }
 
-/// Un dossier est affiché s'il contient (même indirectement) une UE affichée, ou s'il ne contient
-/// aucune UE active (dossier vide).
-bool folderVisible(AppData d, Folder folder, QuadriFilter f) {
-  final ids = <String>{folder.id};
+/// Le dossier et tous ses sous-dossiers (identifiants).
+Set<String> _subtree(AppData d, String folderId) {
+  final ids = <String>{folderId};
   var grew = true;
   while (grew) {
     grew = false;
@@ -34,9 +33,28 @@ bool folderVisible(AppData d, Folder folder, QuadriFilter f) {
       if (x.parentId != null && ids.contains(x.parentId) && ids.add(x.id)) grew = true;
     }
   }
+  return ids;
+}
+
+/// Un dossier est affiché s'il contient (même indirectement) une UE affichée, ou s'il ne contient
+/// aucune UE active (dossier vide).
+bool folderVisible(AppData d, Folder folder, QuadriFilter f) {
+  final ids = _subtree(d, folder.id);
   final inside = d.ues.where((u) => u.folderId != null && ids.contains(u.folderId) && !u.archived).toList();
   if (inside.isEmpty) return true;
   return inside.any((u) => ueVisible(d, u, f));
+}
+
+/// Total des crédits des UE affichées dans un dossier et ses sous-dossiers (UE non archivées,
+/// visibles avec le filtre). 0 si aucune n'a de crédits.
+int folderCredits(AppData d, String folderId, QuadriFilter f) {
+  final ids = _subtree(d, folderId);
+  var total = 0;
+  for (final u in d.ues) {
+    if (u.folderId == null || !ids.contains(u.folderId) || u.archived || !ueVisible(d, u, f)) continue;
+    total += u.credits ?? 0;
+  }
+  return total;
 }
 
 /// « Q1 », « Q2 » ou « Q1+Q2 » (chaîne vide si vide).

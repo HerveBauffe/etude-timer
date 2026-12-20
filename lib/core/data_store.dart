@@ -218,6 +218,9 @@ class DataStore {
 
   void renameUE(String id, String name) => _edit(data.ues, id, (u, _) => u.name = name.trim());
 
+  /// Crédits ECTS de l'UE ; null ou 0 les retire, au-delà de 60 ils sont bornés.
+  void setUECredits(String id, int? credits) => _edit(data.ues, id, (u, _) => u.credits = normalizeCredits(credits));
+
   void moveUE(String id, String? folderId) => _edit(data.ues, id, (u, _) => u.folderId = folderId);
 
   void archiveUE(String id, bool archived) => _edit(data.ues, id, (u, t) {
