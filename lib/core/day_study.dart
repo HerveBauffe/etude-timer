@@ -1,4 +1,8 @@
 import 'models.dart';
+import 'motivation.dart';
+import 'planning.dart';
+import 'stats.dart';
+import 'util.dart';
 
 /// Temps étudié un jour donné, réparti sur les révisions de ce jour (fonctions pures).
 /// Utilisé par la carte du jour de l'écran minuteur et par le Planning.
@@ -114,4 +118,71 @@ DayStudy dayStudy(List<PlanItem> plans, Map<String, int> byCourse) {
   final working = open.where((p) => served.contains(p.id));
   final plan = working.isNotEmpty ? working.first : (open.isNotEmpty ? open.first : revisions.last);
   return (plan: plan, others: revisions.length - 1);
+}
+
+/// Index par jour des cours visibles : séances de travail, temps par jour et par cours, et éléments
+/// du planning par jour. Calculé une fois par version des données et par filtre de quadrimestre
+/// (`AppController.dayIndex`) ; les cartes du minuteur et le Planning le lisent au lieu de reparcourir
+/// tout l'historique à chaque affichage. Les listes et tables rendues ne se modifient pas.
+class DayIndex {
+  /// Cours affichés par le filtre de quadrimestre.
+  final Set<String> visible;
+
+  /// Séances de travail des cours visibles.
+  final List<Session> work;
+  final Map<String, Map<String, int>> _studied;
+  final Map<String, List<Session>> _workByDate;
+  final List<String> _dates; // dates des séances, triées
+  final Map<String, List<PlanItem>> _plans;
+  Map<String, int>? _minutes;
+
+  DayIndex._(this.visible, this.work, this._studied, this._workByDate, this._dates, this._plans);
+
+  factory DayIndex.build(AppData data, {required Set<String> visible}) {
+    final work = workSessions(data, courseIds: visible);
+    final byDate = <String, List<Session>>{};
+    for (final s in work) {
+      byDate.putIfAbsent(s.date, () => <Session>[]).add(s);
+    }
+    final plans = <String, List<PlanItem>>{};
+    for (final p in data.plans) {
+      if (visible.contains(p.courseId)) plans.putIfAbsent(p.date, () => <PlanItem>[]).add(p);
+    }
+    return DayIndex._(
+      Set.unmodifiable(visible),
+      List.unmodifiable(work),
+      {for (final e in secondsByDateAndCourse(work).entries) e.key: Map.unmodifiable(e.value)},
+      byDate,
+      byDate.keys.toList()..sort(),
+      {for (final e in plans.entries) e.key: List.unmodifiable(e.value..sort(comparePlans))},
+    );
+  }
+
+  /// Id de cours → secondes de travail ce jour-là (vide si rien).
+  Map<String, int> studiedOn(String date) => _studied[date] ?? const {};
+
+  /// Éléments du planning de ce jour, dans l'ordre de `plansOn` (examens, puis révisions par titre).
+  List<PlanItem> plansOn(String date) => _plans[date] ?? const [];
+
+  /// Séances de travail à partir de la date [from] incluse (la semaine en cours pour les galets).
+  Iterable<Session> workSince(String from) sync* {
+    for (final d in _dates) {
+      if (d.compareTo(from) >= 0) yield* _workByDate[d]!;
+    }
+  }
+
+  /// Série de jours au minimum, comme `studyStreak` sur [work], sans reparcourir les séances. Elle ne
+  /// dépend que du jour de [now] et du seuil : calculée une fois par (jour, seuil), la plus longue
+  /// série de l'historique une fois par seuil.
+  Streak streak(DateTime now, {required int minMinutes}) =>
+      _streaks.putIfAbsent('${dateKey(now)}|$minMinutes', () {
+        final minutes = _minutes ??= {
+          for (final e in _studied.entries) e.key: (e.value.values.fold(0, (a, b) => a + b) / 60).round(),
+        };
+        final best = _best.putIfAbsent(minMinutes, () => bestStreak(minutes, minMinutes: minMinutes));
+        return streakFromMinutes(minutes, now, minMinutes: minMinutes, best: best);
+      });
+
+  final _best = <int, int>{};
+  final _streaks = <String, Streak>{};
 }

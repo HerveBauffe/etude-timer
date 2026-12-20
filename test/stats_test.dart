@@ -1,6 +1,7 @@
 import 'package:etude_timer/core/formatting.dart';
 import 'package:etude_timer/core/models.dart';
 import 'package:etude_timer/core/stats.dart';
+import 'package:etude_timer/core/util.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Session s(String date, int minutes, {String course = 'c1', SessionKind kind = SessionKind.work}) => Session(
@@ -15,6 +16,25 @@ Session s(String date, int minutes, {String course = 'c1', SessionKind kind = Se
     );
 
 void main() {
+  group('compareIso', () {
+    test('format UTC de l\'appli : ordre chronologique', () {
+      expect(compareIso('2026-12-20T10:00:00.000Z', '2026-12-20T09:59:59.999Z'), greaterThan(0));
+      expect(compareIso('2026-12-20T09:00:00.000Z', '2026-12-20T09:00:00.000Z'), 0);
+      expect(compareIso('2025-12-31T23:59:59.999Z', '2026-01-01T00:00:00.000Z'), lessThan(0));
+    });
+
+    test('autres formats (décalage horaire, sans millisecondes) : comparés en instants', () {
+      // 10:30+02:00 = 08:30Z, donc avant 09:00Z alors que la chaîne est « plus grande ».
+      expect(compareIso('2026-12-20T10:30:00+02:00', '2026-12-20T09:00:00.000Z'), lessThan(0));
+      expect(compareIso('2026-12-20T09:00:00Z', '2026-12-20T08:59:59.500Z'), greaterThan(0));
+    });
+
+    test('date illisible : comptée comme 1970, même si elle a la bonne longueur', () {
+      expect(compareIso('n\'importe quoi', '2026-12-20T09:00:00.000Z'), lessThan(0));
+      expect(compareIso('zzzzzzzzzzTzzzzzzzzzzzzZ', '2026-12-20T09:00:00.000Z'), lessThan(0));
+    });
+  });
+
   group('formatage', () {
     test('formatHMS', () {
       expect(formatHMS(0), equals('00:00'));

@@ -9,7 +9,6 @@ import '../../core/formatting.dart';
 import '../../core/models.dart';
 import '../../core/motivation.dart';
 import '../../core/planning.dart';
-import '../../core/stats.dart';
 import '../../core/util.dart';
 import '../controller.dart';
 import '../theme.dart';
@@ -36,15 +35,16 @@ class MotivationCards extends StatelessWidget {
   Widget build(BuildContext context) {
     final data = c.store.data;
     final now = c.store.now();
-    final visible = c.visibleIds;
-    final work = workSessions(data, courseIds: visible);
+    // Index par jour mis en cache par le contrôleur : seule la semaine en cours est parcourue ici.
+    final index = c.dayIndex;
     final s = data.settings;
-    final pebbles = todayPebbles(work, now, goalMinutes: s.weeklyGoalMinutes, blockMinutes: s.workMin);
-    final streak = studyStreak(work, now, minMinutes: s.streakMinMinutes);
-    final exam = examProgress(data, now, visible);
+    final pebbles = todayPebbles(index.workSince(dateKey(startOfWeek(now))), now,
+        goalMinutes: s.weeklyGoalMinutes, blockMinutes: s.workMin);
+    final streak = index.streak(now, minMinutes: s.streakMinMinutes);
+    final exam = examProgress(data, now, index.visible);
     final today = dateKey(now);
-    final plans = plansOn(data, today, courseIds: visible);
-    final study = dayStudy(plans, secondsByDateAndCourse(work)[today] ?? const {});
+    final plans = index.plansOn(today);
+    final study = dayStudy(plans, index.studiedOn(today));
     final revision = todayRevision(plans, study);
 
     final cards = <Widget>[

@@ -38,8 +38,29 @@ String newId() {
 /// Date ISO la plus ancienne possible, pour les anciennes données sans horodatage.
 const String epochIso = '1970-01-01T00:00:00.000Z';
 
+/// Forme exacte de `isoUtc` : AAAA-MM-JJTHH:MM:SS.mmmZ, chiffres compris.
+bool _isUtcIso(String s) {
+  if (s.length != 24) return false;
+  for (var i = 0; i < 24; i++) {
+    final c = s.codeUnitAt(i);
+    final ok = switch (i) {
+      4 || 7 => c == 0x2D, // -
+      10 => c == 0x54, // T
+      13 || 16 => c == 0x3A, // :
+      19 => c == 0x2E, // .
+      23 => c == 0x5A, // Z
+      _ => c >= 0x30 && c <= 0x39,
+    };
+    if (!ok) return false;
+  }
+  return true;
+}
+
 /// Compare deux dates ISO ; une valeur illisible vaut « très ancienne ».
 int compareIso(String a, String b) {
+  // Même format UTC que `isoUtc` (« 2026-12-20T09:00:00.000Z ») : l'ordre des chaînes est
+  // l'ordre chronologique, sans analyser les dates (tri des séances à chaque affichage).
+  if (_isUtcIso(a) && _isUtcIso(b)) return a.compareTo(b);
   final da = DateTime.tryParse(a)?.millisecondsSinceEpoch ?? 0;
   final db = DateTime.tryParse(b)?.millisecondsSinceEpoch ?? 0;
   return da.compareTo(db);

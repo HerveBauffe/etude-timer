@@ -201,9 +201,13 @@ class Streak {
 
 /// Un jour est atteint si son total de travail est au moins [minMinutes]. La série courante
 /// se termine aujourd'hui si atteint, sinon hier (la journée n'est pas encore perdue).
-Streak studyStreak(Iterable<Session> work, DateTime now, {required int minMinutes}) {
+Streak studyStreak(Iterable<Session> work, DateTime now, {required int minMinutes}) =>
+    streakFromMinutes(minutesByDate(work.where((s) => s.kind == SessionKind.work)), now, minMinutes: minMinutes);
+
+/// [studyStreak] à partir des minutes de travail par date (AAAA-MM-JJ), déjà regroupées. [best]
+/// = [bestStreak] déjà calculé pour ce seuil (il ne dépend pas de [now]), sinon calculé ici.
+Streak streakFromMinutes(Map<String, int> minutes, DateTime now, {required int minMinutes, int? best}) {
   final threshold = minMinutes < 1 ? 1 : minMinutes; // un jour vide n'est jamais atteint
-  final minutes = minutesByDate(work.where((s) => s.kind == SessionKind.work));
   bool met(DateTime d) => (minutes[dateKey(d)] ?? 0) >= threshold;
   DateTime day(int back) =>
       DateTime(now.year, now.month, now.day - back); // sûr face au changement d'heure
@@ -214,22 +218,8 @@ Streak studyStreak(Iterable<Session> work, DateTime now, {required int minMinute
     current++;
   }
 
-  // Plus longue série de tout l'historique : dates atteintes triées, jours calendaires consécutifs.
-  final dates = minutes.entries.where((e) => e.value >= threshold).map((e) => e.key).toList()
-    ..sort();
-  var best = 0, run = 0;
-  String? prev;
-  for (final k in dates) {
-    final p = DateTime.tryParse(k);
-    final next = prev == null ? null : DateTime.parse(prev);
-    final consecutive =
-        p != null && next != null && dateKey(DateTime(next.year, next.month, next.day + 1)) == k;
-    run = consecutive ? run + 1 : 1;
-    if (run > best) best = run;
-    prev = k;
-  }
-
-  return Streak(current, best < current ? current : best, [
+  final longest = best ?? bestStreak(minutes, minMinutes: minMinutes);
+  return Streak(current, longest < current ? current : longest, [
     for (var i = 6; i >= 0; i--) met(day(i)),
   ], todayMet);
 }
@@ -295,4 +285,25 @@ ExamProgress? examProgress(AppData d, DateTime now, Set<String> visible) {
     studiedSeconds: seconds,
     plannedMinutes: planned,
   );
+}
+
+/// Plus longue série de tout l'historique au seuil [minMinutes] : dates atteintes triées, jours
+/// calendaires consécutifs.
+int bestStreak(Map<String, int> minutes, {required int minMinutes}) {
+  final threshold = minMinutes < 1 ? 1 : minMinutes;
+  final dates = minutes.entries.where((e) => e.value >= threshold).map((e) => e.key).toList()
+    ..sort();
+  var best = 0, run = 0;
+  String? prev;
+  for (final k in dates) {
+    final p = DateTime.tryParse(k);
+    final next = prev == null ? null : DateTime.parse(prev);
+    final consecutive =
+        p != null && next != null && dateKey(DateTime(next.year, next.month, next.day + 1)) == k;
+    run = consecutive ? run + 1 : 1;
+    if (run > best) best = run;
+    prev = k;
+  }
+
+  return best;
 }

@@ -37,7 +37,14 @@ class DataStore {
 
   void addListener(void Function() l) => _listeners.add(l);
   void removeListener(void Function() l) => _listeners.remove(l);
+
+  /// Augmente à chaque changement annoncé aux écouteurs : sert de clé aux calculs mis en cache
+  /// (index par jour de l'interface).
+  int get revision => _revision;
+  int _revision = 0;
+
   void _notify() {
+    _revision++;
     for (final l in List.of(_listeners)) {
       l();
     }

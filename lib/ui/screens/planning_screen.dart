@@ -266,12 +266,12 @@ class _PlanningScreenState extends State<PlanningScreen> {
     return parts.join('\n');
   }
 
-  /// Temps de travail par date et par cours (cours visibles), recalculé à chaque `build`.
-  Map<String, Map<String, int>> _studied = const {};
+  /// Éléments du jour [day] des cours visibles (index par jour du contrôleur, mis en cache).
+  List<PlanItem> _plansOn(DateTime day) => c.dayIndex.plansOn(dateKey(day));
 
   /// Temps étudié le jour [day] réparti sur ses éléments ; null pour un jour futur (inchangé).
   DayStudy? _studyOn(DateTime day, List<PlanItem> items) =>
-      day.isAfter(_today()) ? null : dayStudy(items, _studied[dateKey(day)] ?? const {});
+      day.isAfter(_today()) ? null : dayStudy(items, c.dayIndex.studiedOn(dateKey(day)));
 
   /// Secondes attribuées à la révision [p] dans [study] (null : jour futur).
   int? _fillOf(DayStudy? study, PlanItem p) {
@@ -536,7 +536,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
     final scheme = Theme.of(context).colorScheme;
     final inMonth = _inPeriod(day);
     final isToday = day == today;
-    final items = plansOn(c.store.data, dateKey(day), courseIds: c.visibleIds);
+    final items = _plansOn(day);
     final study = _studyOn(day, items);
     final lines = study?.unplanned ?? const [];
     final total = study?.totalSeconds ?? 0;
@@ -648,7 +648,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
                   ),
                   Expanded(
                     child: Builder(builder: (context) {
-                      final items = plansOn(c.store.data, dateKey(day), courseIds: c.visibleIds);
+                      final items = _plansOn(day);
                       final study = _studyOn(day, items);
                       if (items.isEmpty && (study?.totalSeconds ?? 0) == 0) {
                         return Padding(
@@ -703,7 +703,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
     final weeks = _rows();
     final today = _today();
     final sel = _effectiveSelected();
-    final selItems = plansOn(c.store.data, dateKey(sel), courseIds: c.visibleIds);
+    final selItems = _plansOn(sel);
     final selStudy = _studyOn(sel, selItems);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
@@ -749,7 +749,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
     final inMonth = _inPeriod(day);
     final isToday = day == today;
     final isSel = day == sel;
-    final items = plansOn(c.store.data, dateKey(day), courseIds: c.visibleIds);
+    final items = _plansOn(day);
     final hasExam = items.any((p) => p.isExam);
     final revisions = items.where((p) => !p.isExam).length;
     final allDimmed = items.isNotEmpty && items.every(_dimmed);
@@ -811,7 +811,6 @@ class _PlanningScreenState extends State<PlanningScreen> {
     final text = Theme.of(context).textTheme;
     final now = widget.now();
     final next = nextExam(c.store.data, now, courseIds: c.visibleIds);
-    _studied = secondsByDateAndCourse(workSessions(c.store.data, courseIds: c.visibleIds));
 
     return LayoutBuilder(builder: (context, box) {
       final compact = box.maxWidth < 720;

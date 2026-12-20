@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart' show FocusNode;
 import '../core/catalog.dart';
 import '../core/close_log.dart';
 import '../core/data_store.dart';
+import '../core/day_study.dart';
 import '../core/device_config.dart';
 import '../core/exam_import.dart';
 import '../core/flow.dart';
@@ -414,8 +415,31 @@ class AppController extends ChangeNotifier {
     _notifySafe();
   }
 
-  /// Cours de l'ensemble affiché par le filtre de quadrimestre.
-  Set<String> get visibleIds => visibleCourseIds(store.data, quadri);
+  /// Cours de l'ensemble affiché par le filtre de quadrimestre (non modifiable, mis en cache avec
+  /// [dayIndex]).
+  Set<String> get visibleIds => dayIndex.visible;
+
+  /// Index par jour des cours visibles (temps étudié, séances, planning), refait seulement quand
+  /// les données ou le filtre de quadrimestre changent : un affichage sans changement ne recalcule rien.
+  DayIndex get dayIndex {
+    final data = store.data;
+    final cached = _dayIndex;
+    if (cached != null &&
+        identical(_dayIndexData, data) &&
+        _dayIndexRevision == store.revision &&
+        _dayIndexQuadri == quadri) {
+      return cached;
+    }
+    _dayIndexData = data;
+    _dayIndexRevision = store.revision;
+    _dayIndexQuadri = quadri;
+    return _dayIndex = DayIndex.build(data, visible: visibleCourseIds(data, quadri));
+  }
+
+  DayIndex? _dayIndex;
+  AppData? _dayIndexData;
+  int _dayIndexRevision = -1;
+  QuadriFilter? _dayIndexQuadri;
 
   bool isCourseVisible(String? id) => id != null && visibleIds.contains(id);
 
