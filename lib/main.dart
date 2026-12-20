@@ -10,6 +10,7 @@ import 'core/paths.dart';
 import 'core/single_instance.dart';
 import 'core/session.dart';
 import 'platform/alerts.dart';
+import 'platform/panel_linux.dart';
 import 'platform/session_android.dart';
 import 'platform/window_service.dart';
 import 'ui/app.dart';
@@ -65,6 +66,10 @@ Future<void> main() async {
     }
   }
 
+  // Linux : progression de la phase pour l'extension GNOME de la barre du haut.
+  final panelDir = Platform.isLinux ? PanelFileBackend.defaultDir(Platform.environment) : null;
+  final panelBackend = panelDir == null ? null : PanelFileBackend(dir: panelDir, pid: pid);
+
   // Version de l'appli lue dans le build (elle vient de pubspec.yaml) : jamais recopiée à la main.
   String version = '';
   try {
@@ -80,7 +85,7 @@ Future<void> main() async {
     window: window,
     // Bureau : pas de notification, mais la séance est quand même sauvegardée dans session.json
     // (reprise après un plantage / une coupure de courant).
-    sessionBackend: sessionBackend ?? const NoopSessionBackend(),
+    sessionBackend: sessionBackend ?? panelBackend ?? const NoopSessionBackend(),
     sessionStore: SessionStore(paths.sessionFile),
     sessionPermissions: sessionBackend,
     sessionInitError: sessionError,
