@@ -85,17 +85,23 @@ class _StatsScreenState extends State<StatsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
+              // Toute la largeur : sans elle, `spaceBetween` n'a pas de place à répartir et les
+              // boutons collent au titre.
+              SizedBox(
+                width: double.infinity,
+                child: Padding(
                 padding: const EdgeInsets.only(left: 4, bottom: 8),
                 child: Wrap(
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
                   runSpacing: 6,
                   children: [
                     Text(title, style: text.titleMedium?.copyWith(fontSize: 17, fontWeight: FontWeight.w700)),
                     if (trailing != null) trailing,
                   ],
                 ),
+              ),
               ),
               Card(
                 color: g.panel,
