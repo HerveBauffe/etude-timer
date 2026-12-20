@@ -405,13 +405,21 @@ class _WeekCard extends StatelessWidget {
 /// rangées depuis le bas, la largeur de rangée (3 à 6) choisie pour remplir au mieux la place. Si le
 /// tas ne tient pas, les galets rétrécissent, jamais sous 60 % de leur taille (le haut est alors
 /// coupé) ; avec de la place, ils grandissent jusqu'à 140 %.
-class _PilePainter extends CustomPainter {
-  final List<Color> colors;
-  final int dashed;
-  final Color emptyStroke;
-  _PilePainter({required this.colors, required this.dashed, required this.emptyStroke});
+/// Places des galets d'un tas de [n] dans [size] (du premier, en bas à gauche, au dernier, au
+/// sommet), à l'échelle choisie par le tas. Exposé pour les tests de recouvrement.
+@visibleForTesting
+List<Rect> pebbleRects(int n, Size size) => _Pile.layout(n, size).rects;
 
-  static const double _pw = 22, _ph = 15, _dx = 21, _dy = 13.5; // galets qui se chevauchent un peu : un tas
+/// Disposition d'un tas : chaque rangée est décalée d'un demi-galet par rapport à celle du dessous,
+/// pour que chaque galet repose dans le creux entre deux autres, sans les toucher.
+class _Pile {
+  static const double pw = 22, ph = 15; // galet
+  static const double dx = 24; // pas dans une rangée : 2 d'écart
+  static const double dy = 13; // pas entre rangées : posé dans le creux, sans chevauchement
+
+  final List<Rect> rects;
+  final double scale;
+  const _Pile(this.rects, this.scale);
 
   /// Largeurs des rangées, du bas vers le haut, pour [n] galets avec au plus [w] par rangée : des
   /// rangées pleines en bas, puis un sommet qui se resserre (w−1, w−2… 1).
@@ -423,7 +431,8 @@ class _PilePainter extends CustomPainter {
       rows.add(w);
       left -= w;
     }
-    var k = math.min(w, left);
+    // Sommet : il commence d'un galet plus étroit que les rangées pleines du dessous.
+    var k = rows.isEmpty ? math.min(w, left) : w - 1;
     while (left > 0) {
       k = math.min(k, left);
       rows.add(k);
@@ -433,57 +442,92 @@ class _PilePainter extends CustomPainter {
     return rows;
   }
 
-  /// Rangées qui laissent les galets les plus grands dans [size] (de 3 à 6 galets en bas : en
-  /// dessous, le tas devient une colonne).
-  static (List<int>, double) layoutFor(int n, Size size) {
-    var best = rowsFor(n, 3);
-    var bestScale = 0.0;
-    for (var w = 3; w <= math.max(3, math.min(6, n)); w++) {
-      final rows = rowsFor(n, w);
-      final widest = rows.reduce(math.max);
-      final scale = math.min(size.width / (widest * _dx + (_pw - _dx)), size.height / (rows.length * _dy + (_ph - _dy) + 2));
-      if (scale > bestScale + 0.01) {
-        best = rows;
-        bestScale = scale;
+  /// Centres en unités de galet (x : pas dx, y : rangée), avant mise à l'échelle. Une rangée centrée
+  /// sur une rangée d'un nombre impair de galets de plus (ou de moins) est déjà décalée d'un
+  /// demi-galet ; sinon (même largeur, ou 2 de moins), elle est décalée d'un demi-galet en
+  /// alternance, vers la droite puis la gauche.
+  static List<Offset> _centers(List<int> rows) {
+    final out = <Offset>[];
+    var shift = 0.0;
+    for (var r = 0; r < rows.length; r++) {
+      if (r > 0 && (rows[r] - rows[r - 1]).isEven) shift = shift > 0 ? shift - 0.5 : shift + 0.5;
+      for (var j = 0; j < rows[r]; j++) {
+        out.add(Offset(j - (rows[r] - 1) / 2 + shift, r.toDouble()));
       }
     }
-    return (best, bestScale);
+    return out;
   }
+
+  /// Le tas de [n] galets dans [size] : 3 à 6 galets en bas (en dessous, le tas devient une
+  /// colonne) ; parmi les dispositions dont les galets gardent au moins 75 % de la plus grande taille
+  /// possible, la plus large (un tas, pas un mur). Échelle bornée à [0,6 ; 1,4].
+  static _Pile layout(int n, Size size) {
+    final options = <(List<Offset>, double)>[];
+    for (var w = 3; w <= math.max(3, math.min(6, n)); w++) {
+      final c = _centers(rowsFor(n, w));
+      final minX = c.map((o) => o.dx).reduce(math.min), maxX = c.map((o) => o.dx).reduce(math.max);
+      final top = c.map((o) => o.dy).reduce(math.max);
+      options.add((c, math.min(size.width / ((maxX - minX) * dx + pw), size.height / (top * dy + ph + 2))));
+    }
+    final bestFit = options.map((o) => o.$2).reduce(math.max);
+    final (centers, fit) = options.lastWhere((o) => o.$2 >= bestFit * 0.75 && o.$2 >= 0.6, orElse: () => options.first);
+    final scale = fit.clamp(0.6, 1.4);
+    final minX = centers.map((o) => o.dx).reduce(math.min), maxX = centers.map((o) => o.dx).reduce(math.max);
+    final mid = (minX + maxX) / 2;
+    return _Pile([
+      for (final o in centers)
+        Rect.fromCenter(
+          center: Offset(size.width / 2 + (o.dx - mid) * dx * scale, size.height - (ph / 2 + 1) * scale - o.dy * dy * scale),
+          width: pw * scale,
+          height: ph * scale,
+        ),
+    ], scale);
+  }
+}
+
+/// Teinte plus sombre d'une couleur de cours : le liseré qui sépare les galets du même cours.
+Color _edgeOf(Color c) {
+  final hsl = HSLColor.fromColor(c);
+  return hsl.withLightness((hsl.lightness - 0.25).clamp(0.0, 1.0)).toColor();
+}
+
+class _PilePainter extends CustomPainter {
+  final List<Color> colors;
+  final int dashed;
+  final Color emptyStroke;
+  _PilePainter({required this.colors, required this.dashed, required this.emptyStroke});
 
   @override
   void paint(Canvas canvas, Size size) {
     final n = colors.length + dashed;
     if (n == 0) return;
-    final (rows, fit) = layoutFor(n, size);
-    const pw = _pw, ph = _ph, dx = _dx, dy = _dy;
-    // Plus grand si la place le permet (jusqu'à 1,4), jamais sous 60 %.
-    final scale = fit.clamp(0.6, 1.4);
+    final pile = _Pile.layout(n, size);
     canvas.save();
     canvas.clipRect(Offset.zero & size);
-    var k = 0;
-    for (var r = 0; r < rows.length; r++) {
-      final cnt = rows[r];
-      for (var j = 0; j < cnt; j++) {
-        // Léger décalage et rotation déterministes par indice : un tas, pas une grille.
-        final jitter = (((r * 7 + j * 3) % 3) - 1) * scale;
-        final cx = size.width / 2 + (j - (cnt - 1) / 2) * dx * scale + jitter;
-        final cy = size.height - (ph / 2 + 1) * scale - r * dy * scale;
-        canvas.save();
-        canvas.translate(cx, cy);
-        canvas.rotate((((k * 37) % 13) - 6) * 0.025);
-        final rect = RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset.zero, width: pw * scale, height: ph * scale), Radius.circular(ph * scale / 2));
-        if (k < colors.length) {
-          canvas.drawRRect(rect, Paint()..color = colors[k]);
-        } else {
-          _dashedPath(canvas, Path()..addRRect(rect), Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1
-            ..color = emptyStroke);
-        }
-        canvas.restore();
-        k++;
+    for (var k = 0; k < n; k++) {
+      final r = pile.rects[k];
+      canvas.save();
+      canvas.translate(r.center.dx, r.center.dy);
+      // Légère inclinaison déterministe par galet : un tas, pas une grille (assez faible pour ne
+      // pas faire toucher les voisins).
+      canvas.rotate((((k * 37) % 7) - 3) * 0.02);
+      final shape = RRect.fromRectAndRadius(
+          Rect.fromCenter(center: Offset.zero, width: r.width, height: r.height), Radius.circular(r.height / 2));
+      if (k < colors.length) {
+        canvas.drawRRect(shape, Paint()..color = colors[k]);
+        canvas.drawRRect(
+            shape.deflate(0.5),
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1
+              ..color = _edgeOf(colors[k]));
+      } else {
+        _dashedPath(canvas, Path()..addRRect(shape), Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = emptyStroke);
       }
+      canvas.restore();
     }
     canvas.restore();
   }

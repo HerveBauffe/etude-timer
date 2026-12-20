@@ -276,4 +276,28 @@ void main() {
       await _end(t, c);
     });
   }
+
+  group('tas de galets', () {
+    for (final size in const [Size(52, 96), Size(66, 96), Size(84, 118)]) {
+      for (var n = 1; n <= 14; n++) {
+        test('$n galets dans ${size.width.toInt()}×${size.height.toInt()} : aucun ne chevauche un autre, tous dans la case', () {
+          final rects = pebbleRects(n, size);
+          expect(rects, hasLength(n));
+          for (var a = 0; a < n; a++) {
+            // Tant que les galets tiennent à l'échelle minimale, ils restent dans la case.
+            expect(rects[a].left, greaterThanOrEqualTo(-0.01));
+            expect(rects[a].right, lessThanOrEqualTo(size.width + 0.01));
+            for (var b = a + 1; b < n; b++) {
+              // Galets vus comme des ellipses de même taille : elles ne se chevauchent pas si la
+              // distance des centres, rapportée aux demi-axes, vaut au moins 2.
+              final ra = rects[a].width / 2, rb = rects[a].height / 2;
+              final d = rects[a].center - rects[b].center;
+              final dist2 = (d.dx / ra) * (d.dx / ra) + (d.dy / rb) * (d.dy / rb);
+              expect(dist2, greaterThanOrEqualTo(4 - 0.01), reason: 'galets $a et $b se chevauchent');
+            }
+          }
+        });
+      }
+    }
+  });
 }
