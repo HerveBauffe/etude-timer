@@ -20,7 +20,7 @@
 - Les pauses ne comptent jamais : seulement `SessionKind.work`.
 - Un galet = un bloc de travail complet (`settings.workMin`), comme `weeklyPebbles`.
 - Plafond du tas : `cap = ceil(1,3 × objectifEnBlocs / 7)` (20 h, blocs de 25 → 48 → 9).
-- Cartes : 150 dp au bureau, 120 dp sur téléphone.
+- Cartes au bureau : 112 dp (comme aujourd'hui), jusqu'à 150 dp quand la fenêtre est plus haute, seulement une fois le disque à 420. Téléphone : 100 dp fixe.
 - Après chaque tâche : `flutter analyze` sans erreur et `flutter test` vert.
 - Essai manuel : jamais sur `~/.config/etude-timer/data.json` (voir la passation : bundle copié hors de `build/` avec un `EtudeTimerData/` vide).
 
@@ -29,7 +29,7 @@
 1. Deux révisions du même cours le même jour, dont une cochée en premier par ordre alphabétique : le temps doit aller à la non cochée (sinon la carte du jour reste vide). Test dans la tâche 2.
 2. Révision sans estimation à côté d'une révision estimée : aucun temps compté deux fois, les parts s'additionnent au total du jour. Test dans la tâche 2.
 3. Semaine très en retard (`toPace` > plafond) : le tas ne dépasse pas le plafond, le texte garde le vrai nombre. Tests dans les tâches 1 et 4.
-4. Fenêtre par défaut sous GNOME (zone 904 × 666) avec 3 repères ouverts : avec des cartes de 150, elles disparaissent (avant : affichées). Conséquence acceptée de la hauteur choisie, à signaler à l'utilisateur ; test qui fige le comportement dans la tâche 3.
+4. Petite fenêtre (cartes à 112 dp) : le contenu de la carte du jour tient sans débordement (étiquettes en capitales masquées sous 130 dp). Test dans la tâche 4.
 5. Filtre de quadri : un cours masqué ne doit apparaître ni dans le tas, ni dans les lignes « étudié » du Planning, ni dans le total du jour. Test dans la tâche 5.
 
 ---
@@ -120,25 +120,32 @@
 - [ ] **Step 4:** `flutter test test/day_study_test.dart` → vert.
 - [ ] **Step 5:** Commit `feat(core): split a day's study time over its revisions`.
 
-### Task 3: Hauteurs des cartes et teinte du jour (`layout.dart`, `theme.dart`)
+### Task 3: Hauteur variable des cartes et teinte du jour (`layout.dart`, `theme.dart`)
 
 **Files:**
-- Modify: `lib/ui/layout.dart` (`kCardsHeight`, `kCompactCardsHeight` et leurs commentaires)
+- Modify: `lib/ui/layout.dart` (`TimerLayout`, `timerLayoutFor`)
+- Modify: `lib/ui/screens/timer_screen.dart` (la rangée de cartes prend `layout.cardsHeight`)
 - Modify: `lib/ui/theme.dart` (`GaletColors`)
 - Test: `test/layout_test.dart`, `test/theme_test.dart`
 
 **Interfaces:**
-- Produces: `kCardsHeight = 166` (cartes 150 + marge 16), `kCompactCardsHeight = 132` (120 + 12) ;
-  `Color GaletColors.dayTint(int level)` : niveau 0 → `panel` ; niveaux 1–4 → `Color.lerp(panel, chart, t)` avec `t` = 0,06 / 0,10 / 0,14 / 0,18.
+- Produces:
+  - `const double kCardsMaxHeight = 166;` (cartes de 150 + marge 16) ; `kCardsHeight` (128) et `kCompactCardsHeight` (112) inchangés et gardent leur rôle dans les seuils.
+  - `TimerLayout.cardsHeight` (double, hauteur de la rangée affichée, marge comprise ; 0 sans cartes), dans `==`, `hashCode`, `toString`.
+  - Bureau : `cardsHeight = kCardsHeight + clamp(available − kDiscMax, 0, kCardsMaxHeight − kCardsHeight)` où `available` est la hauteur laissée au disque avec la rangée de 128 ; le disque est calculé ensuite avec la vraie hauteur de rangée (il reste à 420 dans ce cas). Téléphone : `kCompactCardsHeight`.
+  - `Color GaletColors.dayTint(int level)` : niveau 0 → `panel` ; niveaux 1–4 → `Color.lerp(panel, chart, t)` avec `t` = 0,06 / 0,10 / 0,14 / 0,18.
 
 - [ ] **Step 1: Tests**
-  - Les tests existants de `layout_test.dart` qui dépendent de la hauteur (seuils 660/666, disque à 736) se recalculent avec la constante : les relancer et ajuster seulement les valeurs numériques en dur.
-  - Nouveau : `timerLayoutFor(Size(904, 720), markerLines: 3).cards` est vrai (fenêtre par défaut 1120 × 760) ; `timerLayoutFor(Size(904, 666), markerLines: 3).cards` est faux (comportement accepté, Review Focus 4) ; `timerLayoutFor(Size(904, 666), markerLines: 1).cards` reste vrai.
+  - Les tests existants de `layout_test.dart` restent verts sans changement de valeurs (les `TimerLayout(...)` construits à la main reçoivent `cardsHeight`).
+  - « fenêtre par défaut : cartes à 112 » : `timerLayoutFor(Size(904, 736), markerLines: 1).cardsHeight == kCardsHeight`.
+  - « fenêtre haute : cartes jusqu'à 150 » : avec `markerLines: 1`, hauteur `hdr1 + kControlsHeight + kDiscMax + kCardsHeight + 20` → `cardsHeight == kCardsHeight + 20`, `discSize == kDiscMax` ; hauteur 1200 → `cardsHeight == kCardsMaxHeight`, `discSize == kDiscMax`.
+  - « 3 repères, 904 × 666 : cartes toujours affichées » : `cards` vrai, `cardsHeight == kCardsHeight`.
+  - Téléphone : `timerLayoutFor(Size(400, 800), compact: true).cardsHeight == kCompactCardsHeight`.
   - `theme_test.dart` : `dayTint(0) == panel` ; `dayTint(4) != dayTint(1)` ; pour sombre et clair.
 - [ ] **Step 2:** `flutter test test/layout_test.dart test/theme_test.dart` → échec.
-- [ ] **Step 3:** Changer les constantes, ajouter `dayTint`.
-- [ ] **Step 4:** Les deux fichiers de test → vert.
-- [ ] **Step 5:** Commit `feat(ui): taller timer cards, day tint colour`.
+- [ ] **Step 3:** Implémenter ; `timer_screen.dart` utilise `layout.cardsHeight` pour la rangée.
+- [ ] **Step 4:** Les deux fichiers et `test/widgets/timer_screen_test.dart` → vert.
+- [ ] **Step 5:** Commit `feat(ui): timer cards grow with the window, day tint colour`.
 
 ### Task 4: Les trois cartes (`widgets/motivation_cards.dart`)
 
@@ -149,7 +156,7 @@
 - Test: `test/widgets/motivation_cards_test.dart` (tests existants des cartes galets/série adaptés ou remplacés)
 
 **Interfaces:**
-- Consumes: `todayPebbles`, `pebbleCap` (tâche 1) ; `secondsByDateAndCourse`, `dayStudy`, `todayRevision` (tâche 2) ; `kCardsHeight`/`kCompactCardsHeight` (tâche 3) ; `studyStreak`, `examProgress` existants.
+- Consumes: `todayPebbles`, `pebbleCap` (tâche 1) ; `secondsByDateAndCourse`, `dayStudy`, `todayRevision` (tâche 2) ; la rangée reçoit sa hauteur de `TimerLayout.cardsHeight` (tâche 3) ; les cartes s'adaptent à la hauteur reçue (`LayoutBuilder`) ; `studyStreak`, `examProgress` existants.
 - Produces:
   ```dart
   /// Ouvre la boîte « nouvel élément » du planning et crée l'élément. Renvoie sa date, ou null
@@ -169,7 +176,7 @@ Contenu des cartes : voir la spec, section 2 (textes exacts : « AUJOURD'HUI »,
   - « carte semaine : en retard, texte non plafonné » : objectif 20 h (`settings.weeklyGoalMinutes = 1200`), mardi, sans séance (`withData: false`) → texte contenant « Encore 14 blocs » (le tas en dessine 9 ; le texte suffit au test).
   - « carte examen » : examen dans 12 jours → « 12 jours » et le nom ; pas de `card-exam` sans examen.
   - « téléphone : ordre jour, semaine, examen » (compact).
-  - « aucun débordement à 1120 de large et à 400 de large » : `tester.takeException()` est null.
+  - « aucun débordement » : rangée de 112 dp (cartes enveloppées dans `SizedBox(height: 112)`), de 150 dp, et téléphone 400 de large (100 dp) : `tester.takeException()` est null ; à 112, « AUJOURD'HUI » absent ; à 150, présent.
 - [ ] **Step 2:** `flutter test test/widgets/motivation_cards_test.dart` → échec.
 - [ ] **Step 3:** Implémenter `plan_actions.dart` (logique déplacée de `_PlanningScreenState._add` : options de cours visibles, `promptPlan`, `c.store.addPlan`) puis les cartes. Le tas : `_PilePainter(colors, dashed, oneMore, …)`, rangées de largeur décroissante depuis le bas, rotation déterministe par indice comme `_JarPainter`, galets réduits si le tas ne tient pas, jamais sous 60 % de leur taille. `_PlanningScreenState._add` appelle `addPlanWithDialog` puis garde son déplacement sur la date créée.
 - [ ] **Step 4:** `flutter test test/widgets/` → vert (les tests du planning `planning_revision_test.dart` couvrent le `_add` déplacé).
@@ -225,7 +232,7 @@ Même calcul que la tâche 5. `_weekCard` reçoit les secondes de sa révision (
 
 - [ ] `flutter analyze` → « No issues found! » ; `flutter test` → tout vert.
 - [ ] `CLAUDE.md` : dans la description de `motivation.dart`, mentionner `todayPebbles` (tas du jour plafonné) et le nouveau `day_study.dart` (répartition du temps d'un jour sur ses révisions, utilisé par la carte du jour et le Planning).
-- [ ] `docs/superpowers/handoff-2026-12-20.md` : point B « FAIT sur `feat/today-cards` (à essayer puis fusionner) », avec la conséquence de la tâche 3 (cartes masquées à 904 × 666 avec 3 repères).
-- [ ] Essai manuel sur un dossier de données vide copié (règles de la passation) : cartes à 1120 × 760, Planning vue mois avec quelques séances.
+- [ ] `docs/superpowers/handoff-2026-12-20.md` : point B « FAIT sur `feat/today-cards` (à essayer puis fusionner) », sans autre réserve.
+- [ ] Essai manuel sur un dossier de données vide copié (règles de la passation) : cartes à 1120 × 760 (112 dp) et fenêtre agrandie (jusqu'à 150 dp), Planning vue mois avec quelques séances.
 - [ ] Commit `docs: today cards and studied time in Planning`.
 - [ ] Relecture finale de toute la branche par un sous-agent neuf (modèle le plus capable), corriger Critical/Important.

@@ -107,10 +107,16 @@ chaleur des Stats).
 
 ### 2. Écran minuteur (`widgets/motivation_cards.dart`, `layout.dart`)
 
-Disposition B, même emplacement qu'aujourd'hui. Hauteur des cartes : 150 dp au bureau (était 112),
-rangée `kCardsHeight` = 166. Avec la fenêtre par défaut (1120 × 760) le disque reste au-dessus de
-`kDiscMinWithCards` même avec 3 repères ouverts ; les règles de rétrécissement de `timerLayoutFor`
-ne changent pas, seule la constante change (*à vérifier par un test de `timerLayoutFor`*).
+Disposition B, même emplacement qu'aujourd'hui. **Hauteur des cartes variable** (décidé par
+l'utilisateur) : 112 dp comme aujourd'hui (elles tiennent bien dans la fenêtre par défaut), et
+elles grandissent jusqu'à **150 dp** quand la fenêtre est plus haute. Règle : la hauteur en plus
+n'est donnée aux cartes qu'une fois le disque à sa taille maximale (`kDiscMax` = 420) ;
+`cartes = 112 + clamp(hauteur restante, 0, 38)`. Les seuils actuels de `timerLayoutFor` (quand
+afficher les cartes, `kDiscMinWithCards`) restent calculés avec la rangée de 128 : rien ne change
+dans les petites fenêtres, en particulier avec 3 repères ouverts. `TimerLayout` gagne un champ
+`cardsHeight` (hauteur de la rangée, marge comprise). À 112 dp, le contenu doit tenir : sous
+130 dp, les petites étiquettes en capitales (« AUJOURD'HUI », « PROCHAIN EXAMEN ») disparaissent
+et la ligne secondaire de la carte du jour aussi si nécessaire (*choix de l'assistant*).
 Largeurs : carte du jour `flex` 1,6, semaine et examen 1 et 1 (*choix de l'assistant*, comme la
 maquette). Le texte prend la largeur disponible (plus de largeur fixe qui coupe « 15 galets
 sur… » trop tôt) ; `maxLines` + ellipse seulement en dernier recours.
@@ -142,7 +148,8 @@ sans révision, la carte examen garde son ▶ (*choix de l'assistant*). Absente 
 d'examen : les deux autres cartes se partagent la place.
 
 **Téléphone** : liste horizontale comme aujourd'hui, dans l'ordre jour, semaine, examen ; hauteur
-120 dp (était 100), `kCompactCardsHeight` ajusté (*choix de l'assistant*).
+fixe de 100 dp comme aujourd'hui (*choix de l'assistant*), donc en version compacte (sans
+étiquettes en capitales).
 
 ### 3. Planning (`screens/planning_screen.dart`)
 
