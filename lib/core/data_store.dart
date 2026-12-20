@@ -433,6 +433,13 @@ class DataStore {
     p.done = kind == PlanKind.revision ? done : false;
   });
 
+  /// Déplace une révision à une autre date (glisser-déposer du planning). Les examens ne bougent pas.
+  void movePlan(String id, String date) {
+    final p = data.plans.where((x) => x.id == id).firstOrNull;
+    if (p == null || p.isExam || p.date == date) return;
+    _edit(data.plans, id, (p, _) => p.date = date);
+  }
+
   void setPlanDone(String id, bool done) {
     for (final p in data.plans) {
       if (p.id == id && p.kind == PlanKind.revision) {

@@ -48,6 +48,16 @@ List<DateTime> weekDays(DateTime anchor) {
   return [for (var i = 0; i < 7; i++) DateTime(monday.year, monday.month, monday.day + i)];
 }
 
+/// Vue « Mois » glissante : 5 lignes de 7 jours, du lundi de la semaine passée au dimanche de la
+/// 3ᵉ semaine qui suit celle de `today`.
+List<List<DateTime>> rollingWeeks(DateTime today) {
+  final monday = startOfWeek(today);
+  return [
+    for (var w = -1; w < 4; w++)
+      [for (var i = 0; i < 7; i++) DateTime(monday.year, monday.month, monday.day + 7 * w + i)],
+  ];
+}
+
 /// Grille d'un mois : lignes de 7 jours (lundi → dimanche) couvrant tout le mois (4 à 6 lignes).
 List<List<DateTime>> monthGrid(int year, int month) {
   final first = DateTime(year, month, 1);
