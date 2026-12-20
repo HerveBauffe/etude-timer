@@ -151,6 +151,23 @@ d'examen : les deux autres cartes se partagent la place.
 fixe de 100 dp comme aujourd'hui (*choix de l'assistant*), donc en version compacte (sans
 étiquettes en capitales).
 
+### 2 bis. Place gagnée autour du disque (`layout.dart`, `screens/timer_screen.dart`)
+
+Validé par l'utilisateur après la remarque sur l'espace vide sous la barre du haut :
+- **Marge du disque** : la bague n'occupe qu'environ 88 % de la boîte carrée du disque (rayon
+  178 + trait 7 sur 210, à l'échelle 420). La mise en page ne réserve plus que la hauteur utile,
+  `discSize × kDiscFootprint` avec `kDiscFootprint = 376 / 420` (bague + 3 dp de chaque côté) ; le
+  disque est dessiné à sa taille dans cet espace, la marge déborde sans rien recouvrir (les
+  « planètes » à ±45° et l'ombre restent dans la zone). Le disque est donc plus grand pour la même
+  fenêtre. Les seuils (`kDiscMinWithCards`, `kDiscMin`, `kDiscMax`) restent exprimés en taille de
+  disque ; un disque un peu plus petit qu'aujourd'hui dans le pire cas (≈ 6 dp) est accepté.
+- **Ligne vide des repères** : sans cours choisi, la ligne « + repère » n'est plus réservée sous
+  l'en-tête (elle était vide). Le disque change déjà de taille selon le nombre de repères ; il
+  change aussi quand on choisit un cours. La phrase « Choisis un cours dans la liste pour
+  commencer » (dans l'en-tête) ne bouge pas.
+- La place gagnée va d'abord au disque (jusqu'à 420), puis aux cartes (jusqu'à 150), selon la règle
+  de la section 2.
+
 ### 3. Planning (`screens/planning_screen.dart`)
 
 Vue mois au bureau, pour les jours **passés et aujourd'hui** (les jours futurs ne changent pas) :

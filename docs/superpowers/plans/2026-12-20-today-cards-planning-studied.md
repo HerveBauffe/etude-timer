@@ -147,6 +147,32 @@
 - [ ] **Step 4:** Les deux fichiers et `test/widgets/timer_screen_test.dart` → vert.
 - [ ] **Step 5:** Commit `feat(ui): timer cards grow with the window, day tint colour`.
 
+### Task 3 bis: Place gagnée autour du disque (`layout.dart`, `timer_screen.dart`)
+
+Spec, section 2 bis. À faire juste après la tâche 3 (même fonction `timerLayoutFor`).
+
+**Files:**
+- Modify: `lib/ui/layout.dart` (`timerLayoutFor`, nouvelle constante)
+- Modify: `lib/ui/screens/timer_screen.dart` (`_body` : espace du disque, ligne des repères)
+- Test: `test/layout_test.dart`, `test/widgets/timer_screen_test.dart`
+
+**Interfaces:**
+- Produces:
+  - `const double kDiscFootprint = 376 / 420;` hauteur réservée = `discSize * kDiscFootprint`.
+  - `timerLayoutFor(Size area, {int markerLines = 0, bool compact = false, bool markersRow = true})` : `markersRow: false` (aucun cours choisi) → l'en-tête vaut `kHeaderShort` même quand `note` est vrai.
+  - `TimerLayout.discSpace` (double) : hauteur réservée au disque (`discSize * kDiscFootprint`), dans `==`/`hashCode`/`toString`.
+  - Calcul : la hauteur disponible `available` (comme aujourd'hui) devient la hauteur réservée ; `discSize = clamp(min(kDiscMax, w, available / kDiscFootprint), …)` avec les mêmes bornes qu'aujourd'hui ; les tests de seuil (`cards`) comparent `available` à `kDiscMinWithCards * kDiscFootprint` ; l'excédent pour les cartes (tâche 3) = `available − kDiscMax * kDiscFootprint`.
+  - `timer_screen.dart` : le disque est posé dans un `SizedBox(height: layout.discSpace)` avec `OverflowBox` centré à `layout.discSize` (pas de découpe), et la zone des repères n'est pas construite quand `course == null` ; `timerLayoutFor(..., markersRow: course != null)`.
+
+- [ ] **Step 1: Tests**
+  - Ajuster les valeurs en dur de `layout_test.dart` qui dépendent de la hauteur du disque (attendre `discSpace`/`discSize` recalculés avec `kDiscFootprint`), sans changer ce que chaque test vérifie.
+  - « fenêtre par défaut : disque plus grand qu'avant » : `timerLayoutFor(Size(904, 736), markerLines: 1).discSize > 736 - hdr1 - kControlsHeight - kCardsHeight`.
+  - « sans cours : pas de ligne de repères » : `timerLayoutFor(Size(904, 736), markersRow: false).discSize > timerLayoutFor(Size(904, 736), markerLines: 0).discSize`.
+  - « 3 repères, 904 × 666 : cartes affichées, disque ≥ 205 » : `cards` vrai, `discSize >= 205`.
+  - `timer_screen_test.dart` : à 1280 × 920 sans cours, `find.text('+ repère')` absent ; après `c.selectCourse(...)`, présent ; `tester.takeException()` null dans les deux cas.
+- [ ] **Step 2:** échec. **Step 3:** implémenter. **Step 4:** `flutter test test/layout_test.dart test/widgets/` → vert.
+- [ ] **Step 5:** Commit `feat(ui): reclaim the disc margin and the empty marker row`.
+
 ### Task 4: Les trois cartes (`widgets/motivation_cards.dart`)
 
 **Files:**
