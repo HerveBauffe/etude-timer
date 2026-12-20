@@ -26,7 +26,7 @@ class GaletColors extends ThemeExtension<GaletColors> {
 
   /// Fond d'une case du Planning selon le temps étudié ce jour-là (niveau de `heatLevel`, 0 à 4).
   Color dayTint(int level) {
-    const t = [0.0, 0.06, 0.10, 0.14, 0.18];
+    const t = [0.0, 0.04, 0.07, 0.10, 0.13];
     final i = level.clamp(0, 4);
     return i == 0 ? panel : Color.lerp(panel, chart, t[i])!;
   }

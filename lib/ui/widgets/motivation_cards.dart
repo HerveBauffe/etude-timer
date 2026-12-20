@@ -49,7 +49,7 @@ class MotivationCards extends StatelessWidget {
       if (exam != null) _ExamCard(key: const ValueKey('card-exam'), c: c, e: exam, showPlay: revision == null),
     ];
     const widths = [300.0, 240.0, 240.0];
-    const flex = [160, 100, 100];
+    const flex = [140, 120, 100];
 
     return Padding(
       padding: EdgeInsets.only(top: compact ? 12 : 16),
@@ -186,10 +186,13 @@ class _TodayCard extends StatelessWidget {
     final fill = study.fills.firstWhere((f) => f.plan.id == p.id, orElse: () => PlanFill(p, 0));
     final est = p.estimatedMinutes;
     final course = c.store.courseById(p.courseId)?.name ?? '';
-    final done = [
-      '${formatMinutesLabel(fill.seconds)} faites',
-      if (streak.todayMet) 'minimum du jour atteint ✓',
-    ].join(' · ');
+    final done = TextSpan(style: _line(g).copyWith(fontFeatures: _tab), children: [
+      TextSpan(text: '${formatMinutesLabel(fill.seconds)} faites'),
+      if (streak.todayMet) ...[
+        const TextSpan(text: ' · minimum '),
+        WidgetSpan(alignment: PlaceholderAlignment.middle, child: Icon(Icons.check_rounded, size: 14, color: g.muted)),
+      ],
+    ]);
     return [
       Row(children: [
         courseDot(p.courseId, size: 10),
@@ -212,7 +215,7 @@ class _TodayCard extends StatelessWidget {
               style: _line(g), maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
       if (est != null) _bar(g, fill.seconds / (est * 60), courseColor(p.courseId)) else const SizedBox(height: 4),
-      Text(done, style: _line(g).copyWith(fontFeatures: _tab), maxLines: 1, overflow: TextOverflow.ellipsis),
+      Text.rich(done, maxLines: 1, overflow: TextOverflow.ellipsis),
     ];
   }
 
@@ -300,7 +303,7 @@ class _WeekCard extends StatelessWidget {
     return _Card(
       builder: (roomy) => Row(children: [
         SizedBox(
-          width: roomy ? 104 : 84,
+          width: roomy ? 84 : 72,
           child: CustomPaint(
             size: Size.infinite,
             painter: _PilePainter(
@@ -316,25 +319,25 @@ class _WeekCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(_plural(n, 'galet', 'galets'), style: _headline(g), maxLines: 1, overflow: TextOverflow.ellipsis),
+              Row(children: [
+                Expanded(
+                  child: Text(_plural(n, 'galet', 'galets'),
+                      style: _headline(g), maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+                if (streak.current > 0)
+                  Tooltip(
+                    message: "Série : ${_plural(streak.current, 'jour', 'jours')} d'affilée",
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.local_fire_department_rounded, size: 15, color: g.petaleText),
+                      Text(' ${streak.current} j', style: base.copyWith(fontSize: 12, color: g.ink)),
+                    ]),
+                  ),
+              ]),
               const SizedBox(height: 2),
-              Text.rich(line, maxLines: roomy ? 2 : 1, overflow: TextOverflow.ellipsis),
+              Text.rich(line, maxLines: 2, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 4),
-              Text.rich(
-                TextSpan(style: base.copyWith(fontSize: 12), children: [
-                  TextSpan(text: 'Semaine : ${p.weekDone} sur ${p.weekGoal}'),
-                  if (streak.current > 0) ...[
-                    const TextSpan(text: ' · '),
-                    WidgetSpan(
-                      alignment: PlaceholderAlignment.middle,
-                      child: Icon(Icons.local_fire_department_rounded, size: 14, color: g.petaleText),
-                    ),
-                    TextSpan(text: ' ${streak.current} j'),
-                  ],
-                ]),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+              Text('Semaine : ${p.weekDone} sur ${p.weekGoal}',
+                  style: base.copyWith(fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
             ],
           ),
         ),
@@ -345,7 +348,7 @@ class _WeekCard extends StatelessWidget {
 
 /// Tas de galets : les galets du jour (couleur du cours) puis les emplacements en pointillés, en
 /// rangées de plus en plus courtes depuis le bas. Si le tas ne tient pas, les galets rétrécissent,
-/// jamais sous 60 % de leur taille (le haut est alors coupé).
+/// jamais sous 60 % de leur taille (le haut est alors coupé) ; avec de la place, ils grandissent jusqu'à 130 %.
 class _PilePainter extends CustomPainter {
   final List<Color> colors;
   final int dashed;
@@ -371,8 +374,9 @@ class _PilePainter extends CustomPainter {
     final n = colors.length + dashed;
     if (n == 0) return;
     final rows = rowsFor(n);
-    const pw = 22.0, ph = 15.0, dx = 24.0, dy = 16.0;
-    final scale = math.max(0.6, math.min(1.0, math.min(size.width / (rows.first * dx), size.height / (rows.length * dy))));
+    const pw = 22.0, ph = 15.0, dx = 21.0, dy = 13.5; // galets qui se chevauchent un peu : un tas
+    // Plus grand si la place le permet (jusqu'à 1,3), jamais sous 60 %.
+    final scale = math.max(0.6, math.min(1.3, math.min(size.width / (rows.first * dx), size.height / (rows.length * dy))));
     canvas.save();
     canvas.clipRect(Offset.zero & size);
     var k = 0;

@@ -282,14 +282,9 @@ class _PlanningScreenState extends State<PlanningScreen> {
     return null;
   }
 
-  /// Libellé d'une révision : « Titre · 3 h 10 / 6 h » quand du temps a été étudié ce jour-là,
-  /// sinon « Titre · 6 h » (estimation) ou le titre seul.
-  String _revisionLabel(PlanItem p, int? seconds) {
+  /// Libellé d'une révision sans temps étudié : « Titre · 6 h » (estimation) ou le titre seul.
+  String _revisionLabel(PlanItem p) {
     final est = p.estimatedMinutes;
-    if (seconds != null && seconds > 0) {
-      final done = formatMinutesLabel(seconds);
-      return est != null ? '${p.title} · $done / ${estimateLabel(est)}' : '${p.title} · $done';
-    }
     return est != null ? '${p.title} · ${estimateLabel(est)}' : p.title;
   }
 
@@ -338,7 +333,18 @@ class _PlanningScreenState extends State<PlanningScreen> {
     // Les examens sont l'accent pétale (la braise est réservée au minuteur en marche).
     final bg = exam ? scheme.secondary : (p.done ? scheme.surfaceContainerHighest : scheme.secondaryContainer);
     final fg = exam ? scheme.onSecondary : (p.done ? scheme.onSurfaceVariant : scheme.onSecondaryContainer);
-    final label = exam ? '${p.time ?? ''} ${p.title}'.trim() : _revisionLabel(p, seconds);
+    // Temps étudié : sur une petite ligne sous le titre (« 3 h 10 / 6 h »), sinon le titre serait coupé.
+    final studied = !exam && seconds != null && seconds > 0;
+    final label = exam
+        ? '${p.time ?? ''} ${p.title}'.trim()
+        : studied
+            ? p.title
+            : _revisionLabel(p);
+    final progress = !studied
+        ? null
+        : p.estimatedMinutes != null
+            ? '${formatMinutesLabel(seconds)} / ${estimateLabel(p.estimatedMinutes!)}'
+            : formatMinutesLabel(seconds);
     // Remplissage à la couleur du cours : temps étudié ce jour-là / estimation.
     final est = p.estimatedMinutes;
     final ratio = exam || seconds == null || est == null ? 0.0 : (seconds / (est * 60)).clamp(0.0, 1.0);
@@ -367,6 +373,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
                     child: ColoredBox(color: courseColor(p.courseId).withValues(alpha: 0.3)),
                   ),
                 ),
+              Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
               child: Row(children: [
@@ -389,6 +396,15 @@ class _PlanningScreenState extends State<PlanningScreen> {
                 ),
               ]),
               ),
+              if (progress != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(23, 0, 6, 3),
+                  child: Text(progress,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11, color: fg, fontFeatures: tabularFigures)),
+                ),
+              ]),
             ]),
           ),
         ),

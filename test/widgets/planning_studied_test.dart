@@ -30,7 +30,8 @@ void main() {
     final c = await pumpPlanning(t, x.d);
     c.setQuadri(QuadriFilter.q1);
     await t.pump();
-    expect(find.descendant(of: _cell(19), matching: find.text('Slides 1-5 · 3 h 10 / 6 h')), findsOneWidget);
+    expect(find.descendant(of: _cell(19), matching: find.text('Slides 1-5')), findsOneWidget);
+    expect(find.descendant(of: _cell(19), matching: find.text('3 h 10 / 6 h')), findsOneWidget);
     expect(find.descendant(of: _cell(19), matching: find.text('3 h 10')), findsOneWidget);
   });
 
