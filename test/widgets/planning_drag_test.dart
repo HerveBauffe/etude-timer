@@ -1,4 +1,5 @@
 import 'package:etude_timer/core/models.dart';
+import 'package:etude_timer/ui/controller.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,6 +44,18 @@ void main() {
       await pumpPlanning(t, d);
       await dragTo(t, find.text('Rév'), find.text('23'));
       expect(dateOf(d, revId), '2026-12-23');
+    }, variant: desktop);
+
+    testWidgets('un clic qui bouge un peu ouvre quand même le minuteur', (t) async {
+      final d = setup();
+      final c = await pumpPlanning(t, d);
+      final g = await t.startGesture(t.getCenter(find.text('Rév')), kind: PointerDeviceKind.mouse);
+      await g.moveBy(const Offset(3, 1));
+      await t.pump();
+      await g.up();
+      await t.pumpAndSettle();
+      expect(c.view, AppView.timer);
+      expect(dateOf(d, revId), '2026-12-21');
     }, variant: desktop);
 
     testWidgets("clic droit ouvre toujours l'édition", (t) async {

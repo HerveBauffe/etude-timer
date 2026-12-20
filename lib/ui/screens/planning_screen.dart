@@ -7,6 +7,7 @@ import '../../core/planning.dart';
 import '../../core/util.dart';
 import '../controller.dart';
 import '../theme.dart';
+import '../widgets/click_friendly_draggable.dart';
 import '../widgets/dialogs.dart';
 
 /// Onglet « Planning » : révisions et examens sur un calendrier (vue mois ou semaine),
@@ -82,7 +83,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
     );
     final ghost = Opacity(opacity: 0.4, child: child);
     if (_mouseDrag) {
-      return Draggable<PlanItem>(data: p, feedback: feedback, childWhenDragging: ghost, child: child);
+      return ClickFriendlyDraggable<PlanItem>(data: p, feedback: feedback, childWhenDragging: ghost, child: child);
     }
     return LongPressDraggable<PlanItem>(
       data: p,
@@ -589,7 +590,11 @@ class _PlanningScreenState extends State<PlanningScreen> {
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: () => setState(() => _selected = day),
+          // Un jour vide désactive aussi la mise en évidence (un jour occupé la garde, pour comparer).
+          onTap: () => setState(() {
+            _selected = day;
+            if (items.isEmpty) _focusExamId = null;
+          }),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Text(
               '${day.day}',

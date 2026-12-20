@@ -68,4 +68,20 @@ void main() {
     expect(t.takeException(), isNull);
     expect(opacityOf(t, 'Rév B'), lessThan(1));
   });
+
+  testWidgets('téléphone : toucher un jour vide de la grille désactive', (t) async {
+    final d = setup();
+    // l'examen recréé le jour choisi (aujourd'hui) pour le toucher dans la liste du jour
+    final exam = d.store.data.plans.firstWhere((p) => p.isExam);
+    d.store.deletePlan(exam.id);
+    d.store.addPlan(kind: PlanKind.exam, title: 'Exam A', courseId: exam.courseId, date: '2026-12-20');
+    await pumpPlanning(t, d, size: const Size(400, 800));
+    await t.tap(find.text('Exam A').first);
+    await t.pump();
+    final dimmed = find.byWidgetPredicate((w) => w is Opacity && w.opacity < 1);
+    expect(dimmed, findsWidgets);
+    await t.tap(find.text('25'));
+    await t.pump();
+    expect(dimmed, findsNothing);
+  });
 }
