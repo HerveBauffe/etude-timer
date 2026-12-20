@@ -383,6 +383,16 @@ void main() {
       expect(coord.restore().restored, isFalse);
     });
 
+    test('fermeture : le système reçoit un plan inactif (la barre GNOME disparaît tout de suite)', () async {
+      pomo.startWork('c1');
+      clock.advance(minutes: 10);
+      await coord.sync();
+      expect(backend.plans.last.bar, isNotNull);
+      coord.saveOnClose();
+      expect(backend.plans.last.active, isFalse);
+      expect(backend.plans.last.bar, isNull);
+    });
+
     test('Flow après un repos Pomodoro : la séance Flow est sauvegardée et notifiée', () async {
       pomo.startWork('c1');
       clock.advance(minutes: 10);

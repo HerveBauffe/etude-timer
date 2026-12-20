@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -419,6 +420,7 @@ class SessionCoordinator {
   /// reprise (et comptée deux fois) au prochain démarrage. Seul l'état au repos du Pomodoro est
   /// gardé (index du bloc, règle des 30 min). Retourne vrai s'il a été gardé.
   bool saveOnClose() {
+    _releaseBackend();
     final snap = _snapshot();
     if (snap != null && snap.mode == 'pomodoro' && pomodoro.isIdle) {
       store.save(snap);
@@ -426,6 +428,17 @@ class SessionCoordinator {
     }
     store.clear();
     return false;
+  }
+
+  /// Plus rien ne tourne une fois l'appli fermée : le système en est averti tout de suite
+  /// (Linux : la barre GNOME disparaît sans attendre que l'extension remarque la fermeture).
+  void _releaseBackend() {
+    _lastKey = SessionPlan.inactive.key;
+    try {
+      unawaited(backend.apply(SessionPlan.inactive).catchError((Object _) {}));
+    } catch (_) {
+      // la fermeture ne doit jamais échouer à cause du système
+    }
   }
 
   /// Au démarrage : remet les moteurs dans l'état de la séance sauvegardée, s'il y en a une.
