@@ -75,6 +75,11 @@ mkdir -p %{buildroot}/opt/etude-timer %{buildroot}%{_bindir} \\
 cp -a $TOP/../linux/x64/release/bundle/. %{buildroot}/opt/etude-timer/
 # Le script d'entrée de bureau par utilisateur ne sert qu'au bundle tar.gz.
 rm -f %{buildroot}/opt/etude-timer/install-desktop-entry.sh
+# Extension GNOME Shell (barre du haut) : chaque utilisateur l'active une fois
+# (gnome-extensions enable etude-timer@etudetimer.be, puis déconnexion / reconnexion).
+mkdir -p %{buildroot}%{_datadir}/gnome-shell/extensions
+mv %{buildroot}/opt/etude-timer/gnome-extension/etude-timer@etudetimer.be %{buildroot}%{_datadir}/gnome-shell/extensions/
+rmdir %{buildroot}/opt/etude-timer/gnome-extension
 ln -s /opt/etude-timer/etude_timer %{buildroot}%{_bindir}/etude-timer
 install -m 644 $TOP/SOURCES/$ID.desktop %{buildroot}%{_datadir}/applications/$ID.desktop
 install -m 644 %{buildroot}/opt/etude-timer/data/app_icon.png \\
@@ -85,6 +90,7 @@ install -m 644 %{buildroot}/opt/etude-timer/data/app_icon.png \\
 %{_bindir}/etude-timer
 %{_datadir}/applications/$ID.desktop
 %{_datadir}/icons/hicolor/256x256/apps/$ID.png
+%{_datadir}/gnome-shell/extensions/etude-timer@etudetimer.be
 SPEC
 
 rpmbuild --define "_topdir $TOP" -bb "$TOP/SPECS/etude-timer.spec"

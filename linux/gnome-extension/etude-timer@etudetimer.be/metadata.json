@@ -1,0 +1,6 @@
+{
+  "uuid": "etude-timer@etudetimer.be",
+  "name": "Étude Timer",
+  "description": "Progression du bloc en cours d'Étude Timer dans la barre du haut.",
+  "shell-version": ["51"]
+}
