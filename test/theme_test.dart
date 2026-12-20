@@ -64,4 +64,12 @@ void main() {
     }
     expect(GaletColors.dark.disc.computeLuminance(), lessThan(0.8));
   });
+
+  test('dayTint : niveau 0 = panel, niveaux distincts', () {
+    for (final g in [GaletColors.dark, GaletColors.light]) {
+      expect(g.dayTint(0), g.panel);
+      expect(g.dayTint(4), isNot(g.dayTint(1)));
+      expect(g.dayTint(1), isNot(g.panel));
+    }
+  });
 }

@@ -24,6 +24,13 @@ class GaletColors extends ThemeExtension<GaletColors> {
   /// Bleu des graphiques (courbe et carte thermique des statistiques).
   final Color chart;
 
+  /// Fond d'une case du Planning selon le temps étudié ce jour-là (niveau de `heatLevel`, 0 à 4).
+  Color dayTint(int level) {
+    const t = [0.0, 0.06, 0.10, 0.14, 0.18];
+    final i = level.clamp(0, 4);
+    return i == 0 ? panel : Color.lerp(panel, chart, t[i])!;
+  }
+
   const GaletColors({
     required this.ground,
     required this.rail,

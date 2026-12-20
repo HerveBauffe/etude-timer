@@ -209,7 +209,7 @@ class TimerScreen extends StatelessWidget {
                   const Spacer(),
                   if (layout.cards)
                     SizedBox(
-                      height: compact ? kCompactCardsHeight : kCardsHeight,
+                      height: layout.cardsHeight,
                       child: MotivationCards(c: c, compact: compact),
                     ),
                 ],

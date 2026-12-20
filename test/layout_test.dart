@@ -60,6 +60,7 @@ void main() {
           planets: true,
           chrome: true,
           discSize: 420,
+          cardsHeight: kCardsMaxHeight,
         ),
       );
     });
@@ -236,6 +237,7 @@ void main() {
         planets: false,
         chrome: true,
         discSize: 200,
+        cardsHeight: kCardsHeight,
       );
       const b = TimerLayout(
         cards: true,
@@ -243,10 +245,42 @@ void main() {
         planets: false,
         chrome: true,
         discSize: 200,
+        cardsHeight: kCardsHeight,
       );
       expect(a, b);
       expect(a.hashCode, b.hashCode);
       expect(a.toString(), contains('discSize: 200.0'));
+      expect(a.toString(), contains('cardsHeight: 128.0'));
+    });
+  });
+
+  group('hauteur des cartes', () {
+    test('fenêtre par défaut : cartes à 112 (rangée de 128)', () {
+      expect(timerLayoutFor(const Size(904, 736), markerLines: 1).cardsHeight, kCardsHeight);
+    });
+
+    test('fenêtre haute : les cartes grandissent une fois le disque à 420', () {
+      const h = hdr1 + kControlsHeight + kDiscMax + kCardsHeight + 20;
+      final l = timerLayoutFor(const Size(904, h), markerLines: 1);
+      expect(l.cardsHeight, kCardsHeight + 20);
+      expect(l.discSize, kDiscMax);
+      final big = timerLayoutFor(const Size(904, 1200), markerLines: 1);
+      expect(big.cardsHeight, kCardsMaxHeight);
+      expect(big.discSize, kDiscMax);
+    });
+
+    test('3 repères, 904 × 666 : cartes toujours affichées, à 112', () {
+      final l = timerLayoutFor(const Size(904, 666), markerLines: 3);
+      expect(l.cards, isTrue);
+      expect(l.cardsHeight, kCardsHeight);
+    });
+
+    test('téléphone : hauteur fixe', () {
+      expect(timerLayoutFor(const Size(400, 800), compact: true).cardsHeight, kCompactCardsHeight);
+    });
+
+    test('sans cartes : 0', () {
+      expect(timerLayoutFor(const Size(904, 500)).cardsHeight, 0);
     });
   });
 }
