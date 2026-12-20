@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/formatting.dart';
 import '../../core/models.dart';
+import '../../core/day_study.dart';
 import '../../core/planning.dart';
+import '../../core/stats.dart';
 import '../../core/util.dart';
 import '../controller.dart';
 import '../theme.dart';
@@ -264,15 +266,62 @@ class _PlanningScreenState extends State<PlanningScreen> {
     return parts.join('\n');
   }
 
-  Widget _chip(PlanItem p) {
+  /// Temps de travail par date et par cours (cours visibles), recalculé à chaque `build`.
+  Map<String, Map<String, int>> _studied = const {};
+
+  /// Temps étudié le jour [day] réparti sur ses éléments ; null pour un jour futur (inchangé).
+  DayStudy? _studyOn(DateTime day, List<PlanItem> items) =>
+      day.isAfter(_today()) ? null : dayStudy(items, _studied[dateKey(day)] ?? const {});
+
+  /// Secondes attribuées à la révision [p] dans [study] (null : jour futur).
+  int? _fillOf(DayStudy? study, PlanItem p) {
+    if (study == null || p.isExam) return null;
+    for (final f in study.fills) {
+      if (f.plan.id == p.id) return f.seconds;
+    }
+    return null;
+  }
+
+  /// Libellé d'une révision : « Titre · 3 h 10 / 6 h » quand du temps a été étudié ce jour-là,
+  /// sinon « Titre · 6 h » (estimation) ou le titre seul.
+  String _revisionLabel(PlanItem p, int? seconds) {
+    final est = p.estimatedMinutes;
+    if (seconds != null && seconds > 0) {
+      final done = formatMinutesLabel(seconds);
+      return est != null ? '${p.title} · $done / ${estimateLabel(est)}' : '${p.title} · $done';
+    }
+    return est != null ? '${p.title} · ${estimateLabel(est)}' : p.title;
+  }
+
+  /// Ligne « ● Cours ··· 1 h » d'un cours étudié sans révision ce jour-là.
+  Widget _studiedLine(String courseId, int seconds, {double fontSize = 11.5}) {
+    final g = GaletColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(left: 6, right: 4, bottom: 2, top: 1),
+      child: Row(children: [
+        courseDot(courseId, size: 7),
+        const SizedBox(width: 5),
+        Expanded(
+          child: Text(c.store.courseById(courseId)?.name ?? '',
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: fontSize, color: g.ink)),
+        ),
+        const SizedBox(width: 4),
+        Text(formatMinutesLabel(seconds),
+            style: TextStyle(fontSize: fontSize, color: g.muted, fontFeatures: tabularFigures)),
+      ]),
+    );
+  }
+
+  Widget _chip(PlanItem p, {int? seconds}) {
     final scheme = Theme.of(context).colorScheme;
     final exam = p.isExam;
     // Les examens sont l'accent pétale (la braise est réservée au minuteur en marche).
     final bg = exam ? scheme.secondary : (p.done ? scheme.surfaceContainerHighest : scheme.secondaryContainer);
     final fg = exam ? scheme.onSecondary : (p.done ? scheme.onSurfaceVariant : scheme.onSecondaryContainer);
-    final label = exam
-        ? '${p.time ?? ''} ${p.title}'.trim()
-        : (p.estimatedMinutes != null ? '${p.title} · ${estimateLabel(p.estimatedMinutes!)}' : p.title);
+    final label = exam ? '${p.time ?? ''} ${p.title}'.trim() : _revisionLabel(p, seconds);
+    // Remplissage à la couleur du cours : temps étudié ce jour-là / estimation.
+    final est = p.estimatedMinutes;
+    final ratio = exam || seconds == null || est == null ? 0.0 : (seconds / (est * 60)).clamp(0.0, 1.0);
     final chip = Tooltip(
       message: _tooltip(p),
       waitDuration: const Duration(milliseconds: 400),
@@ -280,6 +329,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
         padding: const EdgeInsets.only(bottom: 2),
         child: Material(
           color: bg,
+          clipBehavior: ratio > 0 ? Clip.antiAlias : Clip.none,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: _outline(p)),
           child: InkWell(
             borderRadius: BorderRadius.circular(8),
@@ -288,7 +338,16 @@ class _PlanningScreenState extends State<PlanningScreen> {
             onTap: () => exam ? _tapExam(p) : c.openRevision(p),
             onLongPress: exam || _mouseDrag ? () => _edit(p) : null,
             onSecondaryTap: () => _edit(p),
-            child: Padding(
+            child: Stack(children: [
+              if (ratio > 0)
+                Positioned.fill(
+                  child: FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: ratio,
+                    child: ColoredBox(color: courseColor(p.courseId).withValues(alpha: 0.3)),
+                  ),
+                ),
+              Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
               child: Row(children: [
                 courseDot(p.courseId, size: 7),
@@ -309,7 +368,8 @@ class _PlanningScreenState extends State<PlanningScreen> {
                   ),
                 ),
               ]),
-            ),
+              ),
+            ]),
           ),
         ),
       ),
@@ -422,13 +482,21 @@ class _PlanningScreenState extends State<PlanningScreen> {
     final inMonth = _inPeriod(day);
     final isToday = day == today;
     final items = plansOn(c.store.data, dateKey(day), courseIds: c.visibleIds);
+    final study = _studyOn(day, items);
+    final lines = study?.unplanned ?? const [];
+    final total = study?.totalSeconds ?? 0;
+    // Les révisions et les lignes « cours étudié » se partagent les 3 places.
     const maxShown = 3;
     final shown = items.take(maxShown).toList();
-    final more = items.length - shown.length;
+    final shownLines = lines.take(maxShown - shown.length).toList();
+    final more = items.length + lines.length - shown.length - shownLines.length;
+    final g = GaletColors.of(context);
+    final base = inMonth ? scheme.surfaceContainerLow : Colors.transparent;
     return Padding(
+      key: ValueKey('month-cell-${dateKey(day)}'),
       padding: const EdgeInsets.all(2),
       child: Material(
-        color: hover ? GaletColors.of(context).selected : (inMonth ? scheme.surfaceContainerLow : Colors.transparent),
+        color: hover ? g.selected : (total > 0 ? g.dayTint(heatLevel(total ~/ 60)) : base),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
           side: isToday ? BorderSide(color: GaletColors.of(context).ink, width: 1.5) : BorderSide.none,
@@ -441,17 +509,32 @@ class _PlanningScreenState extends State<PlanningScreen> {
             child: ClipRect(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Padding(
-                  padding: const EdgeInsets.only(left: 4, bottom: 3),
-                  child: Text(
-                    '${day.day}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: isToday ? FontWeight.w700 : FontWeight.w400,
-                      color: inMonth ? scheme.onSurface : scheme.onSurfaceVariant.withValues(alpha: 0.5),
+                  padding: const EdgeInsets.only(left: 4, right: 4, bottom: 3),
+                  child: Row(children: [
+                    Text(
+                      '${day.day}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: isToday ? FontWeight.w700 : FontWeight.w400,
+                        color: inMonth ? scheme.onSurface : scheme.onSurfaceVariant.withValues(alpha: 0.5),
+                      ),
                     ),
-                  ),
+                    const Spacer(),
+                    if (total > 0)
+                      Text(
+                        formatMinutesLabel(total),
+                        style: TextStyle(
+                          fontFamily: kTitleFont,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: g.ink,
+                          fontFeatures: tabularFigures,
+                        ),
+                      ),
+                  ]),
                 ),
-                for (final p in shown) _chip(p),
+                for (final p in shown) _chip(p, seconds: _fillOf(study, p)),
+                for (final l in shownLines) _studiedLine(l.courseId, l.seconds),
                 if (more > 0)
                   Padding(
                     padding: const EdgeInsets.only(left: 4),
@@ -651,6 +734,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
     final text = Theme.of(context).textTheme;
     final now = widget.now();
     final next = nextExam(c.store.data, now, courseIds: c.visibleIds);
+    _studied = secondsByDateAndCourse(workSessions(c.store.data, courseIds: c.visibleIds));
 
     return LayoutBuilder(builder: (context, box) {
       final compact = box.maxWidth < 720;
