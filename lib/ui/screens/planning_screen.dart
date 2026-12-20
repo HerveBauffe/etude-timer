@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/formatting.dart';
@@ -31,6 +32,18 @@ class _PlanningScreenState extends State<PlanningScreen> {
 
   /// Vue mois : null = fenêtre glissante, sinon le 1ᵉʳ du mois complet affiché.
   DateTime? _month;
+
+  /// Fenêtre de 5 semaines déplacée à la molette : lundi de sa 1ʳᵉ ligne (null = autour d'aujourd'hui).
+  DateTime? _windowStart;
+
+  final _scroll = ScrollController();
+  double _wheelAcc = 0;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   /// Examen touché : ses révisions (même cours) restent visibles, le reste s'estompe.
   String? _focusExamId;
@@ -115,7 +128,12 @@ class _PlanningScreenState extends State<PlanningScreen> {
   /// Lignes (lundi → dimanche) de la vue mois affichée.
   List<List<DateTime>> _rows() {
     final m = _month;
-    return m == null ? rollingWeeks(_today()) : monthGrid(m.year, m.month);
+    if (m != null) return monthGrid(m.year, m.month);
+    final w = _windowStart;
+    if (w == null) return rollingWeeks(_today());
+    return [
+      for (var r = 0; r < 5; r++) [for (var i = 0; i < 7; i++) DateTime(w.year, w.month, w.day + 7 * r + i)],
+    ];
   }
 
   bool _inRows(DateTime d) => _rows().any((w) => w.contains(d));
@@ -125,6 +143,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
 
   void _backToToday() => setState(() {
         _month = null;
+        _windowStart = null;
         _anchor = _today();
         _selected = _today();
       });
@@ -143,10 +162,34 @@ class _PlanningScreenState extends State<PlanningScreen> {
       if (m != null) {
         _month = DateTime(m.year, m.month + delta, 1);
       } else {
-        // Depuis la fenêtre glissante : › mois suivant, ‹ mois courant, en entier.
-        final t = _today();
-        _month = DateTime(t.year, t.month + (delta > 0 ? 1 : 0), 1);
+        // Depuis la fenêtre glissante : › mois suivant, ‹ mois courant, en entier. Fenêtre déplacée
+        // à la molette : le mois de sa 2ᵉ semaine (son jeudi) tient lieu de mois courant.
+        final w = _windowStart;
+        final ref = w == null ? _today() : DateTime(w.year, w.month, w.day + 10);
+        _month = DateTime(ref.year, ref.month + (delta > 0 ? 1 : 0), 1);
+        _windowStart = null;
       }
+    });
+  }
+
+  /// Calendrier plus haut que la fenêtre : la molette fait défiler la page, pas les semaines.
+  bool get _pageScrolls => _scroll.hasClients && _scroll.position.maxScrollExtent > 0;
+
+  /// Molette ou pavé tactile sur un calendrier qui tient dans la fenêtre : une semaine par cran.
+  void _onWheel(double dy) {
+    if (_pageScrolls) return;
+    _wheelAcc += dy;
+    if (_wheelAcc.abs() < 50) return;
+    final dir = _wheelAcc > 0 ? 1 : -1;
+    _wheelAcc = 0;
+    setState(() {
+      if (!_monthView) {
+        _anchor = DateTime(_anchor.year, _anchor.month, _anchor.day + 7 * dir);
+        return;
+      }
+      final first = _rows().first.first;
+      _windowStart = DateTime(first.year, first.month, first.day + 7 * dir);
+      _month = null;
     });
   }
 
@@ -205,7 +248,10 @@ class _PlanningScreenState extends State<PlanningScreen> {
       setState(() {
         _anchor = d;
         _selected = d;
-        if (_monthView && !_inRows(d)) _month = DateTime(d.year, d.month, 1);
+        if (_monthView && !_inRows(d)) {
+          _month = DateTime(d.year, d.month, 1);
+          _windowStart = null;
+        }
       });
     }
   }
@@ -514,7 +560,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
     if (s != null && shown(s)) return s;
     final t = _today();
     if (shown(t)) return t;
-    return m!;
+    return m ?? _rows()[1].first;
   }
 
   /// Jour proposé par défaut aux boutons « Révision » / « Examen ».
@@ -523,7 +569,8 @@ class _PlanningScreenState extends State<PlanningScreen> {
     if (compact) return _effectiveSelected();
     final m = _month;
     final t = _today();
-    return m == null || (m.month == t.month && m.year == t.year) ? t : m;
+    if (m == null) return _inRows(t) ? t : _rows()[1].first;
+    return m.month == t.month && m.year == t.year ? t : m;
   }
 
   Widget _compactMonthBody() {
@@ -715,9 +762,20 @@ class _PlanningScreenState extends State<PlanningScreen> {
                 ],
                 const SizedBox(height: 10),
                 Expanded(
-                  child: SingleChildScrollView(
+                  child: Listener(
+                    onPointerSignal: (e) {
+                      if (e is PointerScrollEvent && !_pageScrolls) {
+                        GestureBinding.instance.pointerSignalResolver
+                            .register(e, (e) => _onWheel((e as PointerScrollEvent).scrollDelta.dy));
+                      }
+                    },
+                    onPointerPanZoomStart: (_) => _wheelAcc = 0,
+                    onPointerPanZoomUpdate: (e) => _onWheel(-e.localPanDelta.dy),
+                    child: SingleChildScrollView(
+                    controller: _scroll,
                     padding: const EdgeInsets.only(bottom: 24),
                     child: _monthView ? (compact ? _compactMonthBody() : _monthBody()) : _weekBody(compact: compact),
+                  ),
                   ),
                 ),
               ],
