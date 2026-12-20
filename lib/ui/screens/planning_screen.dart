@@ -312,6 +312,26 @@ class _PlanningScreenState extends State<PlanningScreen> {
     );
   }
 
+  /// Sous les cartes d'un jour (vue semaine, liste du téléphone) : cours étudiés sans révision et
+  /// total du jour ; rien pour un jour futur ou sans temps.
+  List<Widget> _studiedSummary(DayStudy? study) {
+    if (study == null || study.totalSeconds == 0) return const [];
+    final g = GaletColors.of(context);
+    return [
+      const SizedBox(height: 6),
+      for (final l in study.unplanned)
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 320),
+          child: _studiedLine(l.courseId, l.seconds, fontSize: 13),
+        ),
+      Padding(
+        padding: const EdgeInsets.only(left: 6, top: 2),
+        child: Text('Total : ${formatMinutesLabel(study.totalSeconds)}',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: g.ink, fontFeatures: tabularFigures)),
+      ),
+    ];
+  }
+
   Widget _chip(PlanItem p, {int? seconds}) {
     final scheme = Theme.of(context).colorScheme;
     final exam = p.isExam;
@@ -377,14 +397,19 @@ class _PlanningScreenState extends State<PlanningScreen> {
     return _draggable(p, Opacity(opacity: _dimmed(p) ? 0.3 : 1, child: chip), width: 150);
   }
 
-  Widget _weekCard(PlanItem p, {bool fill = false}) {
+  Widget _weekCard(PlanItem p, {bool fill = false, int? seconds}) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final exam = p.isExam;
+    final est = p.estimatedMinutes;
+    final studied = !exam && seconds != null && seconds > 0;
     final subtitle = [
       c.courseLabel(p.courseId),
       if (exam && p.time != null) 'à ${p.time}',
-      if (!exam && p.estimatedMinutes != null) '~ ${estimateLabel(p.estimatedMinutes!)}',
+      if (studied)
+        est != null ? '${formatMinutesLabel(seconds)} / ${estimateLabel(est)}' : formatMinutesLabel(seconds)
+      else if (!exam && est != null)
+        '~ ${estimateLabel(est)}',
     ].join(' · ');
     final card = SizedBox(
       width: fill ? double.infinity : 300,
@@ -424,6 +449,20 @@ class _PlanningScreenState extends State<PlanningScreen> {
                       ),
                     ),
                   ]),
+                  // Temps étudié ce jour-là sur ce cours / estimation, à la couleur du cours.
+                  if (studied && est != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4, right: 8),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: LinearProgressIndicator(
+                          value: (seconds / (est * 60)).clamp(0.0, 1.0),
+                          minHeight: 4,
+                          color: courseColor(p.courseId),
+                          backgroundColor: GaletColors.of(context).track,
+                        ),
+                      ),
+                    ),
                 ]),
               ),
               if (!exam)
@@ -581,13 +620,20 @@ class _PlanningScreenState extends State<PlanningScreen> {
                   Expanded(
                     child: Builder(builder: (context) {
                       final items = plansOn(c.store.data, dateKey(day), courseIds: c.visibleIds);
-                      if (items.isEmpty) {
+                      final study = _studyOn(day, items);
+                      if (items.isEmpty && (study?.totalSeconds ?? 0) == 0) {
                         return Padding(
                           padding: const EdgeInsets.only(top: 8),
                           child: Text('—', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
                         );
                       }
-                      return Wrap(spacing: 8, runSpacing: 8, children: [for (final p in items) _weekCard(p)]);
+                      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        if (items.isNotEmpty)
+                          Wrap(spacing: 8, runSpacing: 8, children: [
+                            for (final p in items) _weekCard(p, seconds: _fillOf(study, p)),
+                          ]),
+                        ..._studiedSummary(study),
+                      ]);
                     }),
                   ),
                 ]),
@@ -629,6 +675,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
     final today = _today();
     final sel = _effectiveSelected();
     final selItems = plansOn(c.store.data, dateKey(sel), courseIds: c.visibleIds);
+    final selStudy = _studyOn(sel, selItems);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         for (var i = 0; i < 7; i++)
@@ -659,8 +706,9 @@ class _PlanningScreenState extends State<PlanningScreen> {
         for (final p in selItems)
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
-            child: _weekCard(p, fill: true),
+            child: _weekCard(p, fill: true, seconds: _fillOf(selStudy, p)),
           ),
+      ..._studiedSummary(selStudy),
     ]);
   }
 

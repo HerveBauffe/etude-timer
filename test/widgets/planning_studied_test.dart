@@ -79,4 +79,31 @@ void main() {
     await pumpPlanning(t, x.d);
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('vue semaine : remplissage, cours non prévu et total', (t) async {
+    final x = _data();
+    final c = await pumpPlanning(t, x.d);
+    c.setQuadri(QuadriFilter.q1);
+    await t.pump();
+    await t.tap(find.text('Semaine'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('3 h 10 / 6 h'), findsOneWidget);
+    expect(find.text('Maths'), findsOneWidget);
+    expect(find.text('Total : 3 h 10'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('téléphone : la liste du jour choisi montre le temps étudié', (t) async {
+    final x = _data();
+    final c = await pumpPlanning(t, x.d, size: const Size(400, 800));
+    c.setQuadri(QuadriFilter.q1);
+    await t.pump();
+    await t.tap(find.text('19').first);
+    await t.pumpAndSettle();
+    expect(find.textContaining('3 h 10 / 6 h'), findsOneWidget);
+    await t.tap(find.text('17').first);
+    await t.pumpAndSettle();
+    expect(find.text('Maths'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
 }
