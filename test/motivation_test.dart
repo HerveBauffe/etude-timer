@@ -90,6 +90,60 @@ void main() {
     });
   });
 
+  group('todayPebbles', () {
+    test('pebbleCap : 130 % de la part quotidienne, au moins 1', () {
+      expect(pebbleCap(48), 9);
+      expect(pebbleCap(24), 5);
+      expect(pebbleCap(3), 1);
+      expect(pebbleCap(0), 1);
+    });
+
+    test('galets gagnés aujourd\'hui, en retard, plafonnés', () {
+      final p = todayPebbles([
+        sess('a', 'A', '2026-11-30', 50),
+        sess('b', 'A', '2026-12-01', 30),
+        sess('c', 'B', '2026-12-01', 25),
+      ], now, goalMinutes: 1200, blockMinutes: 25);
+      expect(p.courseIds, ['A', 'B']);
+      expect(p.toPace, 10);
+      expect(p.dashed, 7);
+      expect(p.oneMore, isFalse);
+      expect(p.weekDone, 4);
+      expect(p.weekGoal, 48);
+    });
+
+    test('dans le rythme : un de plus', () {
+      final p = todayPebbles([sess('a', 'A', '2026-12-01', 75)], now, goalMinutes: 60, blockMinutes: 25);
+      expect(p.courseIds, ['A', 'A', 'A']);
+      expect(p.toPace, 0);
+      expect(p.dashed, 0);
+      expect(p.oneMore, isTrue);
+    });
+
+    test('plafond atteint mais en retard', () {
+      final p = todayPebbles([sess('a', 'A', '2026-12-01', 250)], now, goalMinutes: 1200, blockMinutes: 25);
+      expect(p.courseIds.length, 10);
+      expect(p.toPace, 4);
+      expect(p.dashed, 0);
+      expect(p.oneMore, isTrue);
+    });
+
+    test('lundi : seulement les séances du jour', () {
+      final monday = DateTime(2026, 11, 30, 14);
+      final p = todayPebbles([
+        sess('a', 'A', '2026-11-29', 60),
+        sess('b', 'A', '2026-11-30', 50),
+      ], monday, goalMinutes: 600, blockMinutes: 25);
+      expect(p.courseIds.length, 2);
+    });
+
+    test('une pause ne donne pas de galet', () {
+      final p = todayPebbles([sess('a', 'A', '2026-12-01', 60, kind: SessionKind.brk)], now,
+          goalMinutes: 600, blockMinutes: 25);
+      expect(p.courseIds, isEmpty);
+    });
+  });
+
   group('studyStreak', () {
     // now = mardi 2026-12-01 ; les 6 jours précédents : 2026-11-25 .. 2026-11-30
     List<Session> run(String from, int days, {int minutes = 60}) {

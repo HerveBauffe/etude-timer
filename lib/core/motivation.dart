@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'formatting.dart';
 import 'models.dart';
 import 'planning.dart';
@@ -83,6 +85,93 @@ WeeklyPebbles weeklyPebbles(
     goal: (goalMinutes / blockMin).ceil(),
     weekSeconds: total,
     blocksToStayOnPace: missing < 0 ? 0 : missing,
+  );
+}
+
+/// Plafond du tas de galets du jour : 130 % de la part quotidienne de l'objectif hebdomadaire
+/// (en blocs), arrondi au-dessus, au moins 1. Objectif de 48 blocs → 9.
+int pebbleCap(int goalBlocks) {
+  final cap = (13 * goalBlocks + 69) ~/ 70; // ceil(1,3 × goal / 7) en entiers
+  return cap < 1 ? 1 : cap;
+}
+
+/// Tas de galets du jour, sur la carte semaine de l'écran minuteur.
+class TodayPebbles {
+  /// Un id de cours par galet gagné aujourd'hui (ordre des galets de la semaine).
+  final List<String> courseIds;
+
+  /// Vrai nombre de blocs à faire aujourd'hui pour tenir l'objectif (affiché dans le texte).
+  final int toPace;
+
+  /// Galets en pointillés dessinés : [toPace] borné par le plafond ([pebbleCap]).
+  final int dashed;
+
+  /// Aucun galet en pointillés : un galet « Un de plus ? » reste au sommet du tas.
+  final bool oneMore;
+
+  /// Galets de la semaine et objectif de la semaine (en blocs).
+  final int weekDone;
+  final int weekGoal;
+
+  const TodayPebbles({
+    required this.courseIds,
+    required this.toPace,
+    required this.dashed,
+    required this.oneMore,
+    required this.weekDone,
+    required this.weekGoal,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      other is TodayPebbles &&
+      other.toPace == toPace &&
+      other.dashed == dashed &&
+      other.oneMore == oneMore &&
+      other.weekDone == weekDone &&
+      other.weekGoal == weekGoal &&
+      other.courseIds.length == courseIds.length &&
+      [for (var i = 0; i < courseIds.length; i++) courseIds[i] == other.courseIds[i]].every((e) => e);
+
+  @override
+  int get hashCode => Object.hash(toPace, dashed, oneMore, weekDone, weekGoal, Object.hashAll(courseIds));
+}
+
+/// Galets gagnés aujourd'hui : galets de la semaine moins ceux de la semaine sans les séances du
+/// jour (même règle que [weeklyPebbles], la semaine et le jour ne se contredisent jamais).
+TodayPebbles todayPebbles(
+  Iterable<Session> work,
+  DateTime now, {
+  required int goalMinutes,
+  required int blockMinutes,
+}) {
+  final all = work.toList();
+  final today = dateKey(now);
+  final week = weeklyPebbles(all, now, goalMinutes: goalMinutes, blockMinutes: blockMinutes);
+  final before = weeklyPebbles(all.where((s) => s.date != today), now,
+      goalMinutes: goalMinutes, blockMinutes: blockMinutes);
+  final left = <String, int>{};
+  for (final id in before.courseIds) {
+    left[id] = (left[id] ?? 0) + 1;
+  }
+  final ids = <String>[];
+  for (final id in week.courseIds) {
+    final n = left[id] ?? 0;
+    if (n > 0) {
+      left[id] = n - 1;
+    } else {
+      ids.add(id);
+    }
+  }
+  final room = pebbleCap(week.goal) - ids.length;
+  final dashed = math.min(week.blocksToStayOnPace, room < 0 ? 0 : room);
+  return TodayPebbles(
+    courseIds: ids,
+    toPace: week.blocksToStayOnPace,
+    dashed: dashed,
+    oneMore: dashed == 0,
+    weekDone: week.courseIds.length,
+    weekGoal: week.goal,
   );
 }
 
