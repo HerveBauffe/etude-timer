@@ -1,6 +1,6 @@
 Application Vibe-coded.
 
-# Étude Timer (v2.5.0)
+# Étude Timer (v2.6.0)
 
 A study-time tracker for Windows, Linux **and Android** (phone and tablet). It records study time per
 course with two timer methods (Pomodoro, Flow Zone), shows statistics (heatmap, charts, monthly detail,
