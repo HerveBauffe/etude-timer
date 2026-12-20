@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
 
@@ -665,7 +666,9 @@ class AppController extends ChangeNotifier {
     if (_restoring) return;
     unawaited(alerts.playSound());
     unawaited(alerts.notify(title, body));
-    unawaited(window.bringToFront());
+    // Sous Linux, la notification (« critical », elle reste à l'écran) suffit : GNOME refuse le focus
+    // à une fenêtre en arrière-plan et publierait une seconde notification « est prêt ».
+    if (!Platform.isLinux) unawaited(window.bringToFront());
     if (!_messages.isClosed) _messages.add(body.isEmpty ? title : '$title — $body');
   }
 

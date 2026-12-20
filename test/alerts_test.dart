@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:etude_timer/platform/alerts.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Faux lanceur : enregistre les appels et renvoie les résultats scriptés dans l'ordre.
@@ -16,59 +17,41 @@ class _FakeRunner {
   }
 }
 
-ProcessResult _ok(String out) => ProcessResult(0, 0, out, '');
-ProcessResult _fail() => ProcessResult(0, 1, '', 'Unknown option --print-id');
-
 void main() {
-  const hint = '--hint=string:desktop-entry:be.etudetimer.etude_timer';
+  test("notification native : envoyée par l'appli, pas de notify-send", () async {
+    final run = _FakeRunner();
+    final shown = <String>[];
+    final a = AlertService(run: run.call, linux: true, native: (t, b) async => shown.add('$t|$b'));
+    await a.notify('Titre', 'Corps');
+    expect(shown, ['Titre|Corps']);
+    expect(run.calls, isEmpty);
+  });
 
-  test("notify envoie l'indice desktop-entry et --print-id", () async {
-    final run = _FakeRunner()..results.add(_ok('7\n'));
-    await AlertService(run: run.call, linux: true).notify('Titre', 'Corps');
+  test('canal natif absent : repli sur notify-send critique', () async {
+    final run = _FakeRunner();
+    final a = AlertService(run: run.call, linux: true, native: (t, b) async => throw MissingPluginException());
+    await a.notify('Titre', 'Corps');
     expect(run.calls, hasLength(1));
     final c = run.calls.single;
     expect(c.first, 'notify-send');
-    expect(c, containsAll(['--app-name=Étude Timer', hint, '--urgency=critical', '--print-id']));
+    expect(c, containsAll(['--app-name=Étude Timer', '--urgency=critical']));
+    // l'indice desktop-entry masque la notification sous GNOME 51 quand l'expéditeur n'est pas l'appli
+    expect(c.any((x) => x.startsWith('--hint')), isFalse);
     expect(c.sublist(c.length - 2), ['Titre', 'Corps']);
-    expect(c.any((a) => a.startsWith('--replace-id')), isFalse);
-  });
-
-  test('la notification suivante remplace la précédente', () async {
-    final run = _FakeRunner()..results.addAll([_ok('42\n'), _ok('42\n')]);
-    final a = AlertService(run: run.call, linux: true);
-    await a.notify('A', 'a');
-    await a.notify('B', 'b');
-    expect(run.calls[1], contains('--replace-id=42'));
-  });
-
-  test('repli sans -p/-r si notify-send les refuse', () async {
-    final run = _FakeRunner()..results.addAll([_fail(), _ok('')]);
-    await AlertService(run: run.call, linux: true).notify('Titre', 'Corps');
-    expect(run.calls, hasLength(2));
-    final c = run.calls[1];
-    expect(c, contains(hint));
-    expect(c, isNot(contains('--print-id')));
-    expect(c.any((a) => a.startsWith('--replace-id')), isFalse);
-    expect(c.sublist(c.length - 2), ['Titre', 'Corps']);
-  });
-
-  test('sortie non numérique : pas de --replace-id ensuite', () async {
-    final run = _FakeRunner()..results.addAll([_ok(''), _ok('')]);
-    final a = AlertService(run: run.call, linux: true);
-    await a.notify('A', 'a');
-    await a.notify('B', 'b');
-    expect(run.calls[1].any((x) => x.startsWith('--replace-id')), isFalse);
   });
 
   test("notify-send absent : pas d'exception", () async {
     final run = _FakeRunner()..results.add(const ProcessException('notify-send', []));
-    await AlertService(run: run.call, linux: true).notify('A', 'a');
+    final a = AlertService(run: run.call, linux: true, native: (t, b) async => throw MissingPluginException());
+    await a.notify('A', 'a');
     expect(run.calls, hasLength(1));
   });
 
   test('hors Linux : aucun appel', () async {
     final run = _FakeRunner();
-    await AlertService(run: run.call, linux: false).notify('A', 'a');
+    var native = 0;
+    await AlertService(run: run.call, linux: false, native: (t, b) async => native++).notify('A', 'a');
     expect(run.calls, isEmpty);
+    expect(native, 0);
   });
 }

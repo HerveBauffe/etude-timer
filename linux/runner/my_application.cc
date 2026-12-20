@@ -13,6 +13,8 @@ struct _MyApplication {
   // Barre de titre aux couleurs du thème de l'appli (voir apply_titlebar_colors).
   GtkCssProvider* titlebar_css;
   FlMethodChannel* titlebar_channel;
+  // Notifications de fin de phase (voir notify_method_cb).
+  FlMethodChannel* notify_channel;
 };
 
 // Colore la barre de titre GTK (header bar) : fond, texte et boutons de fenêtre.
@@ -51,6 +53,34 @@ static void titlebar_method_cb(FlMethodChannel* channel, FlMethodCall* call,
                             fl_value_get_string(fg));
     }
   }
+  fl_method_call_respond_success(call, nullptr, nullptr);
+}
+
+// Notification de fin de phase, envoyée par l'application elle-même (et non par notify-send) :
+// GNOME la range sous Étude Timer, et le même identifiant « phase » remplace la précédente au lieu
+// de les empiler. Priorité urgente : la bannière reste à l'écran jusqu'à ce qu'on la ferme.
+static void notify_method_cb(FlMethodChannel* channel, FlMethodCall* call,
+                             gpointer user_data) {
+  GApplication* app = G_APPLICATION(user_data);
+  FlValue* args = fl_method_call_get_args(call);
+  if (g_strcmp0(fl_method_call_get_name(call), "show") != 0 ||
+      fl_value_get_type(args) != FL_VALUE_TYPE_MAP) {
+    fl_method_call_respond_not_implemented(call, nullptr);
+    return;
+  }
+  FlValue* title = fl_value_lookup_string(args, "title");
+  FlValue* body = fl_value_lookup_string(args, "body");
+  if (title == nullptr || fl_value_get_type(title) != FL_VALUE_TYPE_STRING) {
+    fl_method_call_respond_error(call, "args", "title manquant", nullptr, nullptr);
+    return;
+  }
+  g_autoptr(GNotification) n = g_notification_new(fl_value_get_string(title));
+  if (body != nullptr && fl_value_get_type(body) == FL_VALUE_TYPE_STRING &&
+      *fl_value_get_string(body) != '\0') {
+    g_notification_set_body(n, fl_value_get_string(body));
+  }
+  g_notification_set_priority(n, G_NOTIFICATION_PRIORITY_URGENT);
+  g_application_send_notification(app, "phase", n);
   fl_method_call_respond_success(call, nullptr, nullptr);
 }
 
@@ -147,6 +177,11 @@ static void my_application_activate(GApplication* application) {
       "etude_timer/titlebar", FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(
       self->titlebar_channel, titlebar_method_cb, self, nullptr);
+  self->notify_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "etude_timer/notify", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(self->notify_channel,
+                                            notify_method_cb, self, nullptr);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -195,6 +230,7 @@ static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->titlebar_channel);
+  g_clear_object(&self->notify_channel);
   g_clear_object(&self->titlebar_css);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }

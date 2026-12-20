@@ -6,22 +6,27 @@ import 'package:flutter/services.dart';
 ///
 /// * Son : Linux → `canberra-gtk-play` ou `paplay` s'ils existent, sinon le bip système ;
 ///   Windows → bip système (MessageBeep).
-/// * Notification du bureau : Linux uniquement, via `notify-send` s'il est installé. Urgence
-///   « critical » : la bannière reste à l'écran jusqu'à ce qu'on la ferme, sans ramener la fenêtre
-///   devant. Rattachée à l'appli (indice `desktop-entry`) et remplaçant la précédente.
+/// * Notification du bureau : Linux uniquement, envoyée par le lanceur natif (canal
+///   « etude_timer/notify », `g_application_send_notification`) : rangée sous Étude Timer, elle
+///   remplace la précédente et reste à l'écran (priorité urgente) sans ramener la fenêtre devant.
+///   Sans ce canal (ancien lanceur), repli sur `notify-send` s'il est installé.
 ///   Sous Windows, pas de notification système : l'appli passe au premier plan
 ///   (voir WindowService) et affiche un message dans la fenêtre.
 class AlertService {
-  AlertService({ProcessRunner? run, bool? linux})
+  AlertService({ProcessRunner? run, bool? linux, NativeNotifier? native})
       : _run = run ?? Process.run,
-        _linux = linux ?? Platform.isLinux;
+        _linux = linux ?? Platform.isLinux,
+        _native = native ?? _nativeNotify;
 
   final ProcessRunner _run;
   final bool _linux;
+  final NativeNotifier _native;
   bool _soundBusy = false;
 
-  /// Id de la dernière notification affichée (sortie de `--print-id`), remplacée par la suivante.
-  int? _lastId;
+  static const _channel = MethodChannel('etude_timer/notify');
+
+  static Future<void> _nativeNotify(String title, String body) =>
+      _channel.invokeMethod<void>('show', {'title': title, 'body': body});
 
   /// Android : la notification système de fin de phase (son + vibration) est active, inutile de
   /// vibrer en plus depuis l'appli.
@@ -63,26 +68,17 @@ class AlertService {
 
   Future<void> notify(String title, String body) async {
     if (!_linux) return; // Windows/mobile : message affiché dans l'appli
-    const base = [
-      '--app-name=Étude Timer',
-      '--hint=string:desktop-entry:be.etudetimer.etude_timer',
-      '--urgency=critical',
-    ];
     try {
-      final r = await _run('notify-send', [
-        ...base,
-        '--print-id',
-        if (_lastId != null) '--replace-id=$_lastId',
-        title,
-        body,
-      ]).timeout(const Duration(seconds: 5));
-      if (r.exitCode == 0) {
-        _lastId = int.tryParse('${r.stdout}'.trim());
-        return;
-      }
-      // notify-send ancien, sans --print-id/--replace-id : on renvoie sans ces options.
-      _lastId = null;
-      await _run('notify-send', [...base, title, body]).timeout(const Duration(seconds: 5));
+      await _native(title, body);
+      return;
+    } catch (_) {
+      // canal absent (ancien lanceur) : notify-send
+    }
+    try {
+      // Pas d'indice desktop-entry : GNOME 51 masque la notification quand l'expéditeur
+      // (ici notify-send) n'est pas l'appli qu'il désigne.
+      await _run('notify-send', ['--app-name=Étude Timer', '--urgency=critical', title, body])
+          .timeout(const Duration(seconds: 5));
     } catch (_) {
       // notify-send absent : l'alerte reste visible dans la fenêtre
     }
@@ -91,3 +87,6 @@ class AlertService {
 
 /// Lanceur de processus, injectable pour les tests.
 typedef ProcessRunner = Future<ProcessResult> Function(String executable, List<String> arguments);
+
+/// Notification envoyée par le lanceur natif ; lève une exception si le canal manque.
+typedef NativeNotifier = Future<void> Function(String title, String body);
