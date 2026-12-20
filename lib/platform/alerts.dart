@@ -6,11 +6,22 @@ import 'package:flutter/services.dart';
 ///
 /// * Son : Linux → `canberra-gtk-play` ou `paplay` s'ils existent, sinon le bip système ;
 ///   Windows → bip système (MessageBeep).
-/// * Notification du bureau : Linux uniquement, via `notify-send` s'il est installé.
+/// * Notification du bureau : Linux uniquement, via `notify-send` s'il est installé. Urgence
+///   « critical » : la bannière reste à l'écran jusqu'à ce qu'on la ferme, sans ramener la fenêtre
+///   devant. Rattachée à l'appli (indice `desktop-entry`) et remplaçant la précédente.
 ///   Sous Windows, pas de notification système : l'appli passe au premier plan
 ///   (voir WindowService) et affiche un message dans la fenêtre.
 class AlertService {
+  AlertService({ProcessRunner? run, bool? linux})
+      : _run = run ?? Process.run,
+        _linux = linux ?? Platform.isLinux;
+
+  final ProcessRunner _run;
+  final bool _linux;
   bool _soundBusy = false;
+
+  /// Id de la dernière notification affichée (sortie de `--print-id`), remplacée par la suivante.
+  int? _lastId;
 
   /// Android : la notification système de fin de phase (son + vibration) est active, inutile de
   /// vibrer en plus depuis l'appli.
@@ -31,13 +42,13 @@ class AlertService {
         }
         return;
       }
-      if (Platform.isLinux) {
+      if (_linux) {
         for (final cmd in const [
           ['canberra-gtk-play', '-i', 'complete'],
           ['paplay', '/usr/share/sounds/freedesktop/stereo/complete.oga'],
         ]) {
           try {
-            final r = await Process.run(cmd.first, cmd.sublist(1)).timeout(const Duration(seconds: 5));
+            final r = await _run(cmd.first, cmd.sublist(1)).timeout(const Duration(seconds: 5));
             if (r.exitCode == 0) return;
           } catch (_) {
             // commande absente : on essaie la suivante
@@ -51,12 +62,32 @@ class AlertService {
   }
 
   Future<void> notify(String title, String body) async {
-    if (!Platform.isLinux) return; // Windows/mobile : message affiché dans l'appli
+    if (!_linux) return; // Windows/mobile : message affiché dans l'appli
+    const base = [
+      '--app-name=Étude Timer',
+      '--hint=string:desktop-entry:be.etudetimer.etude_timer',
+      '--urgency=critical',
+    ];
     try {
-      await Process.run('notify-send', ['--app-name=Étude Timer', '--urgency=normal', title, body])
-          .timeout(const Duration(seconds: 5));
+      final r = await _run('notify-send', [
+        ...base,
+        '--print-id',
+        if (_lastId != null) '--replace-id=$_lastId',
+        title,
+        body,
+      ]).timeout(const Duration(seconds: 5));
+      if (r.exitCode == 0) {
+        _lastId = int.tryParse('${r.stdout}'.trim());
+        return;
+      }
+      // notify-send ancien, sans --print-id/--replace-id : on renvoie sans ces options.
+      _lastId = null;
+      await _run('notify-send', [...base, title, body]).timeout(const Duration(seconds: 5));
     } catch (_) {
       // notify-send absent : l'alerte reste visible dans la fenêtre
     }
   }
 }
+
+/// Lanceur de processus, injectable pour les tests.
+typedef ProcessRunner = Future<ProcessResult> Function(String executable, List<String> arguments);
