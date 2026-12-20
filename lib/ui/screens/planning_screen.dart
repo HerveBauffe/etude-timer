@@ -9,10 +9,14 @@ import '../theme.dart';
 import '../widgets/dialogs.dart';
 
 /// Onglet « Planning » : révisions et examens sur un calendrier (vue mois ou semaine),
-/// limité aux cours du quadrimestre choisi.
+/// limité aux cours du quadrimestre choisi. La vue mois montre par défaut une fenêtre glissante
+/// (semaine passée, semaine courante et les 3 suivantes) ; les flèches ouvrent des mois complets.
 class PlanningScreen extends StatefulWidget {
   final AppController c;
-  const PlanningScreen({super.key, required this.c});
+
+  /// Horloge (injectable pour les tests).
+  final DateTime Function() now;
+  PlanningScreen({super.key, required this.c, DateTime Function()? now}) : now = now ?? DateTime.now;
 
   @override
   State<PlanningScreen> createState() => _PlanningScreenState();
@@ -20,13 +24,33 @@ class PlanningScreen extends StatefulWidget {
 
 class _PlanningScreenState extends State<PlanningScreen> {
   bool _monthView = true;
-  DateTime _anchor = _today();
+  late DateTime _anchor = _today(); // vue semaine : un jour de la semaine affichée
   DateTime? _selected; // jour choisi dans la vue mois compacte (téléphone)
 
-  static DateTime _today() {
-    final n = DateTime.now();
+  /// Vue mois : null = fenêtre glissante, sinon le 1ᵉʳ du mois complet affiché.
+  DateTime? _month;
+
+  DateTime _today() {
+    final n = widget.now();
     return DateTime(n.year, n.month, n.day);
   }
+
+  /// Lignes (lundi → dimanche) de la vue mois affichée.
+  List<List<DateTime>> _rows() {
+    final m = _month;
+    return m == null ? rollingWeeks(_today()) : monthGrid(m.year, m.month);
+  }
+
+  bool _inRows(DateTime d) => _rows().any((w) => w.contains(d));
+
+  /// Case « dans la période » (fond plein) : toutes en vue glissante, le mois seul sinon.
+  bool _inPeriod(DateTime d) => _month == null || d.month == _month!.month;
+
+  void _backToToday() => setState(() {
+        _month = null;
+        _anchor = _today();
+        _selected = _today();
+      });
 
   AppController get c => widget.c;
 
@@ -34,15 +58,30 @@ class _PlanningScreenState extends State<PlanningScreen> {
 
   void _shift(int delta) {
     setState(() {
-      _anchor = _monthView
-          ? DateTime(_anchor.year, _anchor.month + delta, 1)
-          : DateTime(_anchor.year, _anchor.month, _anchor.day + 7 * delta);
+      if (!_monthView) {
+        _anchor = DateTime(_anchor.year, _anchor.month, _anchor.day + 7 * delta);
+        return;
+      }
+      final m = _month;
+      if (m != null) {
+        _month = DateTime(m.year, m.month + delta, 1);
+      } else {
+        // Depuis la fenêtre glissante : › mois suivant, ‹ mois courant, en entier.
+        final t = _today();
+        _month = DateTime(t.year, t.month + (delta > 0 ? 1 : 0), 1);
+      }
     });
   }
 
   String _title() {
     if (_monthView) {
-      final l = monthLabel(_anchor.year, _anchor.month - 1);
+      final m = _month;
+      if (m == null) {
+        final rows = _rows();
+        final a = rows.first.first, b = rows.last.last;
+        return '${a.day} ${monthsFrShort[a.month - 1]} – ${b.day} ${monthsFrShort[b.month - 1]}';
+      }
+      final l = monthLabel(m.year, m.month - 1);
       return l[0].toUpperCase() + l.substring(1);
     }
     final days = weekDays(_anchor);
@@ -85,7 +124,13 @@ class _PlanningScreenState extends State<PlanningScreen> {
     );
     // Se place sur la date de l'élément créé pour qu'il soit visible.
     final d = parseDateKey(r.date);
-    if (d != null) setState(() => _anchor = d);
+    if (d != null) {
+      setState(() {
+        _anchor = d;
+        _selected = d;
+        if (_monthView && !_inRows(d)) _month = DateTime(d.year, d.month, 1);
+      });
+    }
   }
 
   Future<void> _edit(PlanItem p) async {
@@ -254,7 +299,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
   Widget _monthBody() {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final weeks = monthGrid(_anchor.year, _anchor.month);
+    final weeks = _rows();
     final today = _today();
     return Column(children: [
       Row(children: [
@@ -278,7 +323,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
 
   Widget _monthCell(DateTime day, DateTime today) {
     final scheme = Theme.of(context).colorScheme;
-    final inMonth = day.month == _anchor.month;
+    final inMonth = _inPeriod(day);
     final isToday = day == today;
     final items = plansOn(c.store.data, dateKey(day), courseIds: c.visibleIds);
     const maxShown = 3;
@@ -376,28 +421,31 @@ class _PlanningScreenState extends State<PlanningScreen> {
 
   // ───────────── Vue mois compacte (téléphone / petite fenêtre) ─────────────
 
-  /// Jour affiché sous le calendrier compact : celui choisi s'il est dans le mois, sinon
-  /// aujourd'hui (si on est dans le mois affiché) ou le 1ᵉʳ.
+  /// Jour affiché sous le calendrier compact : celui choisi s'il est dans la période affichée,
+  /// sinon aujourd'hui (s'il y est) ou le 1ᵉʳ du mois.
   DateTime _effectiveSelected() {
     final s = _selected;
-    if (s != null && s.year == _anchor.year && s.month == _anchor.month) return s;
+    final m = _month;
+    bool shown(DateTime d) => m == null ? _inRows(d) : (d.year == m.year && d.month == m.month);
+    if (s != null && shown(s)) return s;
     final t = _today();
-    if (t.year == _anchor.year && t.month == _anchor.month) return t;
-    return DateTime(_anchor.year, _anchor.month, 1);
+    if (shown(t)) return t;
+    return m!;
   }
 
   /// Jour proposé par défaut aux boutons « Révision » / « Examen ».
   DateTime _defaultDay({required bool compact}) {
     if (!_monthView) return _anchor;
     if (compact) return _effectiveSelected();
-    final n = DateTime.now();
-    return _anchor.month == n.month && _anchor.year == n.year ? _today() : _anchor;
+    final m = _month;
+    final t = _today();
+    return m == null || (m.month == t.month && m.year == t.year) ? t : m;
   }
 
   Widget _compactMonthBody() {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final weeks = monthGrid(_anchor.year, _anchor.month);
+    final weeks = _rows();
     final today = _today();
     final sel = _effectiveSelected();
     final selItems = plansOn(c.store.data, dateKey(sel), courseIds: c.visibleIds);
@@ -438,7 +486,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
 
   Widget _compactCell(DateTime day, DateTime today, DateTime sel) {
     final scheme = Theme.of(context).colorScheme;
-    final inMonth = day.month == _anchor.month;
+    final inMonth = _inPeriod(day);
     final isToday = day == today;
     final isSel = day == sel;
     final items = plansOn(c.store.data, dateKey(day), courseIds: c.visibleIds);
@@ -491,7 +539,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final now = DateTime.now();
+    final now = widget.now();
     final next = nextExam(c.store.data, now, courseIds: c.visibleIds);
 
     return LayoutBuilder(builder: (context, box) {
@@ -544,10 +592,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
                     IconButton(tooltip: _monthView ? 'Mois précédent' : 'Semaine précédente', icon: const Icon(Icons.chevron_left), onPressed: () => _shift(-1)),
                     Expanded(child: FittedBox(fit: BoxFit.scaleDown, child: title)),
                     IconButton(tooltip: _monthView ? 'Mois suivant' : 'Semaine suivante', icon: const Icon(Icons.chevron_right), onPressed: () => _shift(1)),
-                    IconButton(tooltip: "Aujourd'hui", icon: const Icon(Icons.today), onPressed: () => setState(() {
-                          _anchor = _today();
-                          _selected = _today();
-                        })),
+                    IconButton(tooltip: "Aujourd'hui", icon: const Icon(Icons.today), onPressed: _backToToday),
                   ]),
                 ] else ...[
                   Row(children: [
@@ -568,7 +613,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
                     IconButton(tooltip: _monthView ? 'Mois précédent' : 'Semaine précédente', icon: const Icon(Icons.chevron_left), onPressed: () => _shift(-1)),
                     SizedBox(width: 190, child: title),
                     IconButton(tooltip: _monthView ? 'Mois suivant' : 'Semaine suivante', icon: const Icon(Icons.chevron_right), onPressed: () => _shift(1)),
-                    TextButton(onPressed: () => setState(() => _anchor = _today()), child: const Text("Aujourd'hui")),
+                    TextButton(onPressed: _backToToday, child: const Text("Aujourd'hui")),
                   ]),
                 ],
                 const SizedBox(height: 10),
