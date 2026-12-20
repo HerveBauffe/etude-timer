@@ -6,14 +6,16 @@ import '../helpers.dart';
 import 'planning_helpers.dart';
 
 void main() {
-  /// Un cran de molette (vers le bas si `down`) au centre de l'écran.
-  Future<void> wheel(WidgetTester t, {bool down = true}) async {
+  Future<void> scroll(WidgetTester t, Offset delta) async {
     final p = TestPointer(1, PointerDeviceKind.mouse);
     final center = t.getCenter(find.byType(Scaffold));
     await t.sendEventToBinding(p.hover(center));
-    await t.sendEventToBinding(p.scroll(Offset(0, down ? 100 : -100)));
+    await t.sendEventToBinding(p.scroll(delta));
     await t.pump();
   }
+
+  /// Un cran de défilement horizontal (vers la droite si `down`, c.-à-d. vers l'avant) au centre.
+  Future<void> wheel(WidgetTester t, {bool down = true}) => scroll(t, Offset(down ? 100 : -100, 0));
 
   testWidgets("molette : la fenêtre glissante avance et recule d'une semaine", (t) async {
     await pumpPlanning(t, Device.create(FakeClock(planningToday)));
@@ -44,9 +46,15 @@ void main() {
     expect(find.text('21 – 27 déc. 2026'), findsOneWidget);
   });
 
-  testWidgets('calendrier plus haut que la fenêtre : la molette fait défiler la page', (t) async {
+  testWidgets('molette verticale : ne change pas de semaine', (t) async {
+    await pumpPlanning(t, Device.create(FakeClock(planningToday)));
+    await scroll(t, const Offset(0, 100));
+    expect(find.text('7 déc. – 10 janv.'), findsOneWidget);
+  });
+
+  testWidgets('calendrier plus haut que la fenêtre : le défilement horizontal change quand même de semaine', (t) async {
     await pumpPlanning(t, Device.create(FakeClock(planningToday)), size: const Size(1280, 500));
     await wheel(t);
-    expect(find.text('7 déc. – 10 janv.'), findsOneWidget);
+    expect(find.text('14 déc. – 17 janv.'), findsOneWidget);
   });
 }

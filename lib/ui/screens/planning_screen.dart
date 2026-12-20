@@ -36,14 +36,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
   /// Fenêtre de 5 semaines déplacée à la molette : lundi de sa 1ʳᵉ ligne (null = autour d'aujourd'hui).
   DateTime? _windowStart;
 
-  final _scroll = ScrollController();
   double _wheelAcc = 0;
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
 
   /// Examen touché : ses révisions (même cours) restent visibles, le reste s'estompe.
   String? _focusExamId;
@@ -172,13 +165,11 @@ class _PlanningScreenState extends State<PlanningScreen> {
     });
   }
 
-  /// Calendrier plus haut que la fenêtre : la molette fait défiler la page, pas les semaines.
-  bool get _pageScrolls => _scroll.hasClients && _scroll.position.maxScrollExtent > 0;
-
-  /// Molette ou pavé tactile sur un calendrier qui tient dans la fenêtre : une semaine par cran.
-  void _onWheel(double dy) {
-    if (_pageScrolls) return;
-    _wheelAcc += dy;
+  /// Défilement horizontal (molette inclinée, pavé tactile) : une semaine par cran, vers la droite =
+  /// vers l'avant. Le défilement vertical garde son rôle (faire défiler la page si elle dépasse).
+  void _onWheel(Offset delta) {
+    if (delta.dx.abs() <= delta.dy.abs()) return; // geste surtout vertical
+    _wheelAcc += delta.dx;
     if (_wheelAcc.abs() < 50) return;
     final dir = _wheelAcc > 0 ? 1 : -1;
     _wheelAcc = 0;
@@ -764,15 +755,14 @@ class _PlanningScreenState extends State<PlanningScreen> {
                 Expanded(
                   child: Listener(
                     onPointerSignal: (e) {
-                      if (e is PointerScrollEvent && !_pageScrolls) {
+                      if (e is PointerScrollEvent && e.scrollDelta.dx.abs() > e.scrollDelta.dy.abs()) {
                         GestureBinding.instance.pointerSignalResolver
-                            .register(e, (e) => _onWheel((e as PointerScrollEvent).scrollDelta.dy));
+                            .register(e, (e) => _onWheel((e as PointerScrollEvent).scrollDelta));
                       }
                     },
                     onPointerPanZoomStart: (_) => _wheelAcc = 0,
-                    onPointerPanZoomUpdate: (e) => _onWheel(-e.localPanDelta.dy),
+                    onPointerPanZoomUpdate: (e) => _onWheel(-e.localPanDelta),
                     child: SingleChildScrollView(
-                    controller: _scroll,
                     padding: const EdgeInsets.only(bottom: 24),
                     child: _monthView ? (compact ? _compactMonthBody() : _monthBody()) : _weekBody(compact: compact),
                   ),
