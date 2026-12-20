@@ -12,6 +12,9 @@ cd "$(dirname "$0")/.."
 command -v rpmbuild >/dev/null || { echo "rpmbuild introuvable : sudo dnf install rpm-build" >&2; exit 1; }
 
 if [ "${1:-}" != "--no-build" ]; then
+  # Flutter peut réutiliser une police d'icônes allégée d'un ancien build (les icônes ajoutées depuis
+  # s'affichent alors en carrés) : on efface les ressources en cache avant chaque build.
+  rm -rf build/flutter_assets build/app/intermediates/flutter
   flutter build linux --release --split-debug-info=build/debug-info
 fi
 

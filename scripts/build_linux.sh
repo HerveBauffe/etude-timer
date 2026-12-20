@@ -4,6 +4,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Flutter peut réutiliser une police d'icônes allégée d'un ancien build (les icônes ajoutées depuis
+# s'affichent alors en carrés) : on efface les ressources en cache avant chaque build.
+rm -rf build/flutter_assets build/app/intermediates/flutter
 flutter build linux --release --split-debug-info=build/debug-info
 
 REL=build/linux/x64/release/bundle

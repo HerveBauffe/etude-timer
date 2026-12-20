@@ -1,3 +1,5 @@
+import 'package:etude_timer/core/models.dart';
+import 'package:etude_timer/ui/layout.dart';
 import 'package:etude_timer/ui/controller.dart';
 import 'package:etude_timer/ui/fr_localizations.dart';
 import 'package:etude_timer/ui/screens/timer_screen.dart';
@@ -12,7 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 import '../helpers.dart';
 
 /// Affiche l'écran minuteur dans une fenêtre de [size] (dp) avec un cours sélectionné.
-Future<AppController> _pump(WidgetTester t, Size size, {bool sidebarVisible = true}) async {
+Future<AppController> _pump(WidgetTester t, Size size,
+    {bool sidebarVisible = true, void Function(Device d, Course course)? setup}) async {
   t.view.physicalSize = size;
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
@@ -21,6 +24,7 @@ Future<AppController> _pump(WidgetTester t, Size size, {bool sidebarVisible = tr
   final ue = d.store.addUE('Mathématiques');
   final course = d.store.addCourse('Analyse', ue.id);
   c.selectCourse(course.id);
+  setup?.call(d, course);
   await t.pumpWidget(MaterialApp(
     theme: buildTheme(Brightness.dark),
     locale: const Locale('fr'),
@@ -70,14 +74,28 @@ void main() {
     await _end(t, c);
   });
 
-  testWidgets('le disque ne réserve que sa hauteur utile', (t) async {
+  testWidgets('le disque ne réserve que sa hauteur utile, plus un espace au-dessus et en dessous', (t) async {
     final c = await _pump(t, const Size(1280, 760));
     final disc = t.widget<TimerDisc>(find.byType(TimerDisc)).size;
     final box = t.getSize(find.byKey(const ValueKey('disc-space')));
-    expect(box.height, closeTo(disc * 376 / 420, 0.01));
+    expect(box.height, closeTo(disc * 376 / 420 + 2 * kDiscGap, 0.01));
     expect(t.takeException(), isNull);
     await _end(t, c);
   });
+
+  for (final size in const [Size(1123, 810), Size(904, 736), Size(1280, 760)]) {
+    testWidgets('${size.width.toInt()}×${size.height.toInt()}, 2 repères : l\'anneau reste à 12 dp des repères', (t) async {
+      final c = await _pump(t, size, setup: (d, course) {
+        d.store.addNote(course.id, 'Chapitre 3 slide 41');
+        d.store.addNote(course.id, 'Exercice chapitre 3');
+      });
+      final ring = _ring(t);
+      final markers = t.getRect(find.byType(MarkersPanel));
+      expect(ring.top - markers.bottom, greaterThanOrEqualTo(12 - 0.01));
+      expect(t.takeException(), isNull);
+      await _end(t, c);
+    });
+  }
 
   testWidgets('1280×920 : le menu ⋯ liste Arrêter, + repère, Temps, Historique ; Arrêter revient au repos', (t) async {
     final c = await _pump(t, const Size(1280, 920));

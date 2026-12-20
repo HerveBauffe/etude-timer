@@ -9,6 +9,9 @@ if (-not $m) { Write-Error 'Version introuvable dans pubspec.yaml' }
 $version = $m.Matches[0].Groups[1].Value
 Set-Content -Path 'installer\version.iss' -Value "#define AppVersion `"$version`"" -Encoding ASCII
 
+# Flutter peut réutiliser une police d'icônes allégée d'un ancien build (les icônes ajoutées depuis
+# s'affichent alors en carrés) : on efface les ressources en cache avant chaque build.
+Remove-Item -Recurse -Force build\flutter_assets, build\app\intermediates\flutter -ErrorAction SilentlyContinue
 flutter build windows --release --split-debug-info=build\debug-info
 
 $rel = 'build\windows\x64\runner\Release'

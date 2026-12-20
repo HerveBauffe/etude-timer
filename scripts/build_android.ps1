@@ -7,7 +7,9 @@ Set-Location (Join-Path $PSScriptRoot '..')
 
 if (-not (Test-Path android)) { Write-Error "Dossier android/ absent : lance d'abord scripts\bootstrap.ps1" }
 
-
+# Flutter peut réutiliser une police d'icônes allégée d'un ancien build (les icônes ajoutées depuis
+# s'affichent alors en carrés) : on efface les ressources en cache avant chaque build.
+Remove-Item -Recurse -Force build\flutter_assets, build\app\intermediates\flutter -ErrorAction SilentlyContinue
 flutter build apk --release --split-per-abi --split-debug-info=build/debug-info
 if ($LASTEXITCODE -ne 0) { Write-Error "Le build Android a echoue (voir les messages ci-dessus ; README > Depannage Android)." }
 New-Item -ItemType Directory -Force dist | Out-Null

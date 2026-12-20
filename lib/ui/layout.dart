@@ -120,6 +120,10 @@ const double kCardsHeight = 128;
 /// marge restante de la boîte déborde sans rien recouvrir (planètes à ±45°, ombre).
 const double kDiscFootprint = 376 / 420;
 
+/// Espace libre au-dessus et en dessous de l'anneau du disque (l'en-tête et les repères ne le
+/// touchent pas ; l'ombre portée a de l'air).
+const double kDiscGap = 12;
+
 /// Hauteur maximale de la rangée de cartes au bureau (cartes de 150 + marge de 16) : les cartes
 /// grandissent de 112 à 150 avec la hauteur laissée une fois le disque à [kDiscMax].
 const double kCardsMaxHeight = 166;
@@ -161,8 +165,8 @@ class TimerLayout {
   /// Hauteur de la rangée de cartes, marge comprise (0 sans cartes).
   final double cardsHeight;
 
-  /// Hauteur réservée au disque dans la colonne : `discSize * kDiscFootprint` avec l'en-tête et
-  /// les commandes, toute la boîte sinon (disque seul, centré).
+  /// Hauteur réservée au disque dans la colonne : `discSize * kDiscFootprint + 2 * kDiscGap` avec
+  /// l'en-tête et les commandes, toute la boîte sinon (disque seul, centré).
   final double discSpace;
 
   @override
@@ -205,18 +209,18 @@ TimerLayout timerLayoutFor(Size area, {int markerLines = 0, bool compact = false
   final rest = h - header - (chrome ? kControlsHeight : 0);
   final cards = compact
       ? h >= 560
-      : note && rest - kCardsHeight >= kDiscMinWithCards * kDiscFootprint;
+      : note && rest - kCardsHeight >= kDiscMinWithCards * kDiscFootprint + 2 * kDiscGap;
   // Au bureau, la hauteur en trop une fois le disque à son maximum fait grandir les cartes.
   final cardsHeight = !cards
       ? 0.0
       : compact
           ? baseCards
           : baseCards +
-              (rest - baseCards - kDiscMax * kDiscFootprint).clamp(0.0, kCardsMaxHeight - kCardsHeight);
+              (rest - baseCards - kDiscMax * kDiscFootprint - 2 * kDiscGap).clamp(0.0, kCardsMaxHeight - kCardsHeight);
   final available = rest - cardsHeight;
   // Avec l'en-tête et les commandes, seule la hauteur utile du disque est réservée ; seul, il est
   // centré dans la zone et garde toute sa boîte. Il ne dépasse jamais la zone, même sous kDiscMin.
-  final fit = chrome ? available / kDiscFootprint : available;
+  final fit = chrome ? (available - 2 * kDiscGap) / kDiscFootprint : available;
   final discSize = math
       .min(math.min(kDiscMax, w), fit)
       .clamp(math.min(math.min(kDiscMin, w), h), kDiscMax)
@@ -228,6 +232,6 @@ TimerLayout timerLayoutFor(Size area, {int markerLines = 0, bool compact = false
     chrome: chrome,
     discSize: discSize,
     cardsHeight: cardsHeight,
-    discSpace: chrome ? discSize * kDiscFootprint : discSize,
+    discSpace: chrome ? discSize * kDiscFootprint + 2 * kDiscGap : discSize,
   );
 }

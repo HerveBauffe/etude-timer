@@ -4,6 +4,7 @@ import 'package:etude_timer/ui/fr_localizations.dart';
 import 'package:etude_timer/ui/theme.dart';
 import 'package:etude_timer/ui/widgets/motivation_cards.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers.dart';
@@ -65,7 +66,7 @@ void main() {
       });
       final today = find.byKey(const ValueKey('card-today'));
       expect(find.descendant(of: today, matching: find.text('Chapitre 3')), findsOneWidget);
-      expect(find.descendant(of: today, matching: find.textContaining('30 min faites')), findsOneWidget);
+      expect(find.descendant(of: today, matching: find.text('30 min sur 1 h')), findsOneWidget);
       await t.tap(find.byTooltip('Réviser Algèbre'));
       await t.pump();
       final b = d.store.data.courses.firstWhere((x) => x.name == 'Algèbre');
@@ -131,7 +132,50 @@ void main() {
       final (c, _) = await _pump(t, withData: false, at: DateTime(2026, 12, 7, 10), setup: (d, a, _) {
         d.store.addSession(courseId: a.id, start: DateTime(2026, 12, 7, 8), end: DateTime(2026, 12, 7, 18, 30));
       });
-      expect(find.textContaining('Dans le rythme. Un de plus ?'), findsOneWidget);
+      expect(find.textContaining('Dans le rythme.\nUn de plus ?'), findsOneWidget);
+      await _end(t, c);
+    });
+
+    // Série de 6 jours avant aujourd'hui (1 h 30 par jour), 30 min aujourd'hui.
+    void streakDays(Device d, Course a) {
+      for (var day = 25; day <= 30; day++) {
+        d.store.addSession(courseId: a.id, start: DateTime(2026, 11, day, 8), end: DateTime(2026, 11, day, 9, 30));
+      }
+    }
+
+    Icon flame(WidgetTester t) => t.widget<Icon>(
+        find.descendant(of: find.byKey(const ValueKey('card-week')), matching: find.byIcon(Icons.local_fire_department_rounded)));
+
+    testWidgets('série : flamme en couleur une fois le minimum du jour atteint, pas de ✓', (t) async {
+      final (c, _) = await _pump(t, setup: (d, a, _) {
+        streakDays(d, a);
+        d.store.updateSettings((s) => s.streakMinMinutes = 30);
+      });
+      final g = GaletColors.of(t.element(find.byKey(const ValueKey('card-week'))));
+      expect(flame(t).color, g.petaleText);
+      expect(find.text('7 j'), findsOneWidget);
+      expect(find.byIcon(Icons.check_rounded), findsNothing);
+      await _end(t, c);
+    });
+
+    testWidgets('série : flamme grise tant que le minimum du jour manque', (t) async {
+      final (c, _) = await _pump(t, setup: (d, a, _) {
+        streakDays(d, a);
+        d.store.updateSettings((s) => s.streakMinMinutes = 60);
+      });
+      final g = GaletColors.of(t.element(find.byKey(const ValueKey('card-week'))));
+      expect(flame(t).color, g.muted);
+      expect(find.byTooltip("Série : 6 jours d'affilée. Minimum du jour : encore 30 min"), findsOneWidget);
+      await _end(t, c);
+    });
+
+    testWidgets('carte étroite : le compte des galets n\'est jamais coupé', (t) async {
+      final (c, _) = await _pump(t, width: 520, setup: (d, a, _) => streakDays(d, a));
+      final count = find.descendant(of: find.byKey(const ValueKey('card-week')), matching: find.text('1 galet'));
+      expect(count, findsOneWidget);
+      final para = t.renderObject<RenderParagraph>(find.descendant(of: count, matching: find.byType(RichText)));
+      expect(para.didExceedMaxLines, isFalse);
+      expect(t.takeException(), isNull);
       await _end(t, c);
     });
 
@@ -196,14 +240,18 @@ void main() {
     await _end(t, c);
   });
 
-  for (final (h, compact, label) in const [(128.0, false, false), (166.0, false, true), (112.0, true, false)]) {
+  for (final (h, compact) in const [(128.0, false), (166.0, false), (112.0, true)]) {
     testWidgets('rangée de $h (${compact ? 'téléphone' : 'bureau'}) : aucun débordement', (t) async {
       final (c, _) = await _pump(t, exam: true, compact: compact, height: h, setup: (d, _, b) {
         d.store.addPlan(kind: PlanKind.revision, title: 'Un titre de révision assez long', courseId: b.id, date: '2026-12-01', estimatedMinutes: 90);
       });
       expect(t.takeException(), isNull);
-      expect(find.text("AUJOURD'HUI"), label ? findsOneWidget : findsNothing);
-      expect(find.text('PROCHAIN EXAMEN'), label ? findsOneWidget : findsNothing);
+      // Plus d'étiquettes en capitales, même dans les cartes hautes.
+      expect(find.text("AUJOURD'HUI"), findsNothing);
+      expect(find.text('PROCHAIN EXAMEN'), findsNothing);
+      // Le titre long passe sur deux lignes au lieu d'être coupé à la première.
+      final title = t.widget<Text>(find.text('Un titre de révision assez long'));
+      expect(title.maxLines, 2);
       await _end(t, c);
     });
   }
