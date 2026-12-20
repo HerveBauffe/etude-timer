@@ -93,8 +93,6 @@ class SessionStore {
 
 // ───────────────────────── Plan : quoi afficher, quand sonner ─────────────────────────
 
-/// Ce que le système doit montrer pour une séance : notification persistante (avec chronomètre
-/// natif, qui avance sans que l'appli ait besoin de tourner) et alarme de fin de phase.
 /// Barre de progression de la phase en cours, montrée par l'extension GNOME (barre du haut).
 class PanelBar {
   /// 'work' (bloc de travail) ou 'break' (pause courte, longue ou méritée).
@@ -112,6 +110,8 @@ class PanelBar {
   Map<String, Object?> toJson() => {'kind': kind, 'startMs': startMs, 'endMs': endMs, 'frozen': frozen};
 }
 
+/// Ce que le système doit montrer pour une séance : notification persistante (avec chronomètre
+/// natif, qui avance sans que l'appli ait besoin de tourner) et alarme de fin de phase.
 class SessionPlan {
   /// Une notification persistante (service de premier plan) doit être affichée.
   final bool active;

@@ -23,6 +23,17 @@ const COLORS = {
     frozen: [0.62, 0.631, 0.702],
 };
 
+/// Le PID est-il encore celui d'Étude Timer ? Après un plantage, un autre programme peut
+/// recevoir le même numéro : on vérifie l'exécutable (le lien /usr/bin/etude-timer du RPM mène
+/// aussi à …/etude_timer).
+function isEtudeTimer(pid) {
+    try {
+        return GLib.file_read_link(`/proc/${pid}/exe`).endsWith('/etude_timer');
+    } catch {
+        return false; // processus disparu
+    }
+}
+
 export default class EtudeTimerPanelExtension extends Extension {
     enable() {
         this._dir = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'etude-timer']);
@@ -67,9 +78,7 @@ export default class EtudeTimerPanelExtension extends Extension {
             const [, bytes] = GLib.file_get_contents(this._path);
             const s = JSON.parse(new TextDecoder().decode(bytes));
             // Appli fermée ou plantée : son processus n'existe plus, pas de barre fantôme.
-            if (!Number.isInteger(s.pid) || !GLib.file_test(`/proc/${s.pid}`, GLib.FileTest.EXISTS))
-                return null;
-            return s;
+            return Number.isInteger(s.pid) && isEtudeTimer(s.pid) ? s : null;
         } catch {
             return null; // pas de fichier (aucune phase en cours) ou fichier illisible
         }
