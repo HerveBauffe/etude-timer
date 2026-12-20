@@ -84,4 +84,21 @@ void main() {
     await t.pump();
     expect(dimmed, findsNothing);
   });
+
+  testWidgets("téléphone : un jour d'un autre cours désactive, un jour du même cours garde", (t) async {
+    final d = setup();
+    final exam = d.store.data.plans.firstWhere((p) => p.isExam);
+    d.store.deletePlan(exam.id);
+    d.store.addPlan(kind: PlanKind.exam, title: 'Exam A', courseId: exam.courseId, date: '2026-12-20');
+    await pumpPlanning(t, d, size: const Size(400, 800));
+    final dimmed = find.byWidgetPredicate((w) => w is Opacity && w.opacity < 1);
+    await t.tap(find.text('Exam A').first);
+    await t.pump();
+    await t.tap(find.text('22')); // Rév A : même cours
+    await t.pump();
+    expect(dimmed, findsWidgets);
+    await t.tap(find.text('19')); // Rév B : autre cours
+    await t.pump();
+    expect(dimmed, findsNothing);
+  });
 }

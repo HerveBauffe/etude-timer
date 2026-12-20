@@ -590,10 +590,12 @@ class _PlanningScreenState extends State<PlanningScreen> {
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          // Un jour vide désactive aussi la mise en évidence (un jour occupé la garde, pour comparer).
+          // Un jour sans élément du cours mis en évidence la désactive ; un jour de ce cours la garde,
+          // pour parcourir ses révisions.
           onTap: () => setState(() {
             _selected = day;
-            if (items.isEmpty) _focusExamId = null;
+            final course = _focusCourseId;
+            if (course != null && !items.any((p) => p.courseId == course)) _focusExamId = null;
           }),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Text(
