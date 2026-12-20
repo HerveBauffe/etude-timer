@@ -61,6 +61,7 @@ void main() {
           chrome: true,
           discSize: 420,
           cardsHeight: kCardsMaxHeight,
+          discSpace: kDiscMax * kDiscFootprint,
         ),
       );
     });
@@ -69,13 +70,13 @@ void main() {
       final layout = timerLayoutFor(const Size(904, 736), markerLines: 1);
       expect(layout.cards, isTrue);
       expect(layout.note, isTrue);
-      expect(layout.discSize, 736 - hdr1 - kControlsHeight - kCardsHeight);
+      expect(layout.discSize, (736 - hdr1 - kControlsHeight - kCardsHeight) / kDiscFootprint);
     });
 
     test('cartes jusqu\'à 660 dp : le disque descend à 292 (un repère), au-dessus du minimum de 240', () {
       final at = timerLayoutFor(const Size(904, 660), markerLines: 1);
       expect(at.cards, isTrue);
-      expect(at.discSize, 660 - hdr1 - kControlsHeight - kCardsHeight);
+      expect(at.discSize, (660 - hdr1 - kControlsHeight - kCardsHeight) / kDiscFootprint);
       expect(at.discSize, greaterThanOrEqualTo(kDiscMinWithCards));
       expect(timerLayoutFor(const Size(904, 659), markerLines: 1).cards, isFalse);
     });
@@ -95,11 +96,11 @@ void main() {
       expect(layout.note, isFalse);
       expect(layout.planets, isFalse);
       expect(layout.chrome, isTrue);
-      expect(layout.discSize, 416);
+      expect(layout.discSize, kDiscMax); // 416 dp réservés suffisent au disque de 420
     });
 
     test('hauteur réduite : disque plus petit', () {
-      expect(timerLayoutFor(const Size(904, 480), markerLines: 1).discSize, 296);
+      expect(timerLayoutFor(const Size(904, 480), markerLines: 1).discSize, 296 / kDiscFootprint);
     });
 
     test('sans chrome sous 440 dp de hauteur', () {
@@ -137,9 +138,9 @@ void main() {
       const tight = Size(904, 700);
       double tightDisc(int n) => timerLayoutFor(tight, markerLines: n).discSize;
       expect(disc(0), kDiscMax);
-      expect(tightDisc(0), 700 - (kHeaderShort + kMarkerRowHeight) - kControlsHeight - kCardsHeight);
-      expect(tightDisc(1), 700 - (kHeaderShort + 2 * kMarkerRowHeight) - kControlsHeight - kCardsHeight);
-      expect(tightDisc(3), 700 - (kHeaderShort + 4 * kMarkerRowHeight) - kControlsHeight - kCardsHeight);
+      expect(tightDisc(0), (700 - (kHeaderShort + kMarkerRowHeight) - kControlsHeight - kCardsHeight) / kDiscFootprint);
+      expect(tightDisc(1), (700 - (kHeaderShort + 2 * kMarkerRowHeight) - kControlsHeight - kCardsHeight) / kDiscFootprint);
+      expect(tightDisc(3), (700 - (kHeaderShort + 4 * kMarkerRowHeight) - kControlsHeight - kCardsHeight) / kDiscFootprint);
     });
 
     test('au-delà de 3 repères, l\'en-tête ne grandit plus', () {
@@ -151,7 +152,7 @@ void main() {
     test('sans note (zone basse), l\'en-tête reste court quel que soit le nombre de repères', () {
       const size = Size(904, 600);
       expect(timerLayoutFor(size, markerLines: 3).note, isFalse);
-      expect(timerLayoutFor(size, markerLines: 3).discSize, 600 - kHeaderShort - kControlsHeight);
+      expect(timerLayoutFor(size, markerLines: 3).discSize, kDiscMax);
     });
 
     test('fenêtre par défaut (zone 904×736) avec 3 repères : cartes affichées', () {
@@ -210,14 +211,14 @@ void main() {
       expect(l.note, isTrue);
       expect(l.chrome, isTrue);
       // 600 − en-tête avec un repère (126) − commandes (114) − cartes compactes (112) = 224.
-      expect(l.discSize, 600 - hdr1 - kControlsHeight - kCompactCardsHeight);
+      expect(l.discSize, (600 - hdr1 - kControlsHeight - kCompactCardsHeight) / kDiscFootprint);
     });
 
     test('390×540 : pas de cartes, note affichée', () {
       final l = timerLayoutFor(const Size(390, 540), markerLines: 1, compact: true);
       expect(l.cards, isFalse);
       expect(l.note, isTrue);
-      expect(l.discSize, 540 - hdr1 - kControlsHeight);
+      expect(l.discSize, (540 - hdr1 - kControlsHeight) / kDiscFootprint);
     });
   });
 
@@ -260,7 +261,7 @@ void main() {
     });
 
     test('fenêtre haute : les cartes grandissent une fois le disque à 420', () {
-      const h = hdr1 + kControlsHeight + kDiscMax + kCardsHeight + 20;
+      const h = hdr1 + kControlsHeight + kDiscMax * kDiscFootprint + kCardsHeight + 20;
       final l = timerLayoutFor(const Size(904, h), markerLines: 1);
       expect(l.cardsHeight, kCardsHeight + 20);
       expect(l.discSize, kDiscMax);
@@ -281,6 +282,31 @@ void main() {
 
     test('sans cartes : 0', () {
       expect(timerLayoutFor(const Size(904, 500)).cardsHeight, 0);
+    });
+  });
+
+  group('place gagnée autour du disque', () {
+    test('fenêtre par défaut : disque plus grand qu\'avant', () {
+      final l = timerLayoutFor(const Size(904, 736), markerLines: 1);
+      expect(l.discSize, greaterThan(736 - hdr1 - kControlsHeight - kCardsHeight));
+      expect(l.discSpace, closeTo(l.discSize * kDiscFootprint, 1e-9));
+    });
+
+    test('sans cours : pas de ligne de repères', () {
+      final without = timerLayoutFor(const Size(904, 700), markersRow: false);
+      final withRow = timerLayoutFor(const Size(904, 700), markerLines: 0);
+      expect(without.discSize, greaterThan(withRow.discSize));
+    });
+
+    test('3 repères, 904 × 666 : cartes affichées, disque ≥ 205', () {
+      final l = timerLayoutFor(const Size(904, 666), markerLines: 3);
+      expect(l.cards, isTrue);
+      expect(l.discSize, greaterThanOrEqualTo(205));
+    });
+
+    test('sans chrome : le disque seul garde toute la zone', () {
+      final l = timerLayoutFor(const Size(388, 388), markerLines: 1);
+      expect(l.discSpace, 388);
     });
   });
 }

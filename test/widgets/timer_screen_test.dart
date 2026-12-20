@@ -48,10 +48,37 @@ Future<void> _end(WidgetTester t, AppController c) async {
   c.dispose();
 }
 
+/// Partie visible du disque (bague) : la marge de sa boîte peut déborder sur l'en-tête et les cartes.
+Rect _ring(WidgetTester t) {
+  final r = t.getRect(find.byType(TimerDisc));
+  return r.deflate(r.height * (1 - 376 / 420) / 2);
+}
+
 /// L'ouverture automatique d'un repère mis en avant n'a lieu que sur ordinateur.
 final _desktop = TargetPlatformVariant.only(TargetPlatform.linux);
 
 void main() {
+  testWidgets('sans cours : pas de ligne de repères, disque plus grand', (t) async {
+    final c = await _pump(t, const Size(1280, 700));
+    expect(find.byType(MarkersPanel), findsOneWidget);
+    final withCourse = t.widget<TimerDisc>(find.byType(TimerDisc)).size;
+    c.selectCourse(null);
+    await t.pump();
+    expect(find.byType(MarkersPanel), findsNothing);
+    expect(t.widget<TimerDisc>(find.byType(TimerDisc)).size, greaterThan(withCourse));
+    expect(t.takeException(), isNull);
+    await _end(t, c);
+  });
+
+  testWidgets('le disque ne réserve que sa hauteur utile', (t) async {
+    final c = await _pump(t, const Size(1280, 760));
+    final disc = t.widget<TimerDisc>(find.byType(TimerDisc)).size;
+    final box = t.getSize(find.byKey(const ValueKey('disc-space')));
+    expect(box.height, closeTo(disc * 376 / 420, 0.01));
+    expect(t.takeException(), isNull);
+    await _end(t, c);
+  });
+
   testWidgets('1280×920 : le menu ⋯ liste Arrêter, + repère, Temps, Historique ; Arrêter revient au repos', (t) async {
     final c = await _pump(t, const Size(1280, 920));
     c.startPomodoro();
@@ -292,7 +319,7 @@ void main() {
       }
       expect(find.byType(MotivationCards), findsOneWidget);
       expect(t.takeException(), isNull);
-      final disc = t.getRect(find.byType(TimerDisc));
+      final disc = _ring(t);
       final cards = t.getRect(find.byType(MotivationCards));
       final panel = t.getRect(find.byType(MarkersPanel));
       expect(disc.bottom, lessThanOrEqualTo(cards.top));
@@ -310,7 +337,7 @@ void main() {
     await t.tap(find.text('+2'));
     await t.pump();
     expect(t.takeException(), isNull);
-    expect(t.getRect(find.byType(MarkersPanel)).bottom, lessThanOrEqualTo(t.getRect(find.byType(TimerDisc)).top));
+    expect(t.getRect(find.byType(MarkersPanel)).bottom, lessThanOrEqualTo(_ring(t).top + 0.001));
     await _end(t, c);
   });
 

@@ -157,8 +157,19 @@ class TimerScreen extends StatelessWidget {
           final view = View.of(context);
           final keyboard = view.viewInsets.bottom / view.devicePixelRatio;
           final area = Size(box.maxWidth, box.maxHeight + keyboard);
-          final layout = timerLayoutFor(area, markerLines: markers, compact: compact);
-          final disc = SizedBox.square(dimension: layout.discSize, child: _disc(layout));
+          final layout = timerLayoutFor(area, markerLines: markers, compact: compact, markersRow: course != null);
+          final square = SizedBox.square(dimension: layout.discSize, child: _disc(layout));
+          // Seule la hauteur utile du disque est réservée : la marge de sa boîte déborde.
+          final disc = SizedBox(
+            key: const ValueKey('disc-space'),
+            height: layout.discSpace,
+            width: layout.discSize,
+            child: OverflowBox(
+              minHeight: layout.discSize,
+              maxHeight: layout.discSize,
+              child: square,
+            ),
+          );
           // Même arbre avec ou sans clavier : sinon le panneau serait recréé et sa saisie perdue.
           Widget sized(Widget child) => ClipRect(
                 clipBehavior: keyboard > 0 ? Clip.hardEdge : Clip.none,
@@ -181,25 +192,23 @@ class TimerScreen extends StatelessWidget {
                     width: double.infinity,
                     child: _Header(c: c, course: course, sidebarVisible: sidebarVisible, topBarPicker: topBarPicker),
                   ),
-                  if (layout.note)
+                  if (layout.note && course != null)
                     SizedBox(
                       height: headerHeightFor(markers) - kHeaderShort,
                       width: double.infinity,
-                      child: course == null
-                          ? null
-                          : Align(
-                              alignment: Alignment.topLeft,
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 560),
-                                child: MarkersPanel(
-                                  key: ValueKey('repères-${course.id}'),
-                                  c: c,
-                                  courseId: course.id,
-                                  // Pendant une pause Pomodoro, les repères sont mis en avant.
-                                  emphasize: c.mode == TimerMode.pomodoro && c.pomodoro.isBreak,
-                                ),
-                              ),
-                            ),
+                      child: Align(
+                        alignment: Alignment.topLeft,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 560),
+                          child: MarkersPanel(
+                            key: ValueKey('repères-${course.id}'),
+                            c: c,
+                            courseId: course.id,
+                            // Pendant une pause Pomodoro, les repères sont mis en avant.
+                            emphasize: c.mode == TimerMode.pomodoro && c.pomodoro.isBreak,
+                          ),
+                        ),
+                      ),
                     ),
                   disc,
                   SizedBox(
