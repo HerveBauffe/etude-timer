@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../helpers.dart';
 
 Future<(AppController, Device)> _pump(WidgetTester t, {bool withData = true, bool exam = false, bool compact = false,
-    DateTime? at, double? height, void Function(Device d, Course a, Course b)? setup}) async {
+    DateTime? at, double? height, double? width, void Function(Device d, Course a, Course b)? setup}) async {
   t.view.physicalSize = compact ? const Size(400, 800) : const Size(1280, 920);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
@@ -41,7 +41,7 @@ Future<(AppController, Device)> _pump(WidgetTester t, {bool withData = true, boo
         listenable: c,
         builder: (_, __) => Center(
           child: SizedBox(
-            width: double.infinity,
+            width: width ?? double.infinity,
             height: height ?? (compact ? 112 : 128),
             child: MotivationCards(c: c, compact: compact),
           ),
@@ -215,4 +215,17 @@ void main() {
     expect(t.takeException(), isNull);
     await _end(t, c);
   });
+
+  for (final w in const [520.0, 545.0, 600.0]) {
+    testWidgets('bureau étroit ($w) : série, examen, rien de prévu, aucun débordement', (t) async {
+      final (c, _) = await _pump(t, exam: true, width: w, setup: (d, a, _) {
+        for (var day = 25; day <= 30; day++) {
+          d.store.addSession(courseId: a.id, start: DateTime(2026, 11, day, 8), end: DateTime(2026, 11, day, 9, 30));
+        }
+      });
+      expect(t.takeException(), isNull);
+      expect(find.byTooltip('Planifier une révision'), findsOneWidget);
+      await _end(t, c);
+    });
+  }
 }

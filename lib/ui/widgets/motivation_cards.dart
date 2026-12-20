@@ -41,7 +41,7 @@ class MotivationCards extends StatelessWidget {
     final today = dateKey(now);
     final plans = plansOn(data, today, courseIds: visible);
     final study = dayStudy(plans, secondsByDateAndCourse(work)[today] ?? const {});
-    final revision = todayRevision(plans);
+    final revision = todayRevision(plans, study);
 
     final cards = <Widget>[
       _TodayCard(key: const ValueKey('card-today'), c: c, revision: revision, study: study, streak: streak),
@@ -70,9 +70,10 @@ class MotivationCards extends StatelessWidget {
   }
 }
 
-/// Fond et marges d'une carte ; [builder] reçoit `roomy` (assez haute pour les étiquettes).
+/// Fond et marges d'une carte ; [builder] reçoit `roomy` (assez haute pour les étiquettes) et la
+/// largeur disponible à l'intérieur de la carte.
 class _Card extends StatelessWidget {
-  final Widget Function(bool roomy) builder;
+  final Widget Function(bool roomy, double width) builder;
   const _Card({required this.builder});
 
   @override
@@ -83,7 +84,7 @@ class _Card extends StatelessWidget {
       return Container(
         padding: EdgeInsets.symmetric(horizontal: 16, vertical: roomy ? 14 : 8),
         decoration: BoxDecoration(color: g.panel, borderRadius: BorderRadius.circular(22)),
-        child: builder(roomy),
+        child: builder(roomy, box.maxWidth - 32),
       );
     });
   }
@@ -163,14 +164,14 @@ class _TodayCard extends StatelessWidget {
     final g = GaletColors.of(context);
     final r = revision;
     return _Card(
-      builder: (roomy) => Row(children: [
+      builder: (roomy, width) => Row(children: [
         Expanded(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (roomy) _label(g, "AUJOURD'HUI"),
-              ...(r == null ? _nothingPlanned(context, g, roomy) : _planned(g, r.plan, r.others, roomy)),
+              ...(r == null ? _nothingPlanned(context, g, roomy, width) : _planned(g, r.plan, r.others, roomy)),
             ],
           ),
         ),
@@ -219,22 +220,33 @@ class _TodayCard extends StatelessWidget {
     ];
   }
 
-  List<Widget> _nothingPlanned(BuildContext context, GaletColors g, bool roomy) {
+  List<Widget> _nothingPlanned(BuildContext context, GaletColors g, bool roomy, double width) {
     final rows = study.unplanned;
     final shown = rows.take(2).toList();
+    void plan() => addPlanWithDialog(context, c, kind: PlanKind.revision, date: dateKey(c.store.now()));
     return [
       Row(children: [
         Expanded(
           child: Text("Rien de prévu aujourd'hui", style: _headline(g), maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
         const SizedBox(width: 8),
-        FilledButton.tonal(
-          onPressed: () => addPlanWithDialog(context, c, kind: PlanKind.revision, date: dateKey(c.store.now())),
-          style: FilledButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-          ),
-          child: const Text('Planifier'),
+        // Carte étroite (fenêtre de bureau juste assez large pour le panneau des cours) : bouton rond.
+        Tooltip(
+          message: 'Planifier une révision',
+          child: width >= 300
+              ? FilledButton.tonal(
+                  onPressed: plan,
+                  style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
+                  child: const Text('Planifier'),
+                )
+              : IconButton.filledTonal(
+                  onPressed: plan,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.add_rounded),
+                ),
         ),
       ]),
       SizedBox(height: roomy ? 6 : 2),
@@ -301,7 +313,7 @@ class _WeekCard extends StatelessWidget {
             TextSpan(text: 'Un de plus ?', style: bold),
           ]);
     return _Card(
-      builder: (roomy) => Row(children: [
+      builder: (roomy, width) => Row(children: [
         SizedBox(
           width: roomy ? 84 : 72,
           child: CustomPaint(
@@ -325,12 +337,17 @@ class _WeekCard extends StatelessWidget {
                       style: _headline(g), maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
                 if (streak.current > 0)
-                  Tooltip(
+                  Flexible(
+                    child: Tooltip(
                     message: "Série : ${_plural(streak.current, 'jour', 'jours')} d'affilée",
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Icon(Icons.local_fire_department_rounded, size: 15, color: g.petaleText),
-                      Text(' ${streak.current} j', style: base.copyWith(fontSize: 12, color: g.ink)),
+                      Flexible(
+                        child: Text(' ${streak.current} j',
+                            maxLines: 1, overflow: TextOverflow.clip, style: base.copyWith(fontSize: 12, color: g.ink)),
+                      ),
                     ]),
+                  ),
                   ),
               ]),
               const SizedBox(height: 2),
@@ -449,7 +466,7 @@ class _ExamCard extends StatelessWidget {
     }
 
     return _Card(
-      builder: (roomy) => Row(children: [
+      builder: (roomy, width) => Row(children: [
         Expanded(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,

@@ -51,7 +51,7 @@ void main() {
     expect(find.descendant(of: _cell(22), matching: find.text('TP 1 · 1 h')), findsOneWidget);
   });
 
-  testWidgets('limite de 3 éléments, lignes comprises', (t) async {
+  testWidgets('hauteur de la case : révisions et lignes se partagent la place, puis « +N »', (t) async {
     final x = _data();
     final s = x.d.store;
     s.addPlan(kind: PlanKind.revision, title: 'A', courseId: x.sig.id, date: '2026-12-18');
@@ -60,8 +60,14 @@ void main() {
     final other = s.addCourse('Chimie', ue.id);
     s.addSession(courseId: x.maths.id, start: DateTime(2026, 12, 18, 9), end: DateTime(2026, 12, 18, 9, 30));
     s.addSession(courseId: other.id, start: DateTime(2026, 12, 18, 10), end: DateTime(2026, 12, 18, 10, 20));
+    for (final name in ['Physique', 'Info']) {
+      final more = s.addCourse(name, ue.id);
+      s.addSession(courseId: more.id, start: DateTime(2026, 12, 18, 11), end: DateTime(2026, 12, 18, 11, 15));
+    }
     await pumpPlanning(t, x.d);
-    expect(find.descendant(of: _cell(18), matching: find.text('+1 autre')), findsOneWidget);
+    // 2 révisions + 4 cours étudiés : 3 tiennent, puis « +3 autres ».
+    expect(find.descendant(of: _cell(18), matching: find.text('+3 autres')), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('filtre de quadri : un cours masqué ne compte pas', (t) async {
@@ -106,5 +112,18 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Maths'), findsOneWidget);
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('jour chargé : 4 révisions avec du temps, rien ne déborde, « +N » visible', (t) async {
+    final d = Device.create(FakeClock(planningToday));
+    final ue = d.store.addUE('UE');
+    for (var i = 0; i < 4; i++) {
+      final course = d.store.addCourse('Cours $i', ue.id);
+      d.store.addPlan(kind: PlanKind.revision, title: 'Rév $i', courseId: course.id, date: '2026-12-18', estimatedMinutes: 120);
+      d.store.addSession(courseId: course.id, start: DateTime(2026, 12, 18, 8 + 2 * i), end: DateTime(2026, 12, 18, 9 + 2 * i));
+    }
+    await pumpPlanning(t, d);
+    expect(t.takeException(), isNull);
+    expect(find.descendant(of: _cell(18), matching: find.textContaining('autre')), findsOneWidget);
   });
 }

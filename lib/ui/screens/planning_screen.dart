@@ -540,10 +540,23 @@ class _PlanningScreenState extends State<PlanningScreen> {
     final study = _studyOn(day, items);
     final lines = study?.unplanned ?? const [];
     final total = study?.totalSeconds ?? 0;
-    // Les révisions et les lignes « cours étudié » se partagent les 3 places.
-    const maxShown = 3;
-    final shown = items.take(maxShown).toList();
-    final shownLines = lines.take(maxShown - shown.length).toList();
+    // Les révisions puis les lignes « cours étudié » se partagent la hauteur de la case (124) :
+    // une puce avec du temps étudié a deux lignes. On garde la place de « +N autres » s'il en reste.
+    const room = 92.0, chipH = 24.0, studiedChipH = 40.0, lineH = 17.0, moreH = 16.0;
+    final heights = [
+      for (final p in items) (_fillOf(study, p) ?? 0) > 0 ? studiedChipH : chipH,
+      for (final _ in lines) lineH,
+    ];
+    var fit = 0;
+    var used = 0.0;
+    while (fit < heights.length) {
+      final rest = heights.length - fit - 1;
+      if (used + heights[fit] + (rest > 0 ? moreH : 0) > room) break;
+      used += heights[fit];
+      fit++;
+    }
+    final shown = items.take(fit).toList();
+    final shownLines = lines.take(fit - shown.length).toList();
     final more = items.length + lines.length - shown.length - shownLines.length;
     final g = GaletColors.of(context);
     final base = inMonth ? scheme.surfaceContainerLow : Colors.transparent;

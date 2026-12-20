@@ -92,6 +92,29 @@ void main() {
     expect(m['2026-12-18'], {'B': 15 * 60});
   });
 
+  group('révision affichée et temps reçu (relecture finale)', () {
+    test('cochée estimée + non cochée sans estimation : le temps va à la non cochée', () {
+      final plans = [rev('1', 'Aaa', 'A', est: 120, done: true), rev('2', 'Bbb', 'A')];
+      final d = dayStudy(plans, {'A': 60 * 60});
+      final r = todayRevision(plans, d)!;
+      expect(r.plan.id, '2');
+      expect(fillOf(d, '2'), 60 * 60);
+      expect(fillOf(d, '1'), 0);
+    });
+
+    test('non cochée sans estimation puis non cochée estimée : la carte montre celle qui a reçu le temps', () {
+      final plans = [rev('1', 'Chap 1', 'A'), rev('2', 'Chap 2', 'A', est: 120)];
+      final d = dayStudy(plans, {'A': 60 * 60});
+      final r = todayRevision(plans, d)!;
+      expect(fillOf(d, r.plan.id), 60 * 60);
+    });
+
+    test('sans temps : première non cochée', () {
+      final plans = [rev('1', 'Chap 1', 'A'), rev('2', 'Chap 2', 'A', est: 120)];
+      expect(todayRevision(plans, dayStudy(plans, const {}))!.plan.id, '1');
+    });
+  });
+
   group('todayRevision', () {
     test('première non cochée, autres comptées', () {
       final r = todayRevision([rev('1', 'A', 'A', done: true), rev('2', 'B', 'A'), rev('3', 'C', 'B')]);

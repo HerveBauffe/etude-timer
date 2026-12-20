@@ -85,7 +85,8 @@ cours → secondes de travail ce jour-là). Les pauses ne comptent jamais (seule
   dessine que 9.
 
 **Révision du jour** (carte large) : parmi les révisions d'aujourd'hui (pas les examens), dans
-l'ordre de `plansOn`, la première non cochée ; s'il n'y en a pas, la dernière cochée (affichée
+l'ordre de `plansOn`, la première non cochée qui a reçu du temps aujourd'hui, sinon la première non
+cochée (relecture finale) ; s'il n'y en a pas, la dernière cochée (affichée
 faite). Nombre d'autres révisions du jour pour « +N » (*choix de l'assistant*).
 
 **Remplissage des révisions** (Planning et carte du jour) : pour un jour et un cours, le temps
@@ -93,8 +94,10 @@ faite). Nombre d'autres révisions du jour pour « +N » (*choix de l'assistant*
 (*choix de l'assistant*) :
 - d'abord les révisions **non cochées** avec estimation, dans l'ordre d'affichage, chacune jusqu'à
   son estimation ;
-- puis les révisions cochées avec estimation, de la même façon ;
-- une révision sans estimation ne prend rien tant qu'il en reste d'autres à remplir ;
+- puis, s'il reste du temps, la première révision **non cochée sans estimation** le prend en
+  entier (corrigé à la relecture finale : sinon une révision cochée estimée prenait le temps et la
+  carte du jour affichait « 0 min faites ») ;
+- sinon les révisions cochées avec estimation, de la même façon ;
 - le surplus va à la dernière révision servie (de préférence une non cochée) ;
 - les parts additionnent toujours exactement le temps du cours ce jour-là (jamais compté deux
   fois), donc les libellés des puces s'additionnent au total du coin.
