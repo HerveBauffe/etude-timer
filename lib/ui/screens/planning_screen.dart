@@ -170,7 +170,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
   void _onWheel(Offset delta) {
     if (delta.dx.abs() <= delta.dy.abs()) return; // geste surtout vertical
     _wheelAcc += delta.dx;
-    if (_wheelAcc.abs() < 50) return;
+    if (_wheelAcc.abs() < 62.5) return; // 50 px jugé trop rapide : ralenti de 20 %
     final dir = _wheelAcc > 0 ? 1 : -1;
     _wheelAcc = 0;
     setState(() {
