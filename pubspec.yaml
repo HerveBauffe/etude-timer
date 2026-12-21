@@ -1,7 +1,7 @@
 name: etude_timer
 description: Suivi du temps d'étude par cours — Pomodoro, Flow Zone, statistiques, blocus et synchronisation WebDAV.
 publish_to: none
-version: 2.6.0+2
+version: 2.6.1+3
 
 environment:
   sdk: ">=3.10.0 <4.0.0"
