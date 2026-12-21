@@ -51,15 +51,15 @@ void main() {
     });
   });
 
-  group('weeklyPebbles', () {
+  group('weeklyBlocks', () {
     final work = [
       sess('a', 'A', '2026-11-30', 50),
       sess('b', 'B', '2026-12-01', 30),
       sess('c', 'C', '2026-11-29', 120), // dimanche dernier
     ];
 
-    test('galets par cours, objectif et rythme', () {
-      final p = weeklyPebbles(work, now, goalMinutes: 600, blockMinutes: 25);
+    test('blocs par cours, objectif et rythme', () {
+      final p = weeklyBlocks(work, now, goalMinutes: 600, blockMinutes: 25);
       expect(p.courseIds, equals(['A', 'A', 'B']));
       expect(p.goal, equals(24));
       expect(p.weekSeconds, equals(4800));
@@ -67,7 +67,7 @@ void main() {
     });
 
     test('une pause ne compte pas, même si on filtre mal', () {
-      final p = weeklyPebbles(
+      final p = weeklyBlocks(
           [...work, sess('d', 'B', '2026-12-01', 60, kind: SessionKind.brk)], now,
           goalMinutes: 600, blockMinutes: 25);
       expect(p.weekSeconds, equals(4800));
@@ -75,7 +75,7 @@ void main() {
     });
 
     test('séance démarrée dimanche, finie lundi : semaine précédente', () {
-      final p = weeklyPebbles(
+      final p = weeklyBlocks(
           [sess('e', 'C', '2026-11-29', 60, end: '2026-11-30T00:30:00.000Z')], now,
           goalMinutes: 600, blockMinutes: 25);
       expect(p.weekSeconds, equals(0));
@@ -83,62 +83,52 @@ void main() {
     });
 
     test('aucune séance', () {
-      final p = weeklyPebbles(const [], now, goalMinutes: 600, blockMinutes: 25);
+      final p = weeklyBlocks(const [], now, goalMinutes: 600, blockMinutes: 25);
       expect(p.courseIds, isEmpty);
       expect(p.weekSeconds, equals(0));
       expect(p.blocksToStayOnPace, equals(7));
     });
   });
 
-  group('todayPebbles', () {
-    test('pebbleCap : 130 % de la part quotidienne, au moins 1', () {
-      expect(pebbleCap(48), 9);
-      expect(pebbleCap(24), 5);
-      expect(pebbleCap(3), 1);
-      expect(pebbleCap(0), 1);
-    });
-
-    test('galets gagnés aujourd\'hui, en retard, plafonnés', () {
-      final p = todayPebbles([
+  group('todayBlocks', () {
+    test('blocs gagnés aujourd\'hui, en retard', () {
+      final p = todayBlocks([
         sess('a', 'A', '2026-11-30', 50),
         sess('b', 'A', '2026-12-01', 30),
         sess('c', 'B', '2026-12-01', 25),
       ], now, goalMinutes: 1200, blockMinutes: 25);
       expect(p.courseIds, ['A', 'B']);
       expect(p.toPace, 10);
-      expect(p.dashed, 7);
-      expect(p.oneMore, isFalse);
+      expect(p.total, 12);
       expect(p.weekDone, 4);
       expect(p.weekGoal, 48);
     });
 
-    test('dans le rythme : un de plus', () {
-      final p = todayPebbles([sess('a', 'A', '2026-12-01', 75)], now, goalMinutes: 60, blockMinutes: 25);
+    test('dans le rythme : anneau plein', () {
+      final p = todayBlocks([sess('a', 'A', '2026-12-01', 75)], now, goalMinutes: 60, blockMinutes: 25);
       expect(p.courseIds, ['A', 'A', 'A']);
       expect(p.toPace, 0);
-      expect(p.dashed, 0);
-      expect(p.oneMore, isTrue);
+      expect(p.total, 3);
     });
 
-    test('plafond atteint mais en retard', () {
-      final p = todayPebbles([sess('a', 'A', '2026-12-01', 250)], now, goalMinutes: 1200, blockMinutes: 25);
+    test('grosse journée mais encore en retard', () {
+      final p = todayBlocks([sess('a', 'A', '2026-12-01', 250)], now, goalMinutes: 1200, blockMinutes: 25);
       expect(p.courseIds.length, 10);
       expect(p.toPace, 4);
-      expect(p.dashed, 0);
-      expect(p.oneMore, isTrue);
+      expect(p.total, 14);
     });
 
     test('lundi : seulement les séances du jour', () {
       final monday = DateTime(2026, 11, 30, 14);
-      final p = todayPebbles([
+      final p = todayBlocks([
         sess('a', 'A', '2026-11-29', 60),
         sess('b', 'A', '2026-11-30', 50),
       ], monday, goalMinutes: 600, blockMinutes: 25);
       expect(p.courseIds.length, 2);
     });
 
-    test('une pause ne donne pas de galet', () {
-      final p = todayPebbles([sess('a', 'A', '2026-12-01', 60, kind: SessionKind.brk)], now,
+    test('une pause ne donne pas de bloc', () {
+      final p = todayBlocks([sess('a', 'A', '2026-12-01', 60, kind: SessionKind.brk)], now,
           goalMinutes: 600, blockMinutes: 25);
       expect(p.courseIds, isEmpty);
     });
@@ -253,8 +243,8 @@ void main() {
   });
 
   group('garde-fous', () {
-    test('weeklyPebbles : blockMinutes < 1 vaut 1', () {
-      final w = weeklyPebbles([sess('a', 'c1', '2026-12-01', 2)], now,
+    test('weeklyBlocks : blockMinutes < 1 vaut 1', () {
+      final w = weeklyBlocks([sess('a', 'c1', '2026-12-01', 2)], now,
           goalMinutes: 10, blockMinutes: 0);
       expect(w.goal, equals(10));
       expect(w.courseIds, equals(['c1', 'c1']));

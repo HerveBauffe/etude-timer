@@ -1,6 +1,6 @@
 Application Vibe-coded.
 
-# Étude Timer (v2.6.0)
+# Étude Timer (v2.6.1)
 
 A study-time tracker for Windows, Linux **and Android** (phone and tablet). It records study time per
 course with two timer methods (Pomodoro, Flow Zone), shows statistics (heatmap, charts, monthly detail,
@@ -53,7 +53,8 @@ interface is in French.
   **Historique** shows one row per day with the day's total for the course (25 + 75 min → 100 min).
   ✎ sets that day's total, 🗑 deletes the day. If two devices change the same day's total while offline,
   both manual entries survive the sync and the day shows their sum: set it once more afterwards.
-- **Motivation cards** on the timer screen: *weekly pebbles* compares your week with a weekly goal;
+- **Motivation cards** on the timer screen: the *day ring* fills with one segment per completed
+  block, up to the blocks needed today to keep up with your weekly goal;
   *streak* counts consecutive days reaching a daily minimum; *next exam* shows progress toward the next
   exam. The weekly goal and the daily minimum are synced settings.
 - **Planning**: calendar with **month** and **week** views. A **revision** has a title, a course and an

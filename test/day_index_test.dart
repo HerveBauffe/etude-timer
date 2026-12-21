@@ -55,7 +55,7 @@ void main() {
       expect(i.plansOn('2026-12-20').map((p) => p.title), contains('Caché'));
     });
 
-    test('séances de travail depuis une date (pour les galets de la semaine)', () {
+    test('séances de travail depuis une date (pour les blocs de la semaine)', () {
       final i = build(QuadriFilter.q1);
       expect(i.workSince('2026-12-20').map((s) => s.courseId), [a.id]);
       expect(i.workSince('2026-12-19'), hasLength(3));

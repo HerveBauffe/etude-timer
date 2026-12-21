@@ -110,21 +110,25 @@ void main() {
   });
 
   group('carte semaine', () {
-    testWidgets('galets du jour et vrai nombre', (t) async {
+    testWidgets('blocs du jour sur le total, reste à faire, semaine', (t) async {
       final (c, _) = await _pump(t);
       final week = find.byKey(const ValueKey('card-week'));
-      expect(find.descendant(of: week, matching: find.text('1 galet')), findsOneWidget);
-      expect(find.descendant(of: week, matching: find.textContaining('Encore 4 blocs pour tenir tes 10 h')), findsOneWidget);
+      expect(find.descendant(of: week, matching: find.text('1')), findsOneWidget);
+      expect(find.descendant(of: week, matching: find.text('sur 5')), findsOneWidget);
+      expect(find.bySemanticsLabel("1 bloc sur 5 aujourd'hui"), findsOneWidget);
+      expect(find.descendant(of: week, matching: find.text('Encore 4 blocs')), findsOneWidget);
+      expect(find.descendant(of: week, matching: find.text('pour tenir tes 10\u00A0h')), findsOneWidget);
       expect(find.descendant(of: week, matching: find.textContaining('Semaine : 3 sur 24')), findsOneWidget);
       await _end(t, c);
     });
 
-    testWidgets('en retard : texte non plafonné', (t) async {
+    testWidgets('en retard, rien fait', (t) async {
       final (c, _) = await _pump(t, withData: false, setup: (d, _, __) {
         d.store.updateSettings((s) => s.weeklyGoalMinutes = 1200);
       });
       expect(find.textContaining('Encore 14 blocs'), findsOneWidget);
-      expect(find.text('0 galet'), findsOneWidget);
+      expect(find.text('0'), findsOneWidget);
+      expect(find.text('sur 14'), findsOneWidget);
       await _end(t, c);
     });
 
@@ -132,7 +136,10 @@ void main() {
       final (c, _) = await _pump(t, withData: false, at: DateTime(2026, 12, 7, 10), setup: (d, a, _) {
         d.store.addSession(courseId: a.id, start: DateTime(2026, 12, 7, 8), end: DateTime(2026, 12, 7, 18, 30));
       });
-      expect(find.textContaining('Dans le rythme.\nUn de plus ?'), findsOneWidget);
+      expect(find.text('Dans le rythme'), findsOneWidget);
+      expect(find.text('Un de plus ?'), findsOneWidget);
+      expect(find.text('25'), findsOneWidget);
+      expect(find.text('blocs'), findsOneWidget); // plus de « sur N » : l'anneau est plein
       await _end(t, c);
     });
 
@@ -169,9 +176,16 @@ void main() {
       await _end(t, c);
     });
 
-    testWidgets('carte étroite : le compte des galets n\'est jamais coupé', (t) async {
-      final (c, _) = await _pump(t, width: 520, setup: (d, a, _) => streakDays(d, a));
-      final count = find.descendant(of: find.byKey(const ValueKey('card-week')), matching: find.text('1 galet'));
+    testWidgets('largeur courante (780, trois cartes) : la flamme reste visible', (t) async {
+      final (c, _) = await _pump(t, width: 780, exam: true, setup: (d, a, _) => streakDays(d, a));
+      expect(flame(t).size, 16);
+      expect(t.takeException(), isNull);
+      await _end(t, c);
+    });
+
+    testWidgets('carte étroite : le reste à faire n\'est jamais coupé', (t) async {
+      final (c, _) = await _pump(t, width: 520, exam: true, setup: (d, a, _) => streakDays(d, a));
+      final count = find.descendant(of: find.byKey(const ValueKey('card-week')), matching: find.text('Encore 1 bloc'));
       expect(count, findsOneWidget);
       final para = t.renderObject<RenderParagraph>(find.descendant(of: count, matching: find.byType(RichText)));
       expect(para.didExceedMaxLines, isFalse);
@@ -184,7 +198,7 @@ void main() {
         d.store.addSession(courseId: a.id, start: DateTime(2026, 12, 1, 10), end: DateTime(2026, 12, 1, 10, 25));
         d.store.updateSettings((s) => s.weeklyGoalMinutes = 175); // cible 50 min, 25 min faites
       });
-      expect(find.textContaining('Encore 1 bloc pour'), findsOneWidget);
+      expect(find.text('Encore 1 bloc'), findsOneWidget);
       expect(find.textContaining('1 blocs'), findsNothing);
       await _end(t, c);
     });
@@ -258,7 +272,7 @@ void main() {
 
   testWidgets('données vides : sans exception', (t) async {
     final (c, _) = await _pump(t, withData: false);
-    expect(find.text('0 galet'), findsOneWidget);
+    expect(find.byKey(const ValueKey('day-ring')), findsOneWidget);
     expect(find.text("Rien de prévu aujourd'hui"), findsOneWidget);
     expect(t.takeException(), isNull);
     await _end(t, c);
@@ -277,27 +291,31 @@ void main() {
     });
   }
 
-  group('tas de galets', () {
-    for (final size in const [Size(52, 96), Size(66, 96), Size(84, 118)]) {
-      for (var n = 1; n <= 14; n++) {
-        test('$n galets dans ${size.width.toInt()}×${size.height.toInt()} : aucun ne chevauche un autre, tous dans la case', () {
-          final rects = pebbleRects(n, size);
-          expect(rects, hasLength(n));
-          for (var a = 0; a < n; a++) {
-            // Tant que les galets tiennent à l'échelle minimale, ils restent dans la case.
-            expect(rects[a].left, greaterThanOrEqualTo(-0.01));
-            expect(rects[a].right, lessThanOrEqualTo(size.width + 0.01));
-            for (var b = a + 1; b < n; b++) {
-              // Galets vus comme des ellipses de même taille : elles ne se chevauchent pas si la
-              // distance des centres, rapportée aux demi-axes, vaut au moins 2.
-              final ra = rects[a].width / 2, rb = rects[a].height / 2;
-              final d = rects[a].center - rects[b].center;
-              final dist2 = (d.dx / ra) * (d.dx / ra) + (d.dy / rb) * (d.dy / rb);
-              expect(dist2, greaterThanOrEqualTo(4 - 0.01), reason: 'galets $a et $b se chevauchent');
-            }
-          }
-        });
-      }
+  group('anneau du jour', () {
+    test('segments tant qu\'ils sont lisibles, continu au-delà', () {
+      expect(ringIsSegmented(0, 44, 8), isFalse);
+      expect(ringIsSegmented(1, 44, 8), isFalse);
+      expect(ringIsSegmented(2, 44, 8), isTrue);
+      expect(ringIsSegmented(12, 44, 8), isTrue);
+      expect(ringIsSegmented(40, 44, 8), isFalse);
+    });
+
+    for (final (h, d) in const [(128.0, 96.0), (166.0, 122.0)]) {
+      testWidgets('rangée de $h : l\'anneau est rond et prend la hauteur de la carte', (t) async {
+        final (c, _) = await _pump(t, height: h);
+        final size = t.getSize(find.byKey(const ValueKey('day-ring')));
+        expect(size.width, size.height);
+        expect(size.height, moreOrLessEquals(d, epsilon: 0.5));
+        await _end(t, c);
+      });
     }
+
+    testWidgets('carte étroite : le nombre seul dans l\'anneau', (t) async {
+      final (c, _) = await _pump(t, width: 520, exam: true);
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('sur 5'), findsNothing);
+      expect(t.takeException(), isNull);
+      await _end(t, c);
+    });
   });
 }

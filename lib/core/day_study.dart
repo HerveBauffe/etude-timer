@@ -164,7 +164,7 @@ class DayIndex {
   /// Éléments du planning de ce jour, dans l'ordre de `plansOn` (examens, puis révisions par titre).
   List<PlanItem> plansOn(String date) => _plans[date] ?? const [];
 
-  /// Séances de travail à partir de la date [from] incluse (la semaine en cours pour les galets).
+  /// Séances de travail à partir de la date [from] incluse (la semaine en cours pour les blocs).
   Iterable<Session> workSince(String from) sync* {
     for (final d in _dates) {
       if (d.compareTo(from) >= 0) yield* _workByDate[d]!;

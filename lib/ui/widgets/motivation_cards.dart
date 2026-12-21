@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show FontFeature, PathMetric;
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
@@ -18,12 +17,12 @@ import 'plan_actions.dart';
 /// (cartes de 112 au bureau à la taille par défaut, de 100 sur téléphone : version serrée).
 const double _kRoomyCard = 130;
 
-/// Sous cette largeur de colonne de texte, la série (flamme) quitte la carte des galets pour que le
-/// compte des galets reste entier.
-const double _kStreakMinColumn = 110;
+/// Sous cette largeur de colonne de texte, la carte de la semaine perd la série (flamme) et abrège
+/// le compte de la semaine, pour que rien ne soit coupé.
+const double _kStreakMinColumn = 108;
 
 /// Les trois cartes sous le minuteur : la carte du jour (révision prévue aujourd'hui, ou le temps
-/// du jour et « Planifier »), le tas de galets du jour, et le prochain examen (absente s'il n'y en
+/// du jour et « Planifier »), l'anneau des blocs du jour, et le prochain examen (absente s'il n'y en
 /// a pas). Elles remplissent la hauteur reçue (marge du haut comprise) : de 112 à 150 au bureau
 /// selon la fenêtre. [compact] = liste horizontale du téléphone.
 class MotivationCards extends StatelessWidget {
@@ -38,7 +37,7 @@ class MotivationCards extends StatelessWidget {
     // Index par jour mis en cache par le contrôleur : seule la semaine en cours est parcourue ici.
     final index = c.dayIndex;
     final s = data.settings;
-    final pebbles = todayPebbles(index.workSince(dateKey(startOfWeek(now))), now,
+    final blocks = todayBlocks(index.workSince(dateKey(startOfWeek(now))), now,
         goalMinutes: s.weeklyGoalMinutes, blockMinutes: s.workMin);
     final streak = index.streak(now, minMinutes: s.streakMinMinutes);
     final exam = examProgress(data, now, index.visible);
@@ -51,7 +50,7 @@ class MotivationCards extends StatelessWidget {
       _TodayCard(key: const ValueKey('card-today'), c: c, revision: revision, study: study),
       _WeekCard(
         key: const ValueKey('card-week'),
-        p: pebbles,
+        p: blocks,
         streak: streak,
         goalMinutes: s.weeklyGoalMinutes,
         streakMinMinutes: s.streakMinMinutes,
@@ -108,7 +107,7 @@ TextStyle _line(GaletColors g) => TextStyle(fontSize: 13, color: g.muted, height
 
 const _tab = [FontFeature.tabularFigures()];
 
-/// Le grand nombre d'une carte (galets du jour, jours avant l'examen) : même police que le minuteur,
+/// Le grand nombre d'une carte (blocs du jour, jours avant l'examen) : même police que le minuteur,
 /// pour que les cartes parlent la langue du disque.
 TextStyle _number(GaletColors g, double size) => TextStyle(
     fontFamily: kDigitsFont, fontSize: size, fontWeight: FontWeight.w600, color: g.ink, height: 1.0, fontFeatures: _tab);
@@ -301,10 +300,10 @@ class _StudiedRow extends StatelessWidget {
   }
 }
 
-// ───────────────────────── Galets du jour ─────────────────────────
+// ───────────────────────── Semaine : anneau des blocs du jour ─────────────────────────
 
 class _WeekCard extends StatelessWidget {
-  final TodayPebbles p;
+  final TodayBlocks p;
   final Streak streak;
   final int goalMinutes;
 
@@ -322,61 +321,40 @@ class _WeekCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = GaletColors.of(context);
-    final n = p.courseIds.length;
     final base = _line(g);
-    final bold = base.copyWith(fontWeight: FontWeight.w700, color: g.petaleText);
-    final line = p.toPace > 0
-        ? TextSpan(style: base, children: [
-            const TextSpan(text: 'Encore '),
-            TextSpan(text: _plural(p.toPace, 'bloc', 'blocs'), style: bold),
-            TextSpan(text: ' pour tenir tes ${_hours(goalMinutes)}'),
-          ])
-        : TextSpan(style: base, children: [
-            const TextSpan(text: 'Dans le rythme.\n'),
-            TextSpan(text: 'Un de plus ?', style: bold),
-          ]);
+    final behind = p.toPace > 0;
     return _Card(builder: (roomy, width) {
-      // Le tas cède de la place au texte quand la carte est étroite.
-      final pileWidth = (width * 0.32).clamp(52.0, roomy ? 84.0 : 72.0);
-      final column = width - pileWidth - 12;
-      final count = Text.rich(
-        TextSpan(children: [
-          TextSpan(text: '$n', style: _number(g, roomy ? 30 : 26)),
-          TextSpan(text: n <= 1 ? ' galet' : ' galets', style: base.copyWith(fontSize: 14, color: g.ink)),
-        ]),
-        maxLines: 1,
-        softWrap: false,
-      );
+      // L'anneau prend toute la hauteur de la carte, mais cède de la place au texte si elle est étroite.
+      final ringWidth = math.min(width * 0.42, roomy ? 122.0 : 96.0);
+      final gap = width < 200 ? 10.0 : 16.0;
+      final wide = width - ringWidth - gap >= _kStreakMinColumn;
+      // Espaces insécables : « 35 h » ne se coupe pas en fin de ligne.
+      final goal = _hours(goalMinutes).replaceAll(' ', '\u00A0');
+      final sub = Text(behind ? 'pour tenir tes $goal' : 'Un de plus ?',
+          style: base, maxLines: wide ? 1 : 2, overflow: TextOverflow.ellipsis);
       return Row(children: [
-        SizedBox(
-          width: pileWidth,
-          child: CustomPaint(
-            size: Size.infinite,
-            painter: _PilePainter(
-              colors: [for (final id in p.courseIds) courseColor(id)],
-              dashed: p.dashed + (p.oneMore ? 1 : 0),
-              emptyStroke: g.muted.withValues(alpha: 0.6),
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
+        SizedBox(width: ringWidth, child: _DayRing(p: p)),
+        SizedBox(width: gap),
         Expanded(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: count)),
-                if (streak.current > 0 && column >= _kStreakMinColumn) ...[
-                  const Spacer(),
-                  _flame(g, base),
-                ],
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(behind ? 'Encore ${_plural(p.toPace, 'bloc', 'blocs')}' : 'Dans le rythme',
+                    style: _headline(g).copyWith(fontSize: roomy ? 20 : 18), maxLines: 1, softWrap: false),
+              ),
+              const SizedBox(height: 2),
+              if (wide) FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: sub) else sub,
+              SizedBox(height: roomy ? 10 : 6),
+              // La flamme se place à côté du compte de la semaine, ou dessous s'il n'y a pas la place.
+              Wrap(spacing: 12, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Text(wide ? 'Semaine : ${p.weekDone} sur ${p.weekGoal}' : 'Sem. ${p.weekDone}/${p.weekGoal}',
+                    style: base.copyWith(fontSize: 12, fontFeatures: _tab), maxLines: 1, overflow: TextOverflow.ellipsis),
+                if (streak.current > 0 && wide) _flame(g, base),
               ]),
-              SizedBox(height: roomy ? 6 : 4),
-              Text.rich(line, maxLines: 2, overflow: TextOverflow.ellipsis),
-              const SizedBox(height: 4),
-              Text('Semaine : ${p.weekDone} sur ${p.weekGoal}',
-                  style: base.copyWith(fontSize: 12, fontFeatures: _tab), maxLines: 1, overflow: TextOverflow.ellipsis),
             ],
           ),
         ),
@@ -401,148 +379,117 @@ class _WeekCard extends StatelessWidget {
   }
 }
 
-/// Tas de galets : les galets du jour (couleur du cours) puis les emplacements en pointillés, en
-/// rangées depuis le bas, la largeur de rangée (3 à 6) choisie pour remplir au mieux la place. Si le
-/// tas ne tient pas, les galets rétrécissent, jamais sous 60 % de leur taille (le haut est alors
-/// coupé) ; avec de la place, ils grandissent jusqu'à 140 %.
-/// Places des galets d'un tas de [n] dans [size] (du premier, en bas à gauche, au dernier, au
-/// sommet), à l'échelle choisie par le tas. Exposé pour les tests de recouvrement.
-@visibleForTesting
-List<Rect> pebbleRects(int n, Size size) => _Pile.layout(n, size).rects;
+/// Anneau du jour : un segment par bloc, ceux déjà faits dans la couleur de leur cours, les autres
+/// en gris jusqu'au nombre de blocs qu'il faut aujourd'hui pour tenir l'objectif. Au centre, le
+/// nombre de blocs faits.
+class _DayRing extends StatelessWidget {
+  final TodayBlocks p;
+  const _DayRing({required this.p});
 
-/// Disposition d'un tas : chaque rangée est décalée d'un demi-galet par rapport à celle du dessous,
-/// pour que chaque galet repose dans le creux entre deux autres, sans les toucher.
-class _Pile {
-  static const double pw = 22, ph = 15; // galet
-  static const double dx = 24; // pas dans une rangée : 2 d'écart
-  static const double dy = 13; // pas entre rangées : posé dans le creux, sans chevauchement
-
-  final List<Rect> rects;
-  final double scale;
-  const _Pile(this.rects, this.scale);
-
-  /// Largeurs des rangées, du bas vers le haut, pour [n] galets avec au plus [w] par rangée : des
-  /// rangées pleines en bas, puis un sommet qui se resserre (w−1, w−2… 1).
-  static List<int> rowsFor(int n, int w) {
-    final rows = <int>[];
-    var left = n;
-    // Rangées pleines tant que le reste ne tient pas dans un sommet de w−1, w−2… 1.
-    while (left > (w - 1) * w ~/ 2 && left > w) {
-      rows.add(w);
-      left -= w;
-    }
-    // Sommet : il commence d'un galet plus étroit que les rangées pleines du dessous.
-    var k = rows.isEmpty ? math.min(w, left) : w - 1;
-    while (left > 0) {
-      k = math.min(k, left);
-      rows.add(k);
-      left -= k;
-      k = math.max(1, k - 1);
-    }
-    return rows;
-  }
-
-  /// Centres en unités de galet (x : pas dx, y : rangée), avant mise à l'échelle. Une rangée centrée
-  /// sur une rangée d'un nombre impair de galets de plus (ou de moins) est déjà décalée d'un
-  /// demi-galet ; sinon (même largeur, ou 2 de moins), elle est décalée d'un demi-galet en
-  /// alternance, vers la droite puis la gauche.
-  static List<Offset> _centers(List<int> rows) {
-    final out = <Offset>[];
-    var shift = 0.0;
-    for (var r = 0; r < rows.length; r++) {
-      if (r > 0 && (rows[r] - rows[r - 1]).isEven) shift = shift > 0 ? shift - 0.5 : shift + 0.5;
-      for (var j = 0; j < rows[r]; j++) {
-        out.add(Offset(j - (rows[r] - 1) / 2 + shift, r.toDouble()));
-      }
-    }
-    return out;
-  }
-
-  /// Le tas de [n] galets dans [size] : 3 à 6 galets en bas (en dessous, le tas devient une
-  /// colonne) ; parmi les dispositions dont les galets gardent au moins 75 % de la plus grande taille
-  /// possible, la plus large (un tas, pas un mur). Échelle bornée à [0,6 ; 1,4].
-  static _Pile layout(int n, Size size) {
-    final options = <(List<Offset>, double)>[];
-    for (var w = 3; w <= math.max(3, math.min(6, n)); w++) {
-      final c = _centers(rowsFor(n, w));
-      final minX = c.map((o) => o.dx).reduce(math.min), maxX = c.map((o) => o.dx).reduce(math.max);
-      final top = c.map((o) => o.dy).reduce(math.max);
-      options.add((c, math.min(size.width / ((maxX - minX) * dx + pw), size.height / (top * dy + ph + 2))));
-    }
-    final bestFit = options.map((o) => o.$2).reduce(math.max);
-    final (centers, fit) = options.lastWhere((o) => o.$2 >= bestFit * 0.75 && o.$2 >= 0.6, orElse: () => options.first);
-    final scale = fit.clamp(0.6, 1.4);
-    final minX = centers.map((o) => o.dx).reduce(math.min), maxX = centers.map((o) => o.dx).reduce(math.max);
-    final mid = (minX + maxX) / 2;
-    return _Pile([
-      for (final o in centers)
-        Rect.fromCenter(
-          center: Offset(size.width / 2 + (o.dx - mid) * dx * scale, size.height - (ph / 2 + 1) * scale - o.dy * dy * scale),
-          width: pw * scale,
-          height: ph * scale,
+  @override
+  Widget build(BuildContext context) {
+    final g = GaletColors.of(context);
+    final n = p.courseIds.length;
+    final unit = n <= 1 ? 'bloc' : 'blocs';
+    final behind = p.toPace > 0;
+    return Semantics(
+      label: behind ? "$n $unit sur ${p.total} aujourd'hui" : "$n $unit aujourd'hui",
+      excludeSemantics: true,
+      child: Center(
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: LayoutBuilder(builder: (context, box) {
+            final d = box.biggest.shortestSide;
+            final stroke = (d * 0.085).clamp(5.0, 10.0);
+            return CustomPaint(
+              key: const ValueKey('day-ring'),
+              painter: _DayRingPainter(
+                colors: [for (final id in p.courseIds) courseColor(id)],
+                total: p.total,
+                stroke: stroke,
+                empty: g.selected,
+              ),
+              // Le texte reste dans le trou de l'anneau, quelle que soit la taille des caractères.
+              child: Center(
+                child: SizedBox.square(
+                  dimension: (d - 2 * stroke) * 0.72,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text('$n', style: _number(g, d * 0.34)),
+                      // Petit anneau : le nombre seul, la légende serait illisible.
+                      if (d >= 72)
+                        Text(behind ? 'sur ${p.total}' : unit,
+                            style: _line(g).copyWith(fontSize: d >= 110 ? 13 : 12, height: 1.2, fontFeatures: _tab)),
+                    ]),
+                  ),
+                ),
+              ),
+            );
+          }),
         ),
-    ], scale);
+      ),
+    );
   }
 }
 
-/// Teinte plus sombre d'une couleur de cours : le liseré qui sépare les galets du même cours.
-Color _edgeOf(Color c) {
-  final hsl = HSLColor.fromColor(c);
-  return hsl.withLightness((hsl.lightness - 0.25).clamp(0.0, 1.0)).toColor();
-}
+/// Écart visible entre deux segments de l'anneau du jour.
+const double _kRingGap = 3;
 
-class _PilePainter extends CustomPainter {
+/// Vrai si [total] segments aux bouts ronds restent lisibles sur un anneau de ce [radius] ; sinon
+/// (trop de blocs, ou un seul) l'anneau est continu.
+@visibleForTesting
+bool ringIsSegmented(int total, double radius, double stroke) =>
+    total > 1 && 2 * math.pi * radius / total >= stroke + _kRingGap + 3;
+
+class _DayRingPainter extends CustomPainter {
+  /// Une couleur par bloc fait, dans l'ordre ; les blocs d'un même cours se suivent.
   final List<Color> colors;
-  final int dashed;
-  final Color emptyStroke;
-  _PilePainter({required this.colors, required this.dashed, required this.emptyStroke});
+  final int total;
+  final double stroke;
+  final Color empty;
+  _DayRingPainter({required this.colors, required this.total, required this.stroke, required this.empty});
 
   @override
   void paint(Canvas canvas, Size size) {
-    final n = colors.length + dashed;
-    if (n == 0) return;
-    final pile = _Pile.layout(n, size);
-    canvas.save();
-    canvas.clipRect(Offset.zero & size);
-    for (var k = 0; k < n; k++) {
-      final r = pile.rects[k];
-      canvas.save();
-      canvas.translate(r.center.dx, r.center.dy);
-      // Légère inclinaison déterministe par galet : un tas, pas une grille (assez faible pour ne
-      // pas faire toucher les voisins).
-      canvas.rotate((((k * 37) % 7) - 3) * 0.02);
-      final shape = RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset.zero, width: r.width, height: r.height), Radius.circular(r.height / 2));
-      if (k < colors.length) {
-        canvas.drawRRect(shape, Paint()..color = colors[k]);
-        canvas.drawRRect(
-            shape.deflate(0.5),
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1
-              ..color = _edgeOf(colors[k]));
-      } else {
-        _dashedPath(canvas, Path()..addRRect(shape), Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = emptyStroke);
-      }
-      canvas.restore();
-    }
-    canvas.restore();
-  }
+    final radius = (size.shortestSide - stroke) / 2;
+    if (radius <= 0) return;
+    final rect = Rect.fromCircle(center: size.center(Offset.zero), radius: radius);
+    const top = -math.pi / 2;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round;
 
-  void _dashedPath(Canvas canvas, Path path, Paint paint) {
-    for (final PathMetric m in path.computeMetrics()) {
-      for (var d = 0.0; d < m.length; d += 5) {
-        canvas.drawPath(m.extractPath(d, math.min(d + 3, m.length)), paint);
+    if (ringIsSegmented(total, radius, stroke)) {
+      final pitch = 2 * math.pi / total;
+      // Les bouts ronds dépassent d'une demi-épaisseur de chaque côté.
+      final inset = (stroke + _kRingGap) / 2 / radius;
+      for (var i = 0; i < total; i++) {
+        paint.color = i < colors.length ? colors[i] : empty;
+        canvas.drawArc(rect, top + i * pitch + inset, pitch - 2 * inset, false, paint);
       }
+      return;
+    }
+
+    canvas.drawCircle(rect.center, radius, paint..color = empty);
+    if (total == 0) return;
+    // Du dernier cours au premier : chaque arc recouvre le début du suivant, les jonctions sont nettes.
+    var end = colors.length;
+    while (end > 0) {
+      var start = end - 1;
+      while (start > 0 && colors[start - 1] == colors[end - 1]) {
+        start--;
+      }
+      paint.color = colors[end - 1];
+      canvas.drawArc(rect, top + 2 * math.pi * start / total, 2 * math.pi * (end - start) / total, false, paint);
+      end = start;
     }
   }
 
   @override
-  bool shouldRepaint(_PilePainter old) =>
-      old.dashed != dashed || old.emptyStroke != emptyStroke || !listEquals(old.colors, colors);
+  bool shouldRepaint(_DayRingPainter old) =>
+      old.total != total || old.stroke != stroke || old.empty != empty || !listEquals(old.colors, colors);
 }
 
 // ───────────────────────── Examen ─────────────────────────
