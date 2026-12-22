@@ -703,7 +703,7 @@ class AppController extends ChangeNotifier {
     store.addNote(courseId, text);
   }
 
-  /// Incrémenté par ⋯ → « + repère » : le panneau des repères affiché ouvre alors un champ vide.
+  /// Incrémenté par ⋯ → « Repère » : le panneau des repères affiché ouvre alors un champ vide.
   final ValueNotifier<int> newMarkerRequest = ValueNotifier<int>(0);
 
   /// Demande au panneau des repères d'ouvrir un nouveau repère en saisie.

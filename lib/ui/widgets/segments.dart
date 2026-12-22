@@ -21,6 +21,8 @@ class Segments<T> extends StatelessWidget {
     this.height = 44,
   });
 
+  static const _duration = Duration(milliseconds: 180);
+
   @override
   Widget build(BuildContext context) {
     final g = GaletColors.of(context);
@@ -40,27 +42,36 @@ class Segments<T> extends StatelessWidget {
         selected: on,
         enabled: onChanged != null,
         inMutuallyExclusiveGroup: true,
-        child: Material(
-          color: on ? g.accent : g.track,
-          borderRadius: radius,
-          child: InkWell(
-            borderRadius: radius,
-            onTap: enabled ? () => onChanged!(value) : null,
-            child: Container(
-              height: height,
-              padding: EdgeInsets.symmetric(horizontal: expand ? 8 : 14),
-              alignment: expand ? Alignment.center : null,
-              child: Center(
-                widthFactor: 1,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: on ? g.onAccent : g.ink.withValues(alpha: onChanged == null ? 0.5 : 1),
+        // Couleur, arrondis et texte changent ensemble. `Material` n'animerait que la forme (couleur
+        // immédiate), et l'encre de l'appui resterait par-dessus : pas d'encre, le segment répond déjà.
+        child: AnimatedContainer(
+          duration: _duration,
+          curve: Curves.easeOut,
+          height: height,
+          decoration: BoxDecoration(color: on ? g.accent : g.track, borderRadius: radius),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: radius,
+              splashFactory: NoSplash.splashFactory,
+              highlightColor: Colors.transparent,
+              onTap: enabled ? () => onChanged!(value) : null,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: expand ? 8 : 14),
+                child: Center(
+                  widthFactor: 1,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: AnimatedDefaultTextStyle(
+                      duration: _duration,
+                      curve: Curves.easeOut,
+                      style: TextStyle(
+                        fontFamily: kAppFont,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: on ? g.onAccent : g.ink.withValues(alpha: onChanged == null ? 0.5 : 1),
+                      ),
+                      child: Text(label, maxLines: 1),
                     ),
                   ),
                 ),

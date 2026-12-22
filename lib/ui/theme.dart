@@ -382,6 +382,17 @@ ThemeData _buildTheme(Brightness brightness, ColorScheme? wallpaper) {
       backgroundColor: g.raised,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kCardRadius)),
     ),
+    // Menus ⋯ : même fond et mêmes arrondis que les autres éléments posés sur une carte.
+    menuTheme: MenuThemeData(
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(g.raised),
+        shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(kInnerRadius))),
+      ),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: g.raised,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kInnerRadius)),
+    ),
     inputDecorationTheme: fields,
     dropdownMenuTheme: DropdownMenuThemeData(inputDecorationTheme: fields),
     listTileTheme: ListTileThemeData(

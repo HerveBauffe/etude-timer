@@ -93,14 +93,14 @@ void main() {
     });
   }
 
-  testWidgets('1280×920 : le menu ⋯ liste Arrêter, + repère, Temps, Historique ; Arrêter revient au repos', (t) async {
+  testWidgets('1280×920 : le menu ⋯ liste Arrêter, Repère, Temps, Historique ; Arrêter revient au repos', (t) async {
     final c = await _pump(t, const Size(1280, 920));
     c.startPomodoro();
     await t.pump();
     await t.tap(find.byTooltip("Plus d'actions"));
     await t.pumpAndSettle();
     expect(find.text('Arrêter'), findsOneWidget);
-    expect(find.widgetWithText(MenuItemButton, '+ repère'), findsOneWidget);
+    expect(find.widgetWithText(MenuItemButton, 'Repère'), findsOneWidget);
     expect(find.text('Temps'), findsOneWidget);
     expect(find.text('Historique'), findsOneWidget);
     expect(find.text("Terminer la session d'étude"), findsNothing);
@@ -413,11 +413,11 @@ void main() {
     await _end(t, c);
   });
 
-  testWidgets('⋯ → + repère ouvre un champ vide dans le panneau ; Entrée ajoute le repère', (t) async {
+  testWidgets('⋯ → Repère ouvre un champ vide dans le panneau ; Entrée ajoute le repère', (t) async {
     final c = await _pump(t, const Size(1280, 920));
     await t.tap(find.byTooltip("Plus d'actions"));
     await t.pumpAndSettle();
-    await t.tap(find.widgetWithText(MenuItemButton, '+ repère'));
+    await t.tap(find.widgetWithText(MenuItemButton, 'Repère'));
     await t.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
     await t.enterText(find.byType(TextField), 'chapitre 2');

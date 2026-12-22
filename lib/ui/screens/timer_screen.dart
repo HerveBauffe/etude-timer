@@ -417,7 +417,7 @@ class _Controls extends StatelessWidget {
   final AppController c;
   final Course? course;
 
-  /// Le panneau des repères est affiché : « + repère » y ouvre un champ, sinon une boîte de dialogue.
+  /// Le panneau des repères est affiché : ⋯ → « Repère » y ouvre un champ, sinon une boîte de dialogue.
   final bool markersVisible;
 
   /// Phase courante : couleur du bouton principal et du bloc en cours.
@@ -515,7 +515,6 @@ class _Controls extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             MenuAnchor(
-              style: MenuStyle(backgroundColor: WidgetStatePropertyAll(g.raised)),
               builder: (context, menu, _) => _SideButton(
                 icon: Icons.more_horiz_rounded,
                 tooltip: "Plus d'actions",
@@ -531,7 +530,7 @@ class _Controls extends StatelessWidget {
                 MenuItemButton(
                   leadingIcon: const Icon(Icons.bookmark_add_outlined, size: 18),
                   onPressed: courseId == null ? null : () => _newMarker(context, courseId),
-                  child: const Text('+ repère'),
+                  child: const Text('Repère'),
                 ),
                 MenuItemButton(
                   leadingIcon: const Icon(Icons.more_time, size: 18),

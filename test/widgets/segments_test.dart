@@ -42,4 +42,42 @@ void main() {
     await t.pumpWidget(host((_) {}, width: 110));
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('changement : fond, arrondis et texte avancent ensemble, sans encre', (t) async {
+    var selected = 1;
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.dark),
+      home: Center(
+        child: StatefulBuilder(
+          builder: (context, set) => Segments<int>(
+            items: const [(1, 'Semaine'), (2, 'Mois')],
+            selected: selected,
+            onChanged: (v) => set(() => selected = v),
+          ),
+        ),
+      ),
+    ));
+    (Color, double, Color) look() {
+      final box = t.widget<DecoratedBox>(
+          find.ancestor(of: find.text('Mois'), matching: find.byType(DecoratedBox)).first);
+      final d = box.decoration as BoxDecoration;
+      final text = t.widget<RichText>(find.descendant(of: find.text('Mois'), matching: find.byType(RichText)));
+      return (d.color!, (d.borderRadius! as BorderRadius).topLeft.x, text.text.style!.color!);
+    }
+
+    const g = GaletColors.dark;
+    final before = look();
+    expect(before, (g.track, 10.0, g.ink));
+    await t.tap(find.text('Mois'));
+    await t.pump();
+    expect(look(), before); // rien ne saute à la première image
+    await t.pump(const Duration(milliseconds: 60));
+    final mid = look();
+    expect(mid.$1, isNot(anyOf(g.track, g.accent)));
+    expect(mid.$2, inExclusiveRange(10, 22));
+    expect(mid.$3, isNot(anyOf(g.ink, g.onAccent)));
+    await t.pump(const Duration(milliseconds: 200));
+    expect(look(), (g.accent, 22.0, g.onAccent));
+    expect(t.binding.hasScheduledFrame, isFalse); // plus rien ne bouge ensuite
+  });
 }

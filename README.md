@@ -46,7 +46,7 @@ Android 12 and later. The interface is in French.
   can have several; its open markers are listed under the course title on the timer screen (3 lines,
   then "+N" to unfold the rest). Tap a marker to edit it in place (Enter or clicking elsewhere saves,
   Esc cancels, an empty text deletes it), tick ✓ when that part is finished, and add one with
-  "+ repère" (also in the ⋯ menu). During a Pomodoro break and on the Flow review the markers are
+  "+ repère" (or ⋯ → "Repère"). During a Pomodoro break and on the Flow review the markers are
   highlighted, with the first one ready to edit. Markers are not study time and never appear in the
   history.
 - **Manual time and history** (⋯ menu): **Temps** adds a duration on a date after the fact;
