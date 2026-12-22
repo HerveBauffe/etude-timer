@@ -1,3 +1,5 @@
+import 'package:etude_timer/ui/controller.dart';
+import 'package:etude_timer/core/flow.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers.dart';
@@ -90,6 +92,45 @@ void main() {
     await advance(100, times: 30);
     expect(c.tick.value, v);
 
+    c.dispose();
+  });
+
+  testWidgets('Flow avec objectif : alerte, un rafraîchissement par seconde, rien au repos', (t) async {
+    final clock = _PumpClock(t);
+    final d = Device.create(clock);
+    final c = buildTestController(d, engineClock: clock.call);
+    c.selectCourse(d.store.addCourse('Analyse', d.store.addUE('Mathématiques').id).id);
+    final messages = <String>[];
+    c.messages.listen(messages.add); // fermé par dispose()
+
+    c.setMode(TimerMode.flow);
+    c.setFlowGoal(const FlowGoal.duration(20));
+    c.startFlow();
+    final v0 = c.tick.value;
+    for (var i = 0; i < 105; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(c.tick.value, v0 + 10);
+    expect(messages, isEmpty);
+    for (var i = 0; i < 120; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(messages.where((m) => m.startsWith('Objectif atteint')), hasLength(1));
+    expect(c.flow.phase, FlowPhase.working); // le chrono continue
+
+    // Heure de fin choisie au repos : un rafraîchissement par minute, puis oubliée une fois passée.
+    c.stopFlow();
+    c.confirmFlowReview(withBreak: false);
+    final now = clock();
+    c.setFlowGoal(FlowGoal.until(now.add(const Duration(minutes: 2, seconds: 30))));
+    final idle = c.tick.value;
+    await t.pump(const Duration(seconds: 29));
+    expect(c.tick.value, idle);
+    await t.pump(const Duration(seconds: 2));
+    expect(c.tick.value, idle + 1);
+    await t.pump(const Duration(seconds: 60));
+    await t.pump(const Duration(seconds: 60));
+    expect(c.flow.goal, isNull);
     c.dispose();
   });
 }

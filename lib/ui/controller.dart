@@ -133,6 +133,7 @@ class AppController extends ChangeNotifier {
       settings: () => store.data.settings,
       onWorkLogged: _logWork,
       onBreakEnded: _onFlowBreakEnded,
+      onGoalReached: _onFlowGoalReached,
     );
     sync = SyncService(store, device, () => WebDavClient(device.webdav));
     if (sessionBackend != null && sessionStore != null) {
@@ -527,6 +528,19 @@ class AppController extends ChangeNotifier {
   /// cycle), ou null s'il n'y a rien à prévoir. Aucun ticker ne tourne au repos.
   @visibleForTesting
   Duration? get restRefreshDelay {
+    final a = _awayRefreshDelay, b = _goalRefreshDelay;
+    return a == null || (b != null && b < a) ? b : a;
+  }
+
+  /// Au repos avec une heure de fin choisie : le temps qui reste, affiché en minutes, change.
+  Duration? get _goalRefreshDelay {
+    final u = flow.goal?.until;
+    if (u == null || flow.phase == FlowPhase.working) return null;
+    final ms = u.difference(flow.now()).inMilliseconds;
+    return Duration(milliseconds: (ms <= 0 ? 0 : (ms - 1) % 60000 + 1) + 20);
+  }
+
+  Duration? get _awayRefreshDelay {
     final since = pomodoro.restSince;
     if (!pomodoro.isIdle || since == null) return null;
     final d = since.add(const Duration(seconds: PomodoroEngine.awayResetSeconds + 1)).difference(pomodoro.now());
@@ -541,6 +555,8 @@ class AppController extends ChangeNotifier {
     if (d == null || _disposed) return;
     _restTimer = Timer(d, () {
       _restTimer = null;
+      flow.dropExpiredGoal();
+      _scheduleRestRefresh();
       tick.value++;
       _notifySafe();
     });
@@ -549,7 +565,8 @@ class AppController extends ChangeNotifier {
   /// Un moteur avance : l'affichage change chaque seconde.
   bool get _needsTicker =>
       (pomodoro.isRunning && !pomodoro.paused) ||
-      (flow.phase == FlowPhase.working && !flow.paused) ||
+      // Même en pause, une heure de fin continue d'approcher.
+      (flow.phase == FlowPhase.working && (!flow.paused || flow.goal?.until != null)) ||
       flow.phase == FlowPhase.breakTime;
 
   /// Délai jusqu'au prochain changement de la seconde affichée. Le minuteur se recale ainsi sur
@@ -562,10 +579,11 @@ class AppController extends ChangeNotifier {
     }
 
     if (pomodoro.isRunning && !pomodoro.paused) ms = math.min(ms, untilNext(pomodoro.elapsedSeconds));
-    if (flow.phase == FlowPhase.working && !flow.paused) ms = math.min(ms, untilNext(flow.elapsedMs / 1000));
-    if (flow.phase == FlowPhase.breakTime) {
+    final goal = flow.phase == FlowPhase.working && flow.goal != null;
+    if (flow.phase == FlowPhase.working && !goal) ms = math.min(ms, untilNext(flow.elapsedMs / 1000));
+    if (goal || flow.phase == FlowPhase.breakTime) {
       // Le décompte affiché (arrondi supérieur) change quand le reste franchit un entier.
-      final r = flow.breakRemainingSeconds;
+      final r = goal ? flow.goalRemainingSeconds : flow.breakRemainingSeconds;
       final frac = ((r - r.floorToDouble()) * 1000).round();
       ms = math.min(ms, frac <= 0 ? 1000 : frac);
     }
@@ -637,6 +655,23 @@ class AppController extends ChangeNotifier {
     _notifySafe();
   }
 
+  /// Objectif de la séance Flow en cours ou de la prochaine ; null = sans objectif.
+  void setFlowGoal(FlowGoal? goal) {
+    flow.setGoal(goal);
+    _refreshTicker();
+    _notifySafe();
+  }
+
+  /// « Jusqu'à une heure » : prévient si l'heure choisie est déjà passée.
+  void setFlowGoalUntil(int hour, int minute) {
+    final t = FlowGoal.nextTime(flow.now(), hour, minute);
+    if (t == null) {
+      showMessage('Cette heure est déjà passée.');
+      return;
+    }
+    setFlowGoal(FlowGoal.until(t));
+  }
+
   void toggleFlowPause() {
     flow.togglePause();
     _refreshTicker();
@@ -676,6 +711,14 @@ class AppController extends ChangeNotifier {
       case PomoEvent.longBreakEnded:
         _alert('Pause longue terminée', label);
     }
+    _refreshTicker();
+    _notifySafe();
+  }
+
+  void _onFlowGoalReached(String? courseId) {
+    final label = courseLabel(courseId);
+    const body = 'tu peux arrêter ; le chrono continue en attendant.';
+    _alert('Objectif atteint', label.isEmpty ? 'T${body.substring(1)}' : '$label — $body');
     _refreshTicker();
     _notifySafe();
   }

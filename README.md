@@ -41,7 +41,11 @@ Android 12 and later. The interface is in French.
   survives a restart). The course can change during a break and at rest; it is locked only while a work
   block runs. Breaks are never recorded.
 - **Flow Zone**: a free stopwatch with Pause. On stop you get a review screen and an earned break (an
-  adjustable percentage of the time worked) that you can start or skip.
+  adjustable percentage of the time worked) that you can start or skip. An optional **goal**
+  (*Objectif*, left of the start button, or in the ⋯ menu during a session) is either a working time
+  (30 min to 2 h, pushed back by pauses) or an end time ("until 15:30", pauses don't change it). The
+  ring then counts down; once reached you get the same alert as in Pomodoro and the timer keeps running
+  until you stop. A goal lasts one session.
 - **Markers** (*repères*): one-line "where I left off" notes per course ("page 12"), synced. A course
   can have several; its open markers are listed under the course title on the timer screen (3 lines,
   then "+N" to unfold the rest). Tap a marker to edit it in place (Enter or clicking elsewhere saves,
@@ -98,8 +102,9 @@ The same code base builds for Android.
 - **Background timer**: with the screen off or the app in the background, the timer keeps running.
   - A **persistent notification** (foreground service) shows the time, drawn by Android itself (native
     chronometer) so it stays exact even when the app is frozen, with a **Pause / Resume** button.
-    Pomodoro work counts down (then up in overtime), a break counts down, Flow counts up.
-  - At the end of a work block or a break, an **exact alarm** fires a high-priority notification with a
+    Pomodoro work counts down (then up in overtime), a break counts down, Flow counts up (down
+    to its goal when it has one).
+  - At the end of a work block or a break, or at a Flow goal, an **exact alarm** fires a high-priority notification with a
     *full-screen intent*: it **wakes the screen** when it is off or locked, and shows as a heads-up
     banner (sound + vibration) when the screen is on.
   - The running session is saved in `session.json`. If the system kills the app or you swipe it away,

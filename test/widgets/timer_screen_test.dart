@@ -454,4 +454,57 @@ void main() {
     expect(t.takeException(), isNull);
     await _end(t, c);
   });
+
+  group('objectif Flow Zone', () {
+    TimerRing ring(WidgetTester t) => t.widget<TimerRing>(find.byType(TimerRing));
+
+    for (final size in const [Size(1280, 920), Size(320, 900)]) {
+      testWidgets('$size : bouton à gauche, durée choisie, puis ⋯ → Objectif pendant la séance', (t) async {
+        final c = await _pump(t, size, sidebarVisible: false);
+        c.setMode(TimerMode.flow);
+        await t.pump();
+        await t.tap(find.byTooltip('Objectif'));
+        await t.pumpAndSettle();
+        expect(find.text('Sans objectif'), findsNothing);
+        await t.tap(find.text('45 min'));
+        await t.pumpAndSettle();
+        expect(ring(t).digits, '45:00');
+        expect(ring(t).label, 'Objectif 45 min');
+
+        c.startFlow();
+        await t.pump();
+        expect(ring(t).label, 'Objectif 45 min');
+        expect(find.byTooltip('Objectif'), findsNothing); // la place revient à « Arrêter »
+        expect(find.byTooltip('Arrêter'), findsOneWidget);
+        await t.tap(find.byTooltip("Plus d'actions"));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Objectif'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Sans objectif'));
+        await t.pumpAndSettle();
+        expect(c.flow.goal, isNull);
+        expect(ring(t).label, 'Flow Zone');
+        expect(t.takeException(), isNull);
+        await _end(t, c);
+      });
+    }
+
+    testWidgets('jusqu\'à une heure : le sélecteur s\'ouvre et l\'heure est reprise', (t) async {
+      final c = await _pump(t, const Size(1280, 920));
+      c.setMode(TimerMode.flow);
+      await t.pump();
+      await t.tap(find.byTooltip('Objectif'));
+      await t.pumpAndSettle();
+      await t.tap(find.text("Jusqu'à une heure…"));
+      await t.pumpAndSettle();
+      expect(find.text("Travailler jusqu'à"), findsOneWidget);
+      await t.tap(find.text('OK')); // proposé : dans une heure
+      await t.pumpAndSettle();
+      final u = c.flow.goal!.until!;
+      expect(ring(t).label, "Jusqu'à ${_hhmm(u)}");
+      expect(u.difference(DateTime.now()).inMinutes, inInclusiveRange(58, 60));
+      expect(t.takeException(), isNull);
+      await _end(t, c);
+    });
+  });
 }
