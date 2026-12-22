@@ -73,16 +73,31 @@ class TimerScreen extends StatelessWidget {
     final f = c.flow;
     switch (f.phase) {
       case FlowPhase.working:
+        final start = f.startedAt == null ? null : _hhmm(f.startedAt!);
+        final paused = f.paused ? ' · en pause' : '';
+        final goal = f.goal;
+        if (goal != null) {
+          final rem = f.goalRemainingSeconds;
+          if (rem <= 0) {
+            return _RingView('+${formatHMS((-rem).floor())}', 'Objectif atteint, le temps continue$paused', 1,
+                RingPhase.overtime, start: start);
+          }
+          return _RingView(formatHMS(rem.ceil()), '${goal.label}$paused', f.goalProgress, RingPhase.flow,
+              start: start, end: _hhmm(f.now().add(Duration(seconds: rem.ceil()))));
+        }
         final e = f.elapsedSeconds;
         // Un tour d'anneau par heure : minutes écoulées dans l'heure en cours.
-        return _RingView(formatHMS(e), 'Flow Zone${f.paused ? ' · en pause' : ''}', (e % 3600) / 3600, RingPhase.flow,
-            start: f.startedAt == null ? null : _hhmm(f.startedAt!));
+        return _RingView(formatHMS(e), 'Flow Zone$paused', (e % 3600) / 3600, RingPhase.flow, start: start);
       case FlowPhase.breakTime:
         final rem = f.breakRemainingSeconds;
         return _RingView(formatHMS(rem.ceil()), 'Pause méritée',
             f.breakTotalSeconds == 0 ? 0 : 1 - rem / f.breakTotalSeconds, RingPhase.pause);
       case FlowPhase.idle || FlowPhase.review:
-        return const _RingView('00:00', 'Flow Zone', 0, RingPhase.flow);
+        final goal = f.goal;
+        final rem = f.goalRemainingSeconds;
+        if (goal == null || rem <= 0) return const _RingView('00:00', 'Flow Zone', 0, RingPhase.flow);
+        // Au repos, le temps jusqu'à une heure de fin s'affiche à la minute.
+        return _RingView(formatHMS((rem / 60).ceil() * 60), goal.label, 0, RingPhase.flow);
     }
   }
 
@@ -448,6 +463,41 @@ class _Controls extends StatelessWidget {
     if (r != null) c.store.addManualTime(courseId: courseId, seconds: r.minutes * 60, date: r.date);
   }
 
+  Future<void> _goalUntil(BuildContext context) async {
+    final from = c.flow.goal?.until ?? c.flow.now().add(const Duration(hours: 1));
+    final t = await showTimePicker(
+      context: context,
+      helpText: "Travailler jusqu'à",
+      initialTime: TimeOfDay.fromDateTime(from),
+      builder: (ctx, child) =>
+          MediaQuery(data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: true), child: child!),
+    );
+    if (t != null) c.setFlowGoalUntil(t.hour, t.minute);
+  }
+
+  /// Choix de l'objectif Flow : bouton de gauche au repos, ⋯ → « Objectif » pendant une séance.
+  List<Widget> _goalItems(BuildContext context) {
+    final f = c.flow;
+    final goal = f.goal;
+    Widget item(String label, bool on, VoidCallback? onPressed) => MenuItemButton(
+          leadingIcon: Icon(Icons.check_rounded, size: 18, color: on ? null : Colors.transparent),
+          onPressed: onPressed,
+          child: Text(label),
+        );
+    return [
+      for (final m in const [30, 45, 60, 90, 120])
+        item(
+          formatMinutesLabel(m * 60),
+          goal?.seconds == m * 60,
+          // Durée déjà dépassée par la séance en cours : sans effet utile.
+          f.elapsedSeconds >= m * 60 ? null : () => c.setFlowGoal(FlowGoal.duration(m * 60)),
+        ),
+      item(goal?.until == null ? "Jusqu'à une heure…" : '${goal!.label}…', goal?.until != null,
+          () => _goalUntil(context)),
+      if (goal != null) item('Sans objectif', false, () => c.setFlowGoal(null)),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final g = GaletColors.of(context);
@@ -459,7 +509,7 @@ class _Controls extends StatelessWidget {
     final courseId = course?.id;
 
     // Bouton secondaire (gauche) : (icône, info-bulle, action) ; principal : avec un libellé court.
-    // null : emplacement vide (Flow Zone hors travail).
+    // null : bouton « Objectif » (Flow Zone hors travail).
     final (IconData, String, VoidCallback?)? side;
     final (IconData, String, String, VoidCallback?) main;
     if (c.mode == TimerMode.pomodoro) {
@@ -505,7 +555,15 @@ class _Controls extends StatelessWidget {
           decoration: BoxDecoration(color: g.panel, borderRadius: BorderRadius.circular(36)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             if (side == null)
-              const SizedBox.square(dimension: 56)
+              MenuAnchor(
+                builder: (context, menu, _) => _SideButton(
+                  icon: f.goal == null ? Icons.outlined_flag_rounded : Icons.flag_rounded,
+                  tooltip: 'Objectif',
+                  selected: f.goal != null,
+                  onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+                ),
+                menuChildren: _goalItems(context),
+              )
             else
               _SideButton(icon: side.$1, tooltip: side.$2, onPressed: side.$3),
             const SizedBox(width: 6),
@@ -526,6 +584,12 @@ class _Controls extends StatelessWidget {
                     leadingIcon: const Icon(Icons.stop_circle_outlined, size: 18),
                     onPressed: c.stopPomodoro,
                     child: const Text('Arrêter'),
+                  ),
+                if (c.mode == TimerMode.flow && f.phase == FlowPhase.working)
+                  SubmenuButton(
+                    leadingIcon: const Icon(Icons.outlined_flag_rounded, size: 18),
+                    menuChildren: _goalItems(context),
+                    child: const Text('Objectif'),
                   ),
                 MenuItemButton(
                   leadingIcon: const Icon(Icons.bookmark_add_outlined, size: 18),
@@ -601,7 +665,10 @@ class _SideButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
-  const _SideButton({required this.icon, required this.tooltip, required this.onPressed});
+
+  /// Un choix est actif (objectif Flow) : fond plein.
+  final bool selected;
+  const _SideButton({required this.icon, required this.tooltip, required this.onPressed, this.selected = false});
 
   @override
   Widget build(BuildContext context) {
@@ -615,6 +682,7 @@ class _SideButton extends StatelessWidget {
       style: IconButton.styleFrom(
         fixedSize: const Size.square(56),
         minimumSize: const Size.square(56),
+        backgroundColor: selected ? g.selected : null,
         foregroundColor: g.ink,
         disabledForegroundColor: g.ink.withValues(alpha: 0.4),
         side: BorderSide(color: g.outline, width: 1.5),

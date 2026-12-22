@@ -134,7 +134,7 @@ class SessionPlan {
   final String alarmTitle;
   final String alarmBody;
 
-  /// Barre de la barre du haut (GNOME) ; null = pas de barre (Flow au travail, inactif).
+  /// Barre de la barre du haut (GNOME) ; null = pas de barre (Flow sans objectif, inactif).
   final PanelBar? bar;
 
   const SessionPlan({
@@ -258,6 +258,22 @@ SessionPlan planSession(SessionSnapshot s, DateTime now) {
   // Flow Zone
   final f = _flow(s, now);
   if (f.phase == FlowPhase.working) {
+    final seg = _ms(s.flow['segmentStart']) ?? nowMs;
+    final beforeMs = (s.flow['elapsedBeforeMs'] as num?)?.toInt() ?? 0;
+    final goal = f.goal;
+    final reached = goal != null && f.goalRemainingSeconds <= 0;
+    // Instant de l'objectif ; inconnu pour une durée tant que la séance est en pause.
+    final targetMs = goal?.until?.millisecondsSinceEpoch ??
+        (goal == null || f.paused ? null : seg - beforeMs + goal.seconds! * 1000);
+    final bar = goal == null
+        ? null
+        : targetMs == null
+            ? PanelBar(kind: 'work', frozen: f.goalProgress)
+            : PanelBar(kind: 'work', startMs: targetMs - f.goalTotalSeconds * 1000, endMs: targetMs);
+    final alarmAt = reached ? null : targetMs;
+    final alarmBody = label.isEmpty
+        ? 'Tu peux arrêter ; le chrono continue en attendant.'
+        : '$label — tu peux arrêter ; le chrono continue en attendant.';
     if (f.paused) {
       return SessionPlan(
         active: true,
@@ -265,10 +281,27 @@ SessionPlan planSession(SessionSnapshot s, DateTime now) {
         body: 'Flow Zone · ${formatHMS(f.elapsedSeconds)} travaillées',
         paused: true,
         canToggle: true,
+        alarmAtMs: alarmAt,
+        alarmTitle: alarmAt == null ? '' : 'Objectif atteint',
+        alarmBody: alarmAt == null ? '' : alarmBody,
+        bar: bar,
       );
     }
-    final seg = _ms(s.flow['segmentStart']) ?? nowMs;
-    final beforeMs = (s.flow['elapsedBeforeMs'] as num?)?.toInt() ?? 0;
+    if (targetMs != null) {
+      return SessionPlan(
+        active: true,
+        title: withLabel('Flow Zone'),
+        body: reached ? 'Objectif atteint · le chrono continue' : goal!.label,
+        ticking: true,
+        chronoMs: targetMs,
+        countDown: !reached,
+        canToggle: true,
+        alarmAtMs: alarmAt,
+        alarmTitle: alarmAt == null ? '' : 'Objectif atteint',
+        alarmBody: alarmAt == null ? '' : alarmBody,
+        bar: bar,
+      );
+    }
     return SessionPlan(
       active: true,
       title: withLabel('Flow Zone'),
