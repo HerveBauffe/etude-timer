@@ -138,7 +138,7 @@ const double kCardsMaxHeight = 166;
 /// Hauteur de la rangée de cartes sur téléphone (cartes de 104 + marge de 12).
 const double kCompactCardsHeight = 116;
 
-/// Largeur de la colonne du minuteur (en-tête, repères, disque, commandes).
+/// Largeur de la colonne du minuteur (en-tête, repères, anneau, commandes).
 const double kTimerColumnWidth = 760;
 
 /// Largeur maximale de la rangée des cartes sous le minuteur.

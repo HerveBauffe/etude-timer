@@ -19,9 +19,9 @@ import '../widgets/motivation_cards.dart';
 import '../widgets/segments.dart';
 import '../widgets/timer_ring.dart';
 
-/// Écran du minuteur « Galet » : en-tête, repères du cours, disque, points du cycle, commandes et
+/// Écran du minuteur : en-tête, repères du cours, anneau, barres du cycle, commandes et
 /// cartes. Les éléments disparaissent dans l'ordre de [timerLayoutFor] quand la place manque ;
-/// en dessous de 440 dp de haut, seul le disque reste et le toucher met en pause / reprend.
+/// en dessous de 440 dp de haut, seul l'anneau reste et le toucher met en pause / reprend.
 class TimerScreen extends StatelessWidget {
   final AppController c;
 
@@ -33,7 +33,7 @@ class TimerScreen extends StatelessWidget {
   final bool topBarPicker;
   const TimerScreen({super.key, required this.c, this.sidebarVisible = true, this.topBarPicker = false});
 
-  // Début de la phase affiché sur la planète : maintenant − temps écoulé, comme pour la séance
+  // Début de la phase affiché sous l'anneau : maintenant − temps écoulé, comme pour la séance
   // enregistrée à la fin du bloc. Après une pause, il est donc décalé d'autant (le moteur ne
   // garde pas l'heure de début réelle de la phase).
   String _pomodoroStart(PomodoroEngine p) =>
@@ -86,7 +86,7 @@ class TimerScreen extends StatelessWidget {
     }
   }
 
-  /// Action du toucher sur le disque quand les commandes sont masquées : pause / reprise, ou
+  /// Action du toucher sur l'anneau quand les commandes sont masquées : pause / reprise, ou
   /// démarrage au repos.
   VoidCallback? _ringTap() {
     final hasCourse = c.selectedCourseId != null;
@@ -122,7 +122,7 @@ class TimerScreen extends StatelessWidget {
       valueListenable: c.tick,
       builder: (context, _, __) {
         final v = _view();
-        // En pause (y compris en dépassement), rien ne tourne : pas de braise sur le disque.
+        // En pause (y compris en dépassement), rien ne tourne : pas de braise sur l'anneau.
         final paused = c.mode == TimerMode.pomodoro
             ? c.pomodoro.isRunning && c.pomodoro.paused
             : c.flow.phase == FlowPhase.working && c.flow.paused;
@@ -192,7 +192,7 @@ class TimerScreen extends StatelessWidget {
                 ),
               );
           if (!layout.chrome) return sized(Center(child: ring));
-          // En-tête, repères, disque et commandes dans la colonne du minuteur ; les cartes peuvent
+          // En-tête, repères, anneau et commandes dans la colonne du minuteur ; les cartes peuvent
           // déborder de chaque côté quand la fenêtre est large ([cardsWidthFor]).
           final column = math.min(box.maxWidth, kTimerColumnWidth);
           return sized(Align(
@@ -252,7 +252,7 @@ class TimerScreen extends StatelessWidget {
   }
 }
 
-/// Contenu du disque pour l'état courant des moteurs.
+/// Contenu de l'anneau pour l'état courant des moteurs.
 class _RingView {
   final String digits;
   final String label;
