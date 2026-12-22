@@ -12,6 +12,7 @@ import 'core/session.dart';
 import 'platform/alerts.dart';
 import 'platform/panel_linux.dart';
 import 'platform/session_android.dart';
+import 'platform/wallpaper_colors.dart';
 import 'platform/window_service.dart';
 import 'ui/app.dart';
 import 'ui/controller.dart';
@@ -93,6 +94,9 @@ Future<void> main() async {
   ref = controller;
   controller.restoreSession();
 
-  runApp(EtudeTimerApp(controller: controller));
+  // Couleurs du fond d'écran (Android) lues avant la première image, pour ne pas changer sous les yeux.
+  final wallpaper = WallpaperColors();
+  await wallpaper.load();
+  runApp(EtudeTimerApp(controller: controller, wallpaper: wallpaper));
   controller.start();
 }

@@ -146,7 +146,7 @@ class TimerDisc extends StatelessWidget {
                   height: 300 * s,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: g.disc,
+                    color: g.raised,
                     boxShadow: [
                       BoxShadow(
                           color: Colors.black.withValues(alpha: 0.45),
@@ -187,7 +187,7 @@ class TimerDisc extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              fontSize: 15 * s, color: g.discLabel)),
+                              fontSize: 15 * s, color: g.muted)),
                     ),
                   ],
                 ),

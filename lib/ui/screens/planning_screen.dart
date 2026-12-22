@@ -331,8 +331,8 @@ class _PlanningScreenState extends State<PlanningScreen> {
     final scheme = Theme.of(context).colorScheme;
     final exam = p.isExam;
     // Les examens sont l'accent pétale (la braise est réservée au minuteur en marche).
-    final bg = exam ? scheme.secondary : (p.done ? scheme.surfaceContainerHighest : scheme.secondaryContainer);
-    final fg = exam ? scheme.onSecondary : (p.done ? scheme.onSurfaceVariant : scheme.onSecondaryContainer);
+    final bg = exam ? GaletColors.of(context).petale : (p.done ? scheme.surfaceContainerHighest : scheme.secondaryContainer);
+    final fg = exam ? GaletColors.of(context).onPetale : (p.done ? scheme.onSurfaceVariant : scheme.onSecondaryContainer);
     // Temps étudié : sur une petite ligne sous le titre (« 3 h 10 / 6 h »), sinon le titre serait coupé.
     final studied = !exam && seconds != null && seconds > 0;
     final label = exam
@@ -430,7 +430,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
     final card = SizedBox(
       width: fill ? double.infinity : 300,
       child: Material(
-        color: exam ? scheme.secondary : scheme.secondaryContainer,
+        color: exam ? GaletColors.of(context).petale : scheme.secondaryContainer,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: _outline(p)),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
@@ -440,7 +440,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
             child: Row(children: [
-              Icon(exam ? Icons.assignment_outlined : Icons.edit_note, size: 20, color: exam ? scheme.onSecondary : scheme.onSecondaryContainer),
+              Icon(exam ? Icons.assignment_outlined : Icons.edit_note, size: 20, color: exam ? GaletColors.of(context).onPetale : scheme.onSecondaryContainer),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -449,7 +449,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: text.titleSmall?.copyWith(
-                      color: exam ? scheme.onSecondary : scheme.onSecondaryContainer,
+                      color: exam ? GaletColors.of(context).onPetale : scheme.onSecondaryContainer,
                       decoration: p.done ? TextDecoration.lineThrough : null,
                     ),
                   ),
@@ -461,7 +461,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
                         subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall?.copyWith(color: exam ? scheme.onSecondary : scheme.onSecondaryContainer),
+                        style: text.bodySmall?.copyWith(color: exam ? GaletColors.of(context).onPetale : scheme.onSecondaryContainer),
                       ),
                     ),
                   ]),
@@ -474,7 +474,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
                         child: LinearProgressIndicator(
                           value: (seconds / (est * 60)).clamp(0.0, 1.0),
                           minHeight: 4,
-                          color: courseColor(p.courseId),
+                          color: GaletColors.of(context).courseFill(p.courseId),
                           backgroundColor: GaletColors.of(context).track,
                         ),
                       ),
@@ -592,7 +592,6 @@ class _PlanningScreenState extends State<PlanningScreen> {
                       Text(
                         formatMinutesLabel(total),
                         style: TextStyle(
-                          fontFamily: kTitleFont,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: g.ink,
@@ -787,7 +786,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
               child: SizedBox(
                 height: 8,
                 child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  if (hasExam) _dot(scheme.secondary, big: true),
+                  if (hasExam) _dot(GaletColors.of(context).petale, big: true),
                   for (var i = 0; i < revisions.clamp(0, 3); i++) _dot(scheme.onSurfaceVariant),
                 ]),
               ),

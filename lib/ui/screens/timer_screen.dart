@@ -324,7 +324,6 @@ class _Header extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontFamily: kTitleFont,
                   fontSize: compact ? 28 : 40,
                   height: 1.1,
                   fontWeight: FontWeight.w600,
@@ -575,7 +574,7 @@ class _RoundButton extends StatelessWidget {
     final g = GaletColors.of(context);
     final bg = primary ? g.braise : g.raised;
     // Encre du disque sur la braise, explicite : la couleur primaire du thème n'est pas la braise.
-    final fg = primary ? g.discInk : g.ink;
+    final fg = primary ? g.onBraise : g.ink;
     final glow = primary && onPressed != null;
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -663,7 +662,7 @@ class _FlowReview extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text('Séance terminée',
-                    style: TextStyle(fontFamily: kTitleFont, fontSize: 22, fontWeight: FontWeight.w600, color: g.ink)),
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: g.ink)),
                 const SizedBox(height: 12),
                 Text(formatHMS(secs), style: timerDigitsStyle(context, size: 56).copyWith(color: g.ink)),
                 const SizedBox(height: 4),

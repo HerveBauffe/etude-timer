@@ -296,7 +296,7 @@ void main() {
     final b = t.widget<IconButton>(find.ancestor(
         of: find.byTooltip('Démarrer le bloc 1/4 (25 min)'), matching: find.byType(IconButton)));
     expect(b.style!.backgroundColor!.resolve({}), GaletColors.dark.braise);
-    expect(b.style!.foregroundColor!.resolve({}), GaletColors.dark.discInk);
+    expect(b.style!.foregroundColor!.resolve({}), GaletColors.dark.onBraise);
     await _end(t, c);
   });
 

@@ -9,16 +9,16 @@ void main() {
     final t = buildTheme(Brightness.dark);
     expect(t.extension<GaletColors>(), GaletColors.dark);
     expect(t.scaffoldBackgroundColor, const Color(0xFF14161D));
-    expect(t.textTheme.bodyMedium!.fontFamily, kBodyFont);
-    expect(t.textTheme.headlineSmall!.fontFamily, kTitleFont);
+    expect(t.textTheme.bodyMedium!.fontFamily, kAppFont);
+    expect(t.textTheme.headlineSmall!.fontFamily, kAppFont);
   });
 
   test('thème clair Galet', () {
     final t = buildTheme(Brightness.light);
     expect(t.extension<GaletColors>(), GaletColors.light);
     expect(t.scaffoldBackgroundColor, const Color(0xFFE4E2EA));
-    expect(t.textTheme.bodyMedium!.fontFamily, kBodyFont);
-    expect(t.textTheme.headlineSmall!.fontFamily, kTitleFont);
+    expect(t.textTheme.bodyMedium!.fontFamily, kAppFont);
+    expect(t.textTheme.headlineSmall!.fontFamily, kAppFont);
   });
 
   test('lerp à 0 rend la couleur de départ', () {
@@ -49,20 +49,81 @@ void main() {
     expect(dot.constraints, const BoxConstraints.tightFor(width: 12, height: 12));
   });
 
-  // Disque crème : moins lumineux que le blanc, teinte chaude, texte toujours lisible.
-  test('disque crème, lisible', () {
-    double ratio(Color a, Color b) {
-      final l1 = a.computeLuminance(), l2 = b.computeLuminance();
-      return (math.max(l1, l2) + 0.05) / (math.min(l1, l2) + 0.05);
-    }
+  double ratio(Color a, Color b) {
+    final l1 = a.computeLuminance(), l2 = b.computeLuminance();
+    return (math.max(l1, l2) + 0.05) / (math.min(l1, l2) + 0.05);
+  }
 
-    for (final g in [GaletColors.dark, GaletColors.light]) {
-      expect(g.disc, isNot(const Color(0xFFFFFFFF)));
-      expect(g.disc.r, greaterThan(g.disc.b)); // chaud
-      expect(ratio(g.disc, g.discInk), greaterThanOrEqualTo(7));
-      expect(ratio(g.disc, g.discLabel), greaterThanOrEqualTo(4.5));
+  // Deux fonds d'écran d'essai : les couleurs d'Android viennent d'un ColorScheme.
+  final wallpapers = {
+    for (final seed in [const Color(0xFF4A6FA5), const Color(0xFF63A002)])
+      for (final b in Brightness.values) '$seed $b': ColorScheme.fromSeed(seedColor: seed, brightness: b),
+  };
+
+  test('fond d\'écran : chaque jeton suit son rôle Material', () {
+    for (final s in wallpapers.values) {
+      final g = GaletColors.fromScheme(s);
+      expect(g.ground, s.surface);
+      expect(g.panel, s.surfaceContainer);
+      expect(g.raised, s.surfaceContainerHigh);
+      expect(g.track, s.surfaceContainerHighest);
+      expect(g.ink, s.onSurface);
+      expect(g.muted, s.onSurfaceVariant);
+      expect(g.braise, s.primary);
+      expect(g.petale, s.tertiary);
+      expect(g.overtime, s.tertiary);
+      expect(g.accent, s.primary);
+      expect(g.highlight, s.primaryContainer);
+      expect(g.chart, s.primary);
     }
-    expect(GaletColors.dark.disc.computeLuminance(), lessThan(0.8));
+  });
+
+  test('thème du fond d\'écran : jetons et ColorScheme du système', () {
+    final s = wallpapers.values.first;
+    final t = buildTheme(s.brightness, wallpaper: s);
+    expect(t.extension<GaletColors>(), GaletColors.fromScheme(s));
+    expect(t.colorScheme.primary, s.primary);
+    expect(t.scaffoldBackgroundColor, s.surface);
+    // Sans fond d'écran, retour aux couleurs Galet.
+    expect(buildTheme(s.brightness).extension<GaletColors>(),
+        s.brightness == Brightness.dark ? GaletColors.dark : GaletColors.light);
+  });
+
+  test('textes lisibles (4,5:1) dans tous les thèmes', () {
+    final all = {
+      'sombre': GaletColors.dark,
+      'clair': GaletColors.light,
+      for (final e in wallpapers.entries) e.key: GaletColors.fromScheme(e.value),
+    };
+    for (final MapEntry(key: name, value: g) in all.entries) {
+      for (final (what, fg, bg) in [
+        ('ink/ground', g.ink, g.ground),
+        ('ink/panel', g.ink, g.panel),
+        ('ink/raised', g.ink, g.raised),
+        ('ink/selected', g.ink, g.selected),
+        ('muted/ground', g.muted, g.ground),
+        ('muted/panel', g.muted, g.panel),
+        ('muted/raised', g.muted, g.raised),
+        ('onBraise', g.onBraise, g.braise),
+        ('onPetale', g.onPetale, g.petale),
+        ('onOvertime', g.onOvertime, g.overtime),
+        ('onAccent', g.onAccent, g.accent),
+        ('onHighlight', g.onHighlight, g.highlight),
+      ]) {
+        expect(ratio(fg, bg), greaterThanOrEqualTo(4.5), reason: '$name $what');
+      }
+    }
+  });
+
+  test('courseFill : barres visibles (3:1) en clair, teinte d\'origine en sombre', () {
+    final ids = [for (var i = 0; i < 60; i++) 'cours-$i'];
+    for (final id in ids) {
+      expect(GaletColors.dark.courseFill(id), courseColor(id));
+      for (final g in [GaletColors.light, GaletColors.fromScheme(wallpapers.values.first)]) {
+        final light = g.ground.computeLuminance() > 0.5;
+        if (light) expect(ratio(g.courseFill(id), g.track), greaterThanOrEqualTo(3));
+      }
+    }
   });
 
   test('dayTint : niveau 0 = panel, niveaux distincts', () {

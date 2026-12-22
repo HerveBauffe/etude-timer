@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/models.dart';
 import '../core/motivation.dart';
 import '../core/quadri.dart';
+import '../platform/wallpaper_colors.dart';
 import 'controller.dart';
 import 'fr_localizations.dart';
 import 'layout.dart';
@@ -18,19 +19,22 @@ import 'theme.dart';
 
 class EtudeTimerApp extends StatelessWidget {
   final AppController controller;
-  const EtudeTimerApp({super.key, required this.controller});
+
+  /// Couleurs du fond d'écran (Android) ; sans elles, couleurs Galet.
+  final WallpaperColors? wallpaper;
+  const EtudeTimerApp({super.key, required this.controller, this.wallpaper});
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: controller,
+      listenable: Listenable.merge([controller, wallpaper]),
       builder: (context, _) {
         final s = controller.store.data.settings;
         return MaterialApp(
           title: 'Étude Timer',
           debugShowCheckedModeBanner: false,
-          theme: buildTheme(Brightness.light),
-          darkTheme: buildTheme(Brightness.dark),
+          theme: buildTheme(Brightness.light, wallpaper: wallpaper?.value?.light),
+          darkTheme: buildTheme(Brightness.dark, wallpaper: wallpaper?.value?.dark),
           themeMode: themeModeFrom(s.themeMode),
           locale: const Locale('fr'),
           supportedLocales: const [Locale('fr')],
@@ -45,7 +49,7 @@ class EtudeTimerApp extends StatelessWidget {
             controller.window.setTitleBarColors(g.ground, g.ink);
             return child!;
           },
-          home: Shell(controller: controller),
+          home: Shell(controller: controller, onResumed: wallpaper?.load),
         );
       },
     );
@@ -55,7 +59,10 @@ class EtudeTimerApp extends StatelessWidget {
 /// Coque de l'application : rail de navigation à gauche, contenu à droite.
 class Shell extends StatefulWidget {
   final AppController controller;
-  const Shell({super.key, required this.controller});
+
+  /// Retour au premier plan (mobile) : relit les couleurs du fond d'écran.
+  final VoidCallback? onResumed;
+  const Shell({super.key, required this.controller, this.onResumed});
 
   @override
   State<Shell> createState() => _ShellState();
@@ -97,7 +104,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (!isMobilePlatform) return; // sur bureau, perdre le focus ne veut pas dire « en arrière-plan »
-    if (state == AppLifecycleState.resumed) c.onResumed();
+    if (state == AppLifecycleState.resumed) {
+      c.onResumed();
+      widget.onResumed?.call();
+    }
     if (state == AppLifecycleState.paused) c.onBackgrounded();
   }
 
@@ -286,7 +296,7 @@ class _PhoneTopBar extends StatelessWidget {
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: kTitleFont, fontSize: 22, fontWeight: FontWeight.w600, color: g.ink),
+                        style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: g.ink),
                       ),
               ),
               const SizedBox(width: 8),
@@ -334,7 +344,6 @@ class _CoursePill extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: kTitleFont,
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                     color: course == null ? g.muted : g.ink,

@@ -22,6 +22,9 @@ dependencies:
   timezone: ^0.11.0
   rrule: ^0.2.18
   package_info_plus: ^10.2.2
+  # Couleurs du fond d'écran (Android). Rester en 1.x : la 2.x dépend de `material_ui`, dont les
+  # types ne sont pas ceux de flutter/material.dart.
+  dynamic_color: ^1.9.0
 
 dev_dependencies:
   flutter_test:
@@ -30,12 +33,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   fonts:
-    - family: Fraunces
+    - family: Onest
       fonts:
-        - asset: assets/fonts/Fraunces.ttf
-    - family: Bricolage Grotesque
-      fonts:
-        - asset: assets/fonts/BricolageGrotesque.ttf
-    - family: Atkinson Hyperlegible Next
-      fonts:
-        - asset: assets/fonts/AtkinsonHyperlegibleNext.ttf
+        - asset: assets/fonts/Onest.ttf

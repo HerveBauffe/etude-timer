@@ -152,7 +152,6 @@ class _StatsScreenState extends State<StatsScreen> {
                             const SizedBox(height: 6),
                             Text(formatMinutesLabel(secs),
                                 style: TextStyle(
-                                  fontFamily: kTitleFont,
                                   fontSize: 30,
                                   fontWeight: FontWeight.w500,
                                   color: g.ink,
@@ -314,7 +313,7 @@ class _StatsScreenState extends State<StatsScreen> {
                   alignment: Alignment.centerLeft,
                   child: FractionallySizedBox(
                     widthFactor: maxSecs == 0 ? 0 : (r.seconds / maxSecs).clamp(0.0, 1.0),
-                    child: ColoredBox(color: courseColor(r.course.id), child: const SizedBox(height: 6)),
+                    child: ColoredBox(color: g.courseFill(r.course.id), child: const SizedBox(height: 6)),
                   ),
                 ),
               ),

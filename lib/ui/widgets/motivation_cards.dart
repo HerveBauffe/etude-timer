@@ -101,7 +101,7 @@ class _Card extends StatelessWidget {
 }
 
 TextStyle _headline(GaletColors g) =>
-    TextStyle(fontFamily: kTitleFont, fontSize: 20, fontWeight: FontWeight.w600, color: g.ink, height: 1.15);
+    TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: g.ink, height: 1.15);
 
 TextStyle _line(GaletColors g) => TextStyle(fontSize: 13, color: g.muted, height: 1.3);
 
@@ -110,7 +110,7 @@ const _tab = [FontFeature.tabularFigures()];
 /// Le grand nombre d'une carte (blocs du jour, jours avant l'examen) : même police que le minuteur,
 /// pour que les cartes parlent la langue du disque.
 TextStyle _number(GaletColors g, double size) => TextStyle(
-    fontFamily: kDigitsFont, fontSize: size, fontWeight: FontWeight.w600, color: g.ink, height: 1.0, fontFeatures: _tab);
+    fontSize: size, fontWeight: FontWeight.w600, color: g.ink, height: 1.0, fontFeatures: _tab);
 
 Widget _bar(GaletColors g, double ratio, Color color) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -215,7 +215,7 @@ class _TodayCard extends StatelessWidget {
           padding: const EdgeInsets.only(top: 2, left: 18),
           child: Text(course, style: _line(g), maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
-      if (est != null) _bar(g, fill.seconds / (est * 60), courseColor(p.courseId)) else const SizedBox(height: 6),
+      if (est != null) _bar(g, fill.seconds / (est * 60), g.courseFill(p.courseId)) else const SizedBox(height: 6),
       Row(children: [
         Expanded(
           child: Text(est != null ? '$done sur ${estimateLabel(est)}' : '$done faites',
@@ -404,7 +404,7 @@ class _DayRing extends StatelessWidget {
             return CustomPaint(
               key: const ValueKey('day-ring'),
               painter: _DayRingPainter(
-                colors: [for (final id in p.courseIds) courseColor(id)],
+                colors: [for (final id in p.courseIds) g.courseFill(id)],
                 total: p.total,
                 stroke: stroke,
                 empty: g.selected,
@@ -532,7 +532,7 @@ class _ExamCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(child: Text(name, style: _line(g), maxLines: 1, overflow: TextOverflow.ellipsis)),
               ]),
-              if (planned > 0) _bar(g, e.studiedSeconds / (planned * 60), courseColor(e.exam.courseId)),
+              if (planned > 0) _bar(g, e.studiedSeconds / (planned * 60), g.courseFill(e.exam.courseId)),
               Text(
                 planned > 0 ? '$studied / ${formatMinutesLabel(planned * 60)}' : '$studied révisées',
                 style: TextStyle(fontSize: 12, color: g.muted, fontFeatures: _tab),
