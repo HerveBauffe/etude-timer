@@ -106,8 +106,8 @@ class TimerRing extends StatelessWidget {
 const double kRingDesignSize = 300;
 
 /// Chiffres du minuteur. Les chiffres d'Onest n'ont pas tous la même largeur (et leur variante à
-/// largeur fixe isole les 1) : le dernier « : » reste donc à la place qu'il aurait avec des zéros,
-/// pour que l'affichage ne tremble pas à chaque seconde. Rétrécis s'ils dépassent [width].
+/// largeur fixe isole les 1) : le texte est centré comme si les secondes étaient « 00 », donc il ne
+/// se déplace qu'au changement de minute au lieu de trembler. Rétrécis s'ils dépassent [width].
 class _Digits extends StatelessWidget {
   final String text;
   final double width;
@@ -118,22 +118,19 @@ class _Digits extends StatelessWidget {
   Widget build(BuildContext context) {
     TextPainter lay(String s, TextStyle st) =>
         TextPainter(text: TextSpan(text: s, style: st), textDirection: TextDirection.ltr, maxLines: 1)..layout();
-    final zeros = text.replaceAll(RegExp('[0-9]'), '0');
+    String zeros(String s) => s.replaceAll(RegExp('[0-9]'), '0');
+    final cut = text.lastIndexOf(':') + 1;
     var st = DefaultTextStyle.of(context).style.merge(style);
-    var ref = lay(zeros, st);
-    if (ref.width > width) {
-      final k = width / ref.width;
+    final widest = lay(zeros(text), st);
+    if (widest.width > width) {
+      final k = width / widest.width;
       st = st.copyWith(fontSize: st.fontSize! * k, letterSpacing: st.letterSpacing! * k);
-      ref.dispose();
-      ref = lay(zeros, st);
     }
-    final own = lay(text, st);
-    double colon(TextPainter p) =>
-        p.getOffsetForCaret(TextPosition(offset: math.max(0, text.lastIndexOf(':'))), Rect.zero).dx;
-    final left = (width - ref.width) / 2 + colon(ref) - colon(own);
-    final height = own.height;
+    widest.dispose();
+    final ref = lay(text.substring(0, cut) + zeros(text.substring(cut)), st);
+    final left = (width - ref.width) / 2;
+    final height = ref.height;
     ref.dispose();
-    own.dispose();
     return SizedBox(
       width: width,
       height: height,

@@ -23,6 +23,10 @@ const double wideBreakpoint = 900;
 bool isCompactWidth(BuildContext context) =>
     MediaQuery.sizeOf(context).width < compactBreakpoint;
 
+/// Vrai si la barre du haut du téléphone affiche déjà le titre de la vue.
+bool hasPhoneTopBar(BuildContext context) =>
+    shellLayoutFor(MediaQuery.sizeOf(context).width, mobile: shellIsMobile).bottomNav;
+
 /// Largeur à partir de laquelle le rail de navigation latéral apparaît sur desktop.
 const double railBreakpoint = 720;
 

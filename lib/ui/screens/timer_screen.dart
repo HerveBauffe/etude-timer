@@ -226,6 +226,8 @@ class TimerScreen extends StatelessWidget {
                         ),
                       ),
                     ),
+                  // Grande hauteur (tablette) : la place en trop se partage de part et d'autre.
+                  const Spacer(),
                   ring,
                   if (layout.times) SizedBox(height: kTimesHeight, child: Center(child: _times(context))),
                   SizedBox(

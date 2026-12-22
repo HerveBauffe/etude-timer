@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/formatting.dart';
 import '../../core/models.dart';
+import '../../core/planning.dart';
 import '../../core/quadri.dart';
 import '../../core/stats.dart';
 import '../../core/util.dart';
@@ -13,6 +14,8 @@ import '../theme.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/heatmap.dart';
 import '../widgets/bar_chart.dart';
+import '../widgets/segments.dart';
+import '../widgets/wave.dart';
 
 class StatsScreen extends StatefulWidget {
   final AppController c;
@@ -90,22 +93,20 @@ class _StatsScreenState extends State<StatsScreen> {
           SizedBox(
             width: double.infinity,
             child: Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 8),
+              padding: const EdgeInsets.only(left: 4, bottom: 10),
               child: Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 12,
-                runSpacing: 6,
+                runSpacing: 8,
                 children: [
-                  Text(title, style: text.titleMedium?.copyWith(fontSize: 17, fontWeight: FontWeight.w700)),
+                  Text(title, style: text.titleLarge?.copyWith(fontSize: 20)),
                   if (trailing != null) trailing,
                 ],
               ),
             ),
           ),
           Card(
-            color: g.panel,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             child: Padding(padding: const EdgeInsets.all(16), child: child),
           ),
         ],
@@ -120,8 +121,11 @@ class _StatsScreenState extends State<StatsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Statistiques', style: text.headlineSmall),
-              const SizedBox(height: 4),
+              // Au téléphone, le titre est déjà dans la barre du haut.
+              if (!hasPhoneTopBar(context)) ...[
+                Text('Statistiques', style: text.headlineMedium),
+                const SizedBox(height: 4),
+              ],
               Text(
                 'Ton temps de travail effectif (les pauses ne sont pas comptées). Cours affichés : ${c.quadri.label}.',
                 style: text.bodyMedium?.copyWith(color: g.muted),
@@ -131,65 +135,27 @@ class _StatsScreenState extends State<StatsScreen> {
                 key: ValueKey(c.statsCourseId),
                 width: math.min(360, MediaQuery.sizeOf(context).width - 56),
                 initialSelection: c.statsCourseId,
-                label: const Text('Filtrer par cours'),
-                leadingIcon: const Icon(Icons.filter_list),
+                leadingIcon: const Tooltip(message: 'Filtrer par cours', child: Icon(Icons.filter_list)),
                 dropdownMenuEntries: [for (final o in options) DropdownMenuEntry<String?>(value: o.id, label: o.label)],
                 onSelected: (v) => c.setStatsCourse(v),
               ),
               const SizedBox(height: 20),
-              LayoutBuilder(
-                builder: (context, box) {
-                  final cols = box.maxWidth >= 640 ? 3 : 1;
-                  final w = (box.maxWidth - (cols - 1) * 12) / cols;
-                  Widget card(String label, int secs) => SizedBox(
-                    width: w,
-                    child: Card(
-                      color: g.panel,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                      child: Padding(
-                        padding: const EdgeInsets.all(18),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(label, style: TextStyle(fontSize: 14, color: g.muted)),
-                            const SizedBox(height: 6),
-                            Text(
-                              formatMinutesLabel(secs),
-                              style: TextStyle(
-                                fontSize: 30,
-                                fontWeight: FontWeight.w500,
-                                color: g.ink,
-                                fontFeatures: tabularFigures,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                  return Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      card("Aujourd'hui", cards.todaySeconds),
-                      card('Cette semaine', cards.weekSeconds),
-                      card('Ce mois-ci', cards.monthSeconds),
-                    ],
-                  );
-                },
+              _weekCard(cards.weekSeconds, byDate, now),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: _totalCard("Aujourd'hui", cards.todaySeconds)),
+                  const SizedBox(width: 12),
+                  Expanded(child: _totalCard('Ce mois-ci', cards.monthSeconds)),
+                ],
               ),
               section(
                 'Temps par cours',
-                trailing: SegmentedButton<String>(
-                  showSelectedIcon: false,
-                  style: _pillStyle(g),
-                  segments: const [
-                    ButtonSegment(value: 'all', label: Text('Tout')),
-                    ButtonSegment(value: 'month', label: Text('Ce mois')),
-                    ButtonSegment(value: 'week', label: Text('Cette semaine')),
-                  ],
-                  selected: {_perCoursePeriod},
-                  onSelectionChanged: (v) => setState(() => _perCoursePeriod = v.first),
+                trailing: Segments<String>(
+                  height: 38,
+                  items: const [('all', 'Tout'), ('month', 'Ce mois'), ('week', 'Cette semaine')],
+                  selected: _perCoursePeriod,
+                  onChanged: (v) => setState(() => _perCoursePeriod = v),
                 ),
                 child: _perCourse(context, visible, now),
               ),
@@ -199,16 +165,11 @@ class _StatsScreenState extends State<StatsScreen> {
               ),
               section(
                 'Minutes étudiées par jour',
-                trailing: SegmentedButton<int>(
-                  showSelectedIcon: false,
-                  style: _pillStyle(g),
-                  segments: const [
-                    ButtonSegment(value: 30, label: Text('30 j')),
-                    ButtonSegment(value: 90, label: Text('90 j')),
-                    ButtonSegment(value: 365, label: Text('365 j')),
-                  ],
-                  selected: {_rangeDays},
-                  onSelectionChanged: (s) => setState(() => _rangeDays = s.first),
+                trailing: Segments<int>(
+                  height: 38,
+                  items: const [(30, '30 j'), (90, '90 j'), (365, '365 j')],
+                  selected: _rangeDays,
+                  onChanged: (v) => setState(() => _rangeDays = v),
                 ),
                 child: MinutesBarChart(points: series, weekly: weekly),
               ),
@@ -315,6 +276,108 @@ class _StatsScreenState extends State<StatsScreen> {
     );
   }
 
+  static const _number = TextStyle(fontWeight: FontWeight.w800, letterSpacing: -0.8, height: 1.15);
+
+  Widget _totalCard(String label, int seconds) {
+    final g = GaletColors.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: TextStyle(fontSize: 14, color: g.muted)),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(formatMinutesLabel(seconds), style: _number.copyWith(fontSize: 28, color: g.ink)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Semaine en cours : total en grand, puis un rond par jour (plein si le minimum par jour des
+  /// réglages est atteint, contour s'il y a un peu de travail).
+  Widget _weekCard(int seconds, Map<String, int> byDate, DateTime now) {
+    final g = GaletColors.of(context);
+    final min = c.store.data.settings.streakMinMinutes;
+    final today = dateKey(now);
+    Widget day(DateTime d) {
+      final key = dateKey(d);
+      final minutes = byDate[key] ?? 0;
+      final done = minutes >= min;
+      final isToday = key == today;
+      final name = weekdaysFrShort[d.weekday % 7];
+      return Tooltip(
+        message: '$name ${d.day} : ${formatMinutesLabel(minutes * 60)}',
+        child: Column(
+          children: [
+            Container(
+              key: ValueKey('week-day-$key'),
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: done ? g.chart : g.track,
+                border: isToday
+                    ? Border.all(color: g.ink, width: 2)
+                    : minutes > 0 && !done
+                    ? Border.all(color: g.chart, width: 2)
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              name.substring(0, 1).toUpperCase(),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
+                color: isToday ? g.ink : g.muted,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 24,
+            runSpacing: 16,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Cette semaine', style: TextStyle(fontSize: 14, color: g.muted)),
+                  Text(
+                    formatMinutesLabel(seconds),
+                    style: _number.copyWith(fontSize: 44, letterSpacing: -1.5, color: g.ink),
+                  ),
+                ],
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [for (final d in weekDays(now)) day(d)],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Tableau « temps d'étude séparé par cours » : suit le filtre de quadrimestre, pas le filtre de cours.
   Widget _perCourse(BuildContext context, Set<String> visible, DateTime now) {
     final g = GaletColors.of(context);
@@ -358,17 +421,10 @@ class _StatsScreenState extends State<StatsScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   flex: 4,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
-                    child: Container(
-                      height: 6,
-                      color: g.track,
-                      alignment: Alignment.centerLeft,
-                      child: FractionallySizedBox(
-                        widthFactor: maxSecs == 0 ? 0 : (r.seconds / maxSecs).clamp(0.0, 1.0),
-                        child: ColoredBox(color: g.courseFill(r.course.id), child: const SizedBox(height: 6)),
-                      ),
-                    ),
+                  child: RoundBar(
+                    value: maxSecs == 0 ? 0 : r.seconds / maxSecs,
+                    color: g.courseFill(r.course.id),
+                    track: g.track,
                   ),
                 ),
                 SizedBox(
@@ -404,17 +460,6 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 
   /// Choix segmentés en pilules : sélection `ink` sur `ground`, en gras.
-  ButtonStyle _pillStyle(GaletColors g) => ButtonStyle(
-    visualDensity: VisualDensity.compact,
-    shape: const WidgetStatePropertyAll(StadiumBorder()),
-    side: const WidgetStatePropertyAll(BorderSide.none),
-    backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? g.ink : g.track),
-    foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? g.ground : g.muted),
-    textStyle: WidgetStateProperty.resolveWith(
-      (s) => TextStyle(fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w400),
-    ),
-  );
-
   Widget _cell(BuildContext context, String t, {bool bold = false, bool right = false, bool muted = false}) {
     final g = GaletColors.of(context);
     return Padding(

@@ -94,7 +94,7 @@ class _HeatmapState extends State<Heatmap> {
                   today: today,
                   minutes: widget.minutesByDate,
                   colorFor: (l) => _levelColor(g, l),
-                  labelStyle: TextStyle(fontSize: 10, color: g.muted),
+                  labelStyle: TextStyle(fontFamily: kAppFont, fontSize: 12, color: g.muted),
                 ),
               ),
             ),

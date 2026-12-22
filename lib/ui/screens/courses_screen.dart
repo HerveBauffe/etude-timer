@@ -459,7 +459,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
               Builder(builder: (context) {
                 final compact = isCompactWidth(context);
                 final intro = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (!compact) Text('Cours', style: text.headlineSmall),
+                  if (!hasPhoneTopBar(context)) Text('Cours', style: text.headlineMedium),
                   if (!compact) const SizedBox(height: 4),
                   Text(
                     compact
@@ -492,7 +492,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
               const SizedBox(height: 16),
               Expanded(
                 child: Container(
-                  decoration: BoxDecoration(color: scheme.surfaceContainerLow, borderRadius: BorderRadius.circular(24)),
+                  decoration: BoxDecoration(color: scheme.surfaceContainerLow, borderRadius: BorderRadius.circular(kCardRadius)),
                   child: empty
                       ? Padding(
                           padding: const EdgeInsets.all(24),

@@ -48,7 +48,7 @@ class Segments<T> extends StatelessWidget {
             onTap: enabled ? () => onChanged!(value) : null,
             child: Container(
               height: height,
-              padding: EdgeInsets.symmetric(horizontal: expand ? 8 : 16),
+              padding: EdgeInsets.symmetric(horizontal: expand ? 8 : 14),
               alignment: expand ? Alignment.center : null,
               child: Center(
                 widthFactor: 1,
@@ -76,7 +76,7 @@ class Segments<T> extends StatelessWidget {
       children: [
         for (var i = 0; i < items.length; i++) ...[
           if (i > 0) const SizedBox(width: 3),
-          expand ? Expanded(child: segment(i)) : Flexible(child: segment(i)),
+          expand ? Expanded(child: segment(i)) : Flexible(flex: 4 + items[i].$2.length, child: segment(i)),
         ],
       ],
     );

@@ -6,7 +6,9 @@ import '../../core/device_config.dart';
 import '../../core/formatting.dart';
 import '../controller.dart';
 import '../layout.dart';
+import '../theme.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/segments.dart';
 import 'timetable_links_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -25,7 +27,8 @@ class SettingsScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Réglages', style: text.headlineSmall),
+              // Au téléphone, le titre est déjà dans la barre du haut.
+              if (!hasPhoneTopBar(context)) Text('Réglages', style: text.headlineMedium),
               const SizedBox(height: 4),
               if (c.appVersion.isNotEmpty)
                 Text('Version ${c.appVersion}', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
@@ -303,15 +306,10 @@ class _AppearanceSection extends StatelessWidget {
       title: 'Apparence',
       subtitle: 'Ces réglages sont synchronisés entre tes machines.',
       children: [
-        SegmentedButton<String>(
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: 'dark', label: Text('Sombre'), icon: Icon(Icons.dark_mode_outlined)),
-            ButtonSegment(value: 'light', label: Text('Clair'), icon: Icon(Icons.light_mode_outlined)),
-            ButtonSegment(value: 'system', label: Text('Système'), icon: Icon(Icons.brightness_auto_outlined)),
-          ],
-          selected: {s.themeMode},
-          onSelectionChanged: (v) => c.store.updateSettings((x) => x.themeMode = v.first),
+        Segments<String>(
+          items: const [('dark', 'Sombre'), ('light', 'Clair'), ('system', 'Système')],
+          selected: s.themeMode,
+          onChanged: (v) => c.store.updateSettings((x) => x.themeMode = v),
         ),
       ],
     );
@@ -631,7 +629,7 @@ class _WebdavSectionState extends State<_WebdavSection> {
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(14)),
+          decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(kInnerRadius)),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(Icons.info_outline, size: 18, color: scheme.onSurfaceVariant),
             const SizedBox(width: 10),

@@ -75,7 +75,7 @@ class CoursePickerPanel extends StatelessWidget {
       onSearch: c.courseSearchFocus.requestFocus,
       child: Container(
         width: 296,
-        decoration: BoxDecoration(color: g.panel, borderRadius: BorderRadius.circular(24)),
+        decoration: BoxDecoration(color: g.panel, borderRadius: BorderRadius.circular(kCardRadius)),
         child: CoursePickerBody(c: c, searchFocus: c.courseSearchFocus),
       ),
     );
@@ -454,7 +454,7 @@ class _SearchPill extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(color: g.selected, borderRadius: BorderRadius.circular(8)),
-            child: Text('Ctrl K', style: TextStyle(fontSize: 11, color: g.muted)),
+            child: Text('Ctrl K', style: TextStyle(fontSize: 12, color: g.muted)),
           ),
         ],
       ),
@@ -514,7 +514,7 @@ class RecentCourseChip extends StatelessWidget {
                   const SizedBox(width: 8),
                   Text(
                     'Alt $index',
-                    style: TextStyle(fontSize: 11, color: selected ? g.ground.withValues(alpha: 0.7) : g.muted),
+                    style: TextStyle(fontSize: 12, color: selected ? g.ground.withValues(alpha: 0.7) : g.muted),
                   ),
                 ],
               ],
@@ -585,7 +585,7 @@ class _CourseRow extends StatelessWidget {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
-                        'J‑$examDays',
+                        'J-$examDays',
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: g.petaleText),
                       ),
                     ),

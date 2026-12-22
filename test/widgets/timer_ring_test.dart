@@ -87,7 +87,7 @@ void main() {
     }
 
     final seen = <double>{};
-    for (final s in ['18:42', '18:41', '11:11', '10:00']) {
+    for (final s in ['11:42', '11:41', '11:11', '11:00']) {
       await t.pumpWidget(_host(_ring(digits: s)));
       seen.add((colon(s) * 10).round() / 10);
     }

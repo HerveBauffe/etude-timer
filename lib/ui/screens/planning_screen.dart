@@ -13,6 +13,8 @@ import '../theme.dart';
 import '../widgets/click_friendly_draggable.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/plan_actions.dart';
+import '../widgets/segments.dart';
+import '../widgets/wave.dart';
 
 /// Onglet « Planning » : révisions et examens sur un calendrier (vue mois ou semaine),
 /// limité aux cours du quadrimestre choisi. La vue mois montre par défaut une fenêtre glissante
@@ -356,9 +358,9 @@ class _PlanningScreenState extends State<PlanningScreen> {
         child: Material(
           color: bg,
           clipBehavior: ratio > 0 ? Clip.antiAlias : Clip.none,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: _outline(p)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9), side: _outline(p)),
           child: InkWell(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(9),
             // Une révision ouvre le minuteur, un examen met en évidence les révisions de son cours ;
             // l'édition passe par appui long ou clic droit.
             onTap: () => exam ? _tapExam(p) : c.openRevision(p),
@@ -402,7 +404,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
                   child: Text(progress,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, color: fg, fontFeatures: tabularFigures)),
+                      style: TextStyle(fontSize: 12, color: fg, fontFeatures: tabularFigures)),
                 ),
               ]),
             ]),
@@ -431,9 +433,9 @@ class _PlanningScreenState extends State<PlanningScreen> {
       width: fill ? double.infinity : 300,
       child: Material(
         color: exam ? GaletColors.of(context).petale : scheme.secondaryContainer,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: _outline(p)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kInnerRadius), side: _outline(p)),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(kInnerRadius),
           onTap: () => exam ? _tapExam(p) : c.openRevision(p),
           onLongPress: exam || _mouseDrag ? () => _edit(p) : null,
           onSecondaryTap: () => _edit(p),
@@ -469,14 +471,11 @@ class _PlanningScreenState extends State<PlanningScreen> {
                   if (studied && est != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 4, right: 8),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(3),
-                        child: LinearProgressIndicator(
-                          value: (seconds / (est * 60)).clamp(0.0, 1.0),
-                          minHeight: 4,
-                          color: GaletColors.of(context).courseFill(p.courseId),
-                          backgroundColor: GaletColors.of(context).track,
-                        ),
+                      child: RoundBar(
+                        value: seconds / (est * 60),
+                        height: 5,
+                        color: GaletColors.of(context).courseFill(p.courseId),
+                        track: GaletColors.of(context).track,
                       ),
                     ),
                 ]),
@@ -566,11 +565,11 @@ class _PlanningScreenState extends State<PlanningScreen> {
       child: Material(
         color: hover ? g.selected : (total > 0 ? g.dayTint(heatLevel(total ~/ 60)) : base),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(kInnerRadius),
           side: isToday ? BorderSide(color: GaletColors.of(context).ink, width: 1.5) : BorderSide.none,
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(kInnerRadius),
           onTap: () => _tapDay(day),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(4, 4, 4, 2),
@@ -605,7 +604,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
                 if (more > 0)
                   Padding(
                     padding: const EdgeInsets.only(left: 4),
-                    child: Text('+$more autre${more > 1 ? 's' : ''}', style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant)),
+                    child: Text('+$more autre${more > 1 ? 's' : ''}', style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
                   ),
               ]),
             ),
@@ -615,7 +614,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
     );
   }
 
-  Widget _weekBody({bool compact = false}) {
+  Widget _weekBody() {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final today = _today();
@@ -626,17 +625,17 @@ class _PlanningScreenState extends State<PlanningScreen> {
           child: Material(
             color: hover ? GaletColors.of(context).selected : scheme.surfaceContainerLow,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(22),
               side: day == today ? BorderSide(color: GaletColors.of(context).ink, width: 1.5) : BorderSide.none,
             ),
             child: InkWell(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(22),
               onTap: () => _tapDay(day),
               child: Padding(
                 padding: const EdgeInsets.all(10),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   SizedBox(
-                    width: compact ? 64 : 84,
+                    width: 84,
                     child: Padding(
                       padding: const EdgeInsets.only(left: 6, top: 4),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -675,9 +674,14 @@ class _PlanningScreenState extends State<PlanningScreen> {
   // ───────────── Vue mois compacte (téléphone / petite fenêtre) ─────────────
 
   /// Jour affiché sous le calendrier compact : celui choisi s'il est dans la période affichée,
-  /// sinon aujourd'hui (s'il y est) ou le 1ᵉʳ du mois.
+  /// sinon aujourd'hui (s'il y est) ou le premier jour de la semaine ou du mois.
   DateTime _effectiveSelected() {
     final s = _selected;
+    if (!_monthView) {
+      final days = weekDays(_anchor);
+      final t = _today();
+      return days.contains(s) ? s! : (days.contains(t) ? t : days.first);
+    }
     final m = _month;
     bool shown(DateTime d) => m == null ? _inRows(d) : (d.year == m.year && d.month == m.month);
     if (s != null && shown(s)) return s;
@@ -688,8 +692,8 @@ class _PlanningScreenState extends State<PlanningScreen> {
 
   /// Jour proposé par défaut aux boutons « Révision » / « Examen ».
   DateTime _defaultDay({required bool compact}) {
-    if (!_monthView) return _anchor;
     if (compact) return _effectiveSelected();
+    if (!_monthView) return _anchor;
     final m = _month;
     final t = _today();
     if (m == null) return _inRows(t) ? t : _rows()[1].first;
@@ -702,8 +706,6 @@ class _PlanningScreenState extends State<PlanningScreen> {
     final weeks = _rows();
     final today = _today();
     final sel = _effectiveSelected();
-    final selItems = _plansOn(sel);
-    final selStudy = _studyOn(sel, selItems);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         for (var i = 0; i < 7; i++)
@@ -722,32 +724,61 @@ class _PlanningScreenState extends State<PlanningScreen> {
             for (final day in week) Expanded(child: _compactCell(day, today, sel)),
           ]),
         ),
-      const SizedBox(height: 14),
+      _dayList(sel),
+    ]);
+  }
+
+  /// Vue semaine du téléphone : sept jours en rangée (un appui choisit, une révision s'y dépose),
+  /// puis la liste du jour choisi.
+  Widget _compactWeekBody() {
+    final today = _today();
+    final sel = _effectiveSelected();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SizedBox(
+        height: 88,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final day in weekDays(_anchor))
+            Expanded(child: _dropTarget(day, (hover) => _compactCellBody(day, today, sel, hover, weekday: true))),
+        ]),
+      ),
+      _dayList(sel),
+    ]);
+  }
+
+  /// Éléments du jour [day] et temps étudié, sous le calendrier compact.
+  Widget _dayList(DateTime day) {
+    final text = Theme.of(context).textTheme;
+    final items = _plansOn(day);
+    final study = _studyOn(day, items);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 16),
       Text(
-        '${weekdaysFrShort[sel.weekday % 7]} ${sel.day} ${monthsFrShort[sel.month - 1]}',
-        style: text.titleSmall,
+        '${weekdaysFrShort[day.weekday % 7]} ${day.day} ${monthsFrShort[day.month - 1]}',
+        style: text.titleMedium,
       ),
       const SizedBox(height: 8),
-      if (selItems.isEmpty)
-        Text('Rien de prévu ce jour-là.', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant))
+      if (items.isEmpty)
+        Text('Rien de prévu ce jour-là.', style: text.bodyMedium?.copyWith(color: GaletColors.of(context).muted))
       else
-        for (final p in selItems)
+        for (final p in items)
           Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: _weekCard(p, fill: true, seconds: _fillOf(selStudy, p)),
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _weekCard(p, fill: true, seconds: _fillOf(study, p)),
           ),
-      ..._studiedSummary(selStudy),
+      ..._studiedSummary(study),
     ]);
   }
 
   Widget _compactCell(DateTime day, DateTime today, DateTime sel) =>
       _dropTarget(day, (hover) => _compactCellBody(day, today, sel, hover));
 
-  Widget _compactCellBody(DateTime day, DateTime today, DateTime sel, bool hover) {
-    final scheme = Theme.of(context).colorScheme;
-    final inMonth = _inPeriod(day);
+  /// Case d'un jour du calendrier compact ; [weekday] : avec le jour de la semaine (vue semaine).
+  Widget _compactCellBody(DateTime day, DateTime today, DateTime sel, bool hover, {bool weekday = false}) {
+    final g = GaletColors.of(context);
+    final inMonth = weekday || _inPeriod(day);
     final isToday = day == today;
     final isSel = day == sel;
+    final fg = isSel && !hover ? g.onAccent : (inMonth ? g.ink : g.muted.withValues(alpha: 0.5));
     final items = _plansOn(day);
     final hasExam = items.any((p) => p.isExam);
     final revisions = items.where((p) => !p.isExam).length;
@@ -755,13 +786,13 @@ class _PlanningScreenState extends State<PlanningScreen> {
     return Padding(
       padding: const EdgeInsets.all(2),
       child: Material(
-        color: isSel || hover ? GaletColors.of(context).selected : (inMonth ? scheme.surfaceContainerLow : Colors.transparent),
+        color: hover ? g.selected : (isSel ? g.accent : (inMonth ? g.panel : Colors.transparent)),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(kInnerRadius),
           side: isToday ? BorderSide(color: GaletColors.of(context).ink, width: 1.5) : BorderSide.none,
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(kInnerRadius),
           // Un jour sans élément du cours mis en évidence la désactive ; un jour de ce cours la garde,
           // pour parcourir ses révisions.
           onTap: () => setState(() {
@@ -770,14 +801,17 @@ class _PlanningScreenState extends State<PlanningScreen> {
             if (course != null && !items.any((p) => p.courseId == course)) _focusExamId = null;
           }),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            if (weekday)
+              Text(
+                weekdaysFrShort[day.weekday % 7].substring(0, 1).toUpperCase(),
+                style: TextStyle(fontSize: 13, color: isSel && !hover ? g.onAccent : g.muted),
+              ),
             Text(
               '${day.day}',
               style: TextStyle(
-                fontSize: 14,
-                fontWeight: isToday || isSel ? FontWeight.w700 : FontWeight.w400,
-                color: isSel
-                    ? scheme.onSurface
-                    : (inMonth ? scheme.onSurface : scheme.onSurfaceVariant.withValues(alpha: 0.5)),
+                fontSize: weekday ? 20 : 15,
+                fontWeight: weekday || isToday || isSel ? FontWeight.w700 : FontWeight.w500,
+                color: fg,
               ),
             ),
             const SizedBox(height: 3),
@@ -785,10 +819,12 @@ class _PlanningScreenState extends State<PlanningScreen> {
               opacity: allDimmed ? 0.3 : 1,
               child: SizedBox(
                 height: 8,
-                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  if (hasExam) _dot(GaletColors.of(context).petale, big: true),
-                  for (var i = 0; i < revisions.clamp(0, 3); i++) _dot(scheme.onSurfaceVariant),
-                ]),
+                child: FittedBox(
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (hasExam) _dot(isSel ? fg : g.petale, big: true),
+                    for (var i = 0; i < revisions.clamp(0, 3); i++) _dot(isSel ? fg : g.muted),
+                  ]),
+                ),
               ),
             ),
           ]),
@@ -821,24 +857,33 @@ class _PlanningScreenState extends State<PlanningScreen> {
                 '${next.time != null ? ' à ${next.time}' : ''}',
         style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
       );
-      final addRevision = FilledButton.tonalIcon(
+      final addRevision = OutlinedButton.icon(
         onPressed: () => _add(PlanKind.revision, _defaultDay(compact: compact)),
         icon: const Icon(Icons.edit_note, size: 18),
         label: const Text('Révision'),
       );
-      final addExam = FilledButton.icon(
+      final addExam = OutlinedButton.icon(
         onPressed: () => _add(PlanKind.exam, _defaultDay(compact: compact)),
         icon: const Icon(Icons.assignment_outlined, size: 18),
         label: const Text('Examen'),
       );
-      final modeToggle = SegmentedButton<bool>(
-        showSelectedIcon: false,
-        segments: [
-          ButtonSegment(value: false, label: const Text('Semaine'), icon: compact ? null : const Icon(Icons.view_week_outlined)),
-          ButtonSegment(value: true, label: const Text('Mois'), icon: compact ? null : const Icon(Icons.calendar_month_outlined)),
-        ],
-        selected: {_monthView},
-        onSelectionChanged: (s) => setState(() => _monthView = s.first),
+      final modeToggle = Segments<bool>(
+        items: const [(false, 'Semaine'), (true, 'Mois')],
+        selected: _monthView,
+        expand: compact,
+        onChanged: (month) => setState(() {
+          // Au téléphone, le jour choisi reste affiché d'une vue à l'autre.
+          if (compact) {
+            final day = _effectiveSelected();
+            _selected = day;
+            _anchor = day;
+          }
+          _monthView = month;
+          if (compact && month && !_inRows(_selected!)) {
+            _month = DateTime(_selected!.year, _selected!.month, 1);
+            _windowStart = null;
+          }
+        }),
       );
       final title = Text(_title(), textAlign: TextAlign.center, style: text.titleMedium);
 
@@ -855,7 +900,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
                   const SizedBox(height: 8),
                   nextLine,
                   const SizedBox(height: 10),
-                  SizedBox(width: double.infinity, child: modeToggle),
+                  modeToggle,
                   const SizedBox(height: 4),
                   Row(children: [
                     IconButton(tooltip: _monthView ? 'Mois précédent' : 'Semaine précédente', icon: const Icon(Icons.chevron_left), onPressed: () => _shift(-1)),
@@ -865,7 +910,7 @@ class _PlanningScreenState extends State<PlanningScreen> {
                   ]),
                 ] else ...[
                   Row(children: [
-                    Text('Planning', style: text.headlineSmall),
+                    Text('Planning', style: text.headlineMedium),
                     const SizedBox(width: 12),
                     Text(c.quadri.label, style: text.titleMedium?.copyWith(color: scheme.onSurfaceVariant)),
                     const Spacer(),
@@ -898,7 +943,9 @@ class _PlanningScreenState extends State<PlanningScreen> {
                     onPointerPanZoomUpdate: (e) => _onWheel(-e.localPanDelta),
                     child: SingleChildScrollView(
                     padding: const EdgeInsets.only(bottom: 24),
-                    child: _monthView ? (compact ? _compactMonthBody() : _monthBody()) : _weekBody(compact: compact),
+                    child: _monthView
+                        ? (compact ? _compactMonthBody() : _monthBody())
+                        : (compact ? _compactWeekBody() : _weekBody()),
                   ),
                   ),
                 ),

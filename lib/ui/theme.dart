@@ -340,6 +340,11 @@ ThemeData _buildTheme(Brightness brightness, ColorScheme? wallpaper) {
   TextStyle? title(TextStyle? s, FontWeight w) => s?.copyWith(fontWeight: w, letterSpacing: -0.01 * (s.fontSize ?? 16));
   const label = TextStyle(fontFamily: kAppFont, fontSize: 15, fontWeight: FontWeight.w600);
   const buttonSize = Size(48, 44);
+  final fields = InputDecorationTheme(
+    filled: true,
+    fillColor: g.raised,
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(kInnerRadius), borderSide: BorderSide.none),
+  );
   return base.copyWith(
     scaffoldBackgroundColor: g.ground,
     visualDensity: VisualDensity.standard,
@@ -377,11 +382,8 @@ ThemeData _buildTheme(Brightness brightness, ColorScheme? wallpaper) {
       backgroundColor: g.raised,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kCardRadius)),
     ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: g.raised,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(kInnerRadius), borderSide: BorderSide.none),
-    ),
+    inputDecorationTheme: fields,
+    dropdownMenuTheme: DropdownMenuThemeData(inputDecorationTheme: fields),
     listTileTheme: ListTileThemeData(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kCardRadius)),
     ),
