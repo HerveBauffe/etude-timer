@@ -116,6 +116,17 @@ void main() {
     c.dispose();
   });
 
+  for (final width in [400.0, 700.0]) {
+    testWidgets('$width mobile, vue Planning : un seul titre', (t) async {
+      final c = await _pump(t, width, mobile: true);
+      c.setView(AppView.planning);
+      await t.pump();
+      final titles = t.widgetList<Text>(find.text('Planning')).where((w) => (w.style?.fontSize ?? 0) > 30);
+      expect(titles, hasLength(1));
+      expect(t.takeException(), isNull);
+    });
+  }
+
   testWidgets('700 mobile : rail, pas de barre du bas', (t) async {
     await _pump(t, 700, mobile: true);
     expect(find.byType(NavigationBar), findsNothing);

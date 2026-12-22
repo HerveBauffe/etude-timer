@@ -9,6 +9,7 @@ import '../../core/planning.dart';
 import '../../core/stats.dart';
 import '../../core/util.dart';
 import '../controller.dart';
+import '../layout.dart';
 import '../theme.dart';
 import '../widgets/click_friendly_draggable.dart';
 import '../widgets/dialogs.dart';
@@ -896,6 +897,11 @@ class _PlanningScreenState extends State<PlanningScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (compact) ...[
+                  // Tablette en portrait : pas de barre du haut pour donner le titre.
+                  if (!hasPhoneTopBar(context)) ...[
+                    Text('Planning', style: text.headlineMedium),
+                    const SizedBox(height: 8),
+                  ],
                   Row(children: [Expanded(child: addRevision), const SizedBox(width: 8), Expanded(child: addExam)]),
                   const SizedBox(height: 8),
                   nextLine,
