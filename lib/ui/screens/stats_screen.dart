@@ -81,36 +81,36 @@ class _StatsScreenState extends State<StatsScreen> {
     final options = _courseOptions();
 
     Widget section(String title, {Widget? trailing, required Widget child}) => Padding(
-          padding: const EdgeInsets.only(top: 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Toute la largeur : sans elle, `spaceBetween` n'a pas de place à répartir et les
-              // boutons collent au titre.
-              SizedBox(
-                width: double.infinity,
-                child: Padding(
-                padding: const EdgeInsets.only(left: 4, bottom: 8),
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 12,
-                  runSpacing: 6,
-                  children: [
-                    Text(title, style: text.titleMedium?.copyWith(fontSize: 17, fontWeight: FontWeight.w700)),
-                    if (trailing != null) trailing,
-                  ],
-                ),
+      padding: const EdgeInsets.only(top: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Toute la largeur : sans elle, `spaceBetween` n'a pas de place à répartir et les
+          // boutons collent au titre.
+          SizedBox(
+            width: double.infinity,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 6,
+                children: [
+                  Text(title, style: text.titleMedium?.copyWith(fontSize: 17, fontWeight: FontWeight.w700)),
+                  if (trailing != null) trailing,
+                ],
               ),
-              ),
-              Card(
-                color: g.panel,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                child: Padding(padding: const EdgeInsets.all(16), child: child),
-              ),
-            ],
+            ),
           ),
-        );
+          Card(
+            color: g.panel,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            child: Padding(padding: const EdgeInsets.all(16), child: child),
+          ),
+        ],
+      ),
+    );
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(isCompactWidth(context) ? 12 : 24, 8, isCompactWidth(context) ? 12 : 24, 40),
@@ -122,8 +122,10 @@ class _StatsScreenState extends State<StatsScreen> {
             children: [
               Text('Statistiques', style: text.headlineSmall),
               const SizedBox(height: 4),
-              Text('Ton temps de travail effectif (les pauses ne sont pas comptées). Cours affichés : ${c.quadri.label}.',
-                  style: text.bodyMedium?.copyWith(color: g.muted)),
+              Text(
+                'Ton temps de travail effectif (les pauses ne sont pas comptées). Cours affichés : ${c.quadri.label}.',
+                style: text.bodyMedium?.copyWith(color: g.muted),
+              ),
               const SizedBox(height: 16),
               DropdownMenu<String?>(
                 key: ValueKey(c.statsCourseId),
@@ -131,42 +133,51 @@ class _StatsScreenState extends State<StatsScreen> {
                 initialSelection: c.statsCourseId,
                 label: const Text('Filtrer par cours'),
                 leadingIcon: const Icon(Icons.filter_list),
-                dropdownMenuEntries: [
-                  for (final o in options) DropdownMenuEntry<String?>(value: o.id, label: o.label),
-                ],
+                dropdownMenuEntries: [for (final o in options) DropdownMenuEntry<String?>(value: o.id, label: o.label)],
                 onSelected: (v) => c.setStatsCourse(v),
               ),
               const SizedBox(height: 20),
-              LayoutBuilder(builder: (context, box) {
-                final cols = box.maxWidth >= 640 ? 3 : 1;
-                final w = (box.maxWidth - (cols - 1) * 12) / cols;
-                Widget card(String label, int secs) => SizedBox(
-                      width: w,
-                      child: Card(
-                        color: g.panel,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                        child: Padding(
-                          padding: const EdgeInsets.all(18),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              LayoutBuilder(
+                builder: (context, box) {
+                  final cols = box.maxWidth >= 640 ? 3 : 1;
+                  final w = (box.maxWidth - (cols - 1) * 12) / cols;
+                  Widget card(String label, int secs) => SizedBox(
+                    width: w,
+                    child: Card(
+                      color: g.panel,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Text(label, style: TextStyle(fontSize: 14, color: g.muted)),
                             const SizedBox(height: 6),
-                            Text(formatMinutesLabel(secs),
-                                style: TextStyle(
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.w500,
-                                  color: g.ink,
-                                  fontFeatures: tabularFigures,
-                                )),
-                          ]),
+                            Text(
+                              formatMinutesLabel(secs),
+                              style: TextStyle(
+                                fontSize: 30,
+                                fontWeight: FontWeight.w500,
+                                color: g.ink,
+                                fontFeatures: tabularFigures,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    );
-                return Wrap(spacing: 12, runSpacing: 12, children: [
-                  card("Aujourd'hui", cards.todaySeconds),
-                  card('Cette semaine', cards.weekSeconds),
-                  card('Ce mois-ci', cards.monthSeconds),
-                ]);
-              }),
+                    ),
+                  );
+                  return Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      card("Aujourd'hui", cards.todaySeconds),
+                      card('Cette semaine', cards.weekSeconds),
+                      card('Ce mois-ci', cards.monthSeconds),
+                    ],
+                  );
+                },
+              ),
               section(
                 'Temps par cours',
                 trailing: SegmentedButton<String>(
@@ -182,7 +193,10 @@ class _StatsScreenState extends State<StatsScreen> {
                 ),
                 child: _perCourse(context, visible, now),
               ),
-              section("Activité de l'année", child: Heatmap(minutesByDate: byDate, now: now)),
+              section(
+                "Activité de l'année",
+                child: Heatmap(minutesByDate: byDate, now: now),
+              ),
               section(
                 'Minutes étudiées par jour',
                 trailing: SegmentedButton<int>(
@@ -200,32 +214,57 @@ class _StatsScreenState extends State<StatsScreen> {
               ),
               section(
                 'Détail mensuel',
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  IconButton(tooltip: 'Mois précédent', icon: const Icon(Icons.chevron_left), onPressed: () => _shiftMonth(-1)),
-                  SizedBox(
-                    width: 140,
-                    child: Text(monthLabel(_year, _month - 1), textAlign: TextAlign.center, style: text.titleSmall),
-                  ),
-                  IconButton(tooltip: 'Mois suivant', icon: const Icon(Icons.chevron_right), onPressed: () => _shiftMonth(1)),
-                ]),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text.rich(TextSpan(children: [
-                    TextSpan(text: 'Total du mois : ', style: text.bodyMedium?.copyWith(color: g.muted)),
-                    TextSpan(text: formatMinutesLabel(monthTotal), style: text.titleMedium),
-                  ])),
-                  const SizedBox(height: 12),
-                  if (weeks.isEmpty)
-                    Text('Aucune activité ce mois-ci.', style: text.bodyMedium?.copyWith(color: g.muted))
-                  else
-                    Table(
-                      columnWidths: const {0: FixedColumnWidth(80), 2: IntrinsicColumnWidth()},
-                      children: [
-                        _headerRow(context, const ['Semaine', 'Période', 'Temps']),
-                        for (final w in weeks)
-                          _row(context, [w.label, '${shortDate(w.from)} – ${shortDate(w.to)}', formatMinutesLabel(w.seconds)]),
-                      ],
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Mois précédent',
+                      icon: const Icon(Icons.chevron_left),
+                      onPressed: () => _shiftMonth(-1),
                     ),
-                ]),
+                    SizedBox(
+                      width: 140,
+                      child: Text(monthLabel(_year, _month - 1), textAlign: TextAlign.center, style: text.titleSmall),
+                    ),
+                    IconButton(
+                      tooltip: 'Mois suivant',
+                      icon: const Icon(Icons.chevron_right),
+                      onPressed: () => _shiftMonth(1),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'Total du mois : ',
+                            style: text.bodyMedium?.copyWith(color: g.muted),
+                          ),
+                          TextSpan(text: formatMinutesLabel(monthTotal), style: text.titleMedium),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (weeks.isEmpty)
+                      Text('Aucune activité ce mois-ci.', style: text.bodyMedium?.copyWith(color: g.muted))
+                    else
+                      Table(
+                        columnWidths: const {0: FixedColumnWidth(80), 2: IntrinsicColumnWidth()},
+                        children: [
+                          _headerRow(context, const ['Semaine', 'Période', 'Temps']),
+                          for (final w in weeks)
+                            _row(context, [
+                              w.label,
+                              '${shortDate(w.from)} – ${shortDate(w.to)}',
+                              formatMinutesLabel(w.seconds),
+                            ]),
+                        ],
+                      ),
+                  ],
+                ),
               ),
               section(
                 'Temps par blocus',
@@ -234,31 +273,40 @@ class _StatsScreenState extends State<StatsScreen> {
                   icon: const Icon(Icons.add, size: 18),
                   label: const Text('Nouveau blocus'),
                 ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Table(
-                    columnWidths: const {1: IntrinsicColumnWidth(), 2: IntrinsicColumnWidth(), 3: IntrinsicColumnWidth()},
-                    defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-                    children: [
-                      _headerRow(context, const ['Blocus', 'Période', 'Temps', '']),
-                      for (final r in blocus) _blocusRow(context, r),
-                      TableRow(children: [
-                        _cell(context, 'Total (toute la période)', bold: true),
-                        _cell(context, ''),
-                        _cell(context, formatMinutesLabel(totalSeconds(sessions)), bold: true, right: true),
-                        const SizedBox.shrink(),
-                      ]),
-                    ],
-                  ),
-                  if (blocus.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Text(
-                        "Aucun blocus défini pour l'instant. Un blocus = une période (début → fin) ; chaque blocus a son propre total, "
-                        'calculé pour le cours choisi ci-dessus.',
-                        style: text.bodySmall?.copyWith(color: g.muted),
-                      ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Table(
+                      columnWidths: const {
+                        1: IntrinsicColumnWidth(),
+                        2: IntrinsicColumnWidth(),
+                        3: IntrinsicColumnWidth(),
+                      },
+                      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                      children: [
+                        _headerRow(context, const ['Blocus', 'Période', 'Temps', '']),
+                        for (final r in blocus) _blocusRow(context, r),
+                        TableRow(
+                          children: [
+                            _cell(context, 'Total (toute la période)', bold: true),
+                            _cell(context, ''),
+                            _cell(context, formatMinutesLabel(totalSeconds(sessions)), bold: true, right: true),
+                            const SizedBox.shrink(),
+                          ],
+                        ),
+                      ],
                     ),
-                ]),
+                    if (blocus.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Text(
+                          "Aucun blocus défini pour l'instant. Un blocus = une période (début → fin) ; chaque blocus a son propre total, "
+                          'calculé pour le cours choisi ci-dessus.',
+                          style: text.bodySmall?.copyWith(color: g.muted),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -282,74 +330,90 @@ class _StatsScreenState extends State<StatsScreen> {
     }
     final maxSecs = rows.first.seconds;
     final total = rows.fold<int>(0, (a, r) => a + r.seconds);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      for (final r in rows)
-        SizedBox(
-          height: 44,
-          child: Row(children: [
-            Expanded(
-              flex: 5,
-              child: Row(children: [
-                courseDot(r.course.id, size: 10, key: ValueKey('dot-${r.course.id}')),
-                const SizedBox(width: 10),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final r in rows)
+          SizedBox(
+            height: 44,
+            child: Row(
+              children: [
                 Expanded(
+                  flex: 5,
+                  child: Row(
+                    children: [
+                      courseDot(r.course.id, size: 10, key: ValueKey('dot-${r.course.id}')),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          c.quadri == QuadriFilter.both ? '${r.course.name} · Q${r.course.quadri}' : r.course.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 15, color: g.ink),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 4,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: Container(
+                      height: 6,
+                      color: g.track,
+                      alignment: Alignment.centerLeft,
+                      child: FractionallySizedBox(
+                        widthFactor: maxSecs == 0 ? 0 : (r.seconds / maxSecs).clamp(0.0, 1.0),
+                        child: ColoredBox(color: g.courseFill(r.course.id), child: const SizedBox(height: 6)),
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 84,
                   child: Text(
-                    c.quadri == QuadriFilter.both ? '${r.course.name} · Q${r.course.quadri}' : r.course.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 15, color: g.ink),
+                    formatMinutesLabel(r.seconds),
+                    textAlign: TextAlign.right,
+                    style: TextStyle(fontSize: 15, color: g.ink, fontFeatures: tabularFigures),
                   ),
                 ),
-              ]),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 4,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: Container(
-                  height: 6,
-                  color: g.track,
-                  alignment: Alignment.centerLeft,
-                  child: FractionallySizedBox(
-                    widthFactor: maxSecs == 0 ? 0 : (r.seconds / maxSecs).clamp(0.0, 1.0),
-                    child: ColoredBox(color: g.courseFill(r.course.id), child: const SizedBox(height: 6)),
-                  ),
-                ),
+          ),
+        Container(
+          height: 44,
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: g.track)),
+          ),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text('Total', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
               ),
-            ),
-            SizedBox(
-              width: 84,
-              child: Text(
-                formatMinutesLabel(r.seconds),
-                textAlign: TextAlign.right,
-                style: TextStyle(fontSize: 15, color: g.ink, fontFeatures: tabularFigures),
+              Text(
+                formatMinutesLabel(total),
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFeatures: tabularFigures),
               ),
-            ),
-          ]),
+            ],
+          ),
         ),
-      Container(
-        height: 44,
-        decoration: BoxDecoration(border: Border(top: BorderSide(color: g.track))),
-        child: Row(children: [
-          const Expanded(child: Text('Total', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
-          Text(formatMinutesLabel(total),
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFeatures: tabularFigures)),
-        ]),
-      ),
-    ]);
+      ],
+    );
   }
 
   /// Choix segmentés en pilules : sélection `ink` sur `ground`, en gras.
   ButtonStyle _pillStyle(GaletColors g) => ButtonStyle(
-        visualDensity: VisualDensity.compact,
-        shape: const WidgetStatePropertyAll(StadiumBorder()),
-        side: const WidgetStatePropertyAll(BorderSide.none),
-        backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? g.ink : g.track),
-        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? g.ground : g.muted),
-        textStyle: WidgetStateProperty.resolveWith(
-            (s) => TextStyle(fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w400)),
-      );
+    visualDensity: VisualDensity.compact,
+    shape: const WidgetStatePropertyAll(StadiumBorder()),
+    side: const WidgetStatePropertyAll(BorderSide.none),
+    backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? g.ink : g.track),
+    foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? g.ground : g.muted),
+    textStyle: WidgetStateProperty.resolveWith(
+      (s) => TextStyle(fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w400),
+    ),
+  );
 
   Widget _cell(BuildContext context, String t, {bool bold = false, bool right = false, bool muted = false}) {
     final g = GaletColors.of(context);
@@ -368,39 +432,42 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 
   TableRow _headerRow(BuildContext context, List<String> cols) => TableRow(
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: GaletColors.of(context).track))),
-        children: [
-          for (var i = 0; i < cols.length; i++) _cell(context, cols[i], muted: true, right: i == 2),
-        ],
-      );
+    decoration: BoxDecoration(
+      border: Border(bottom: BorderSide(color: GaletColors.of(context).track)),
+    ),
+    children: [for (var i = 0; i < cols.length; i++) _cell(context, cols[i], muted: true, right: i == 2)],
+  );
 
-  TableRow _row(BuildContext context, List<String> cols) => TableRow(
-        children: [
-          for (var i = 0; i < cols.length; i++) _cell(context, cols[i], right: i == cols.length - 1),
-        ],
-      );
+  TableRow _row(BuildContext context, List<String> cols) =>
+      TableRow(children: [for (var i = 0; i < cols.length; i++) _cell(context, cols[i], right: i == cols.length - 1)]);
 
   TableRow _blocusRow(BuildContext context, BlocusRow r) {
     final b = r.blocus;
-    return TableRow(children: [
-      _cell(context, b.name),
-      _cell(context, '${shortDateKey(b.startDate)} – ${shortDateKey(b.endDate)}', muted: true),
-      _cell(context, formatMinutesLabel(r.seconds), right: true),
-      Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.end, children: [
-        IconButton(
-          tooltip: 'Modifier',
-          visualDensity: VisualDensity.compact,
-          icon: const Icon(Icons.edit_outlined, size: 18),
-          onPressed: () => _editBlocus(b),
+    return TableRow(
+      children: [
+        _cell(context, b.name),
+        _cell(context, '${shortDateKey(b.startDate)} – ${shortDateKey(b.endDate)}', muted: true),
+        _cell(context, formatMinutesLabel(r.seconds), right: true),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            IconButton(
+              tooltip: 'Modifier',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.edit_outlined, size: 18),
+              onPressed: () => _editBlocus(b),
+            ),
+            IconButton(
+              tooltip: 'Supprimer',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.close, size: 18),
+              onPressed: () => _deleteBlocus(b),
+            ),
+          ],
         ),
-        IconButton(
-          tooltip: 'Supprimer',
-          visualDensity: VisualDensity.compact,
-          icon: const Icon(Icons.close, size: 18),
-          onPressed: () => _deleteBlocus(b),
-        ),
-      ]),
-    ]);
+      ],
+    );
   }
 
   Future<void> _addBlocus() async {
