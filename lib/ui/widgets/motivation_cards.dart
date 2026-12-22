@@ -12,6 +12,7 @@ import '../../core/util.dart';
 import '../controller.dart';
 import '../theme.dart';
 import 'plan_actions.dart';
+import 'wave.dart';
 
 /// À partir de cette hauteur, la carte s'aère : nombres plus grands, nom du cours sous la révision
 /// (cartes de 112 au bureau à la taille par défaut, de 100 sur téléphone : version serrée).
@@ -84,7 +85,10 @@ class MotivationCards extends StatelessWidget {
 /// largeur disponible à l'intérieur de la carte.
 class _Card extends StatelessWidget {
   final Widget Function(bool roomy, double width) builder;
-  const _Card({required this.builder});
+
+  /// Carte mise en avant (révision du jour).
+  final bool highlight;
+  const _Card({required this.builder, this.highlight = false});
 
   @override
   Widget build(BuildContext context) {
@@ -93,7 +97,7 @@ class _Card extends StatelessWidget {
       final roomy = box.maxHeight >= _kRoomyCard;
       return Container(
         padding: EdgeInsets.symmetric(horizontal: 16, vertical: roomy ? 14 : 8),
-        decoration: BoxDecoration(color: g.panel, borderRadius: BorderRadius.circular(22)),
+        decoration: BoxDecoration(color: highlight ? g.highlight : g.panel, borderRadius: BorderRadius.circular(kCardRadius)),
         child: builder(roomy, box.maxWidth - 32),
       );
     });
@@ -101,23 +105,19 @@ class _Card extends StatelessWidget {
 }
 
 TextStyle _headline(GaletColors g) =>
-    TextStyle(fontFamily: kTitleFont, fontSize: 20, fontWeight: FontWeight.w600, color: g.ink, height: 1.15);
+    TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: g.ink, height: 1.15);
 
 TextStyle _line(GaletColors g) => TextStyle(fontSize: 13, color: g.muted, height: 1.3);
 
 const _tab = [FontFeature.tabularFigures()];
 
-/// Le grand nombre d'une carte (blocs du jour, jours avant l'examen) : même police que le minuteur,
-/// pour que les cartes parlent la langue du disque.
+/// Le grand nombre d'une carte (blocs du jour, jours avant l'examen), gras et serré comme le minuteur.
 TextStyle _number(GaletColors g, double size) => TextStyle(
-    fontFamily: kDigitsFont, fontSize: size, fontWeight: FontWeight.w600, color: g.ink, height: 1.0, fontFeatures: _tab);
+    fontSize: size, fontWeight: FontWeight.w800, letterSpacing: -0.03 * size, color: g.ink, height: 1.0);
 
 Widget _bar(GaletColors g, double ratio, Color color) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(4),
-        child: LinearProgressIndicator(value: ratio.clamp(0.0, 1.0), minHeight: 6, color: color, backgroundColor: g.track),
-      ),
+      child: RoundBar(value: ratio, color: color, track: g.track),
     );
 
 /// « 10 h », « 7 h 30 » : objectif hebdomadaire sans décimales inutiles.
@@ -128,13 +128,16 @@ String _hours(int minutes) {
 
 String _plural(int n, String one, String many) => n <= 1 ? '$n $one' : '$n $many';
 
-/// Bouton rond ▶ qui sélectionne un cours ; désactivé pendant une session (le cours ne peut pas
+/// Bouton festonné ▶ qui sélectionne un cours ; désactivé pendant une session (le cours ne peut pas
 /// changer), comme les puces récentes.
 class _PlayButton extends StatelessWidget {
   final AppController c;
   final String courseId;
   final double size;
-  const _PlayButton({required this.c, required this.courseId, this.size = 44});
+
+  /// Sur la carte mise en avant : couleur d'accent.
+  final bool accent;
+  const _PlayButton({required this.c, required this.courseId, this.size = 44, this.accent = false});
 
   @override
   Widget build(BuildContext context) {
@@ -145,12 +148,12 @@ class _PlayButton extends StatelessWidget {
       child: Opacity(
         opacity: c.busy ? 0.5 : 1,
         child: Material(
-          color: g.selected,
-          shape: const CircleBorder(),
+          color: accent ? g.accent : g.selected,
+          shape: const ScallopBorder(),
           child: InkWell(
-            customBorder: const CircleBorder(),
+            customBorder: const ScallopBorder(),
             onTap: c.busy ? null : () => c.selectCourse(courseId),
-            child: SizedBox(width: size, height: size, child: Icon(Icons.play_arrow_rounded, color: g.ink)),
+            child: SizedBox(width: size, height: size, child: Icon(Icons.play_arrow_rounded, color: accent ? g.onAccent : g.ink)),
           ),
         ),
       ),
@@ -171,6 +174,7 @@ class _TodayCard extends StatelessWidget {
     final g = GaletColors.of(context);
     final r = revision;
     return _Card(
+      highlight: r != null,
       builder: (roomy, width) => Row(children: [
         Expanded(
           child: Column(
@@ -183,7 +187,7 @@ class _TodayCard extends StatelessWidget {
         ),
         if (r != null) ...[
           const SizedBox(width: 12),
-          _PlayButton(c: c, courseId: r.plan.courseId, size: roomy ? 52 : 44),
+          _PlayButton(c: c, courseId: r.plan.courseId, size: roomy ? 56 : 48, accent: true),
         ],
       ]),
     );
@@ -194,7 +198,8 @@ class _TodayCard extends StatelessWidget {
     final est = p.estimatedMinutes;
     final course = c.store.courseById(p.courseId)?.name ?? '';
     final done = formatMinutesLabel(fill.seconds);
-    final headline = _headline(g).copyWith(fontSize: roomy ? 20 : 18);
+    final headline = _headline(g).copyWith(fontSize: roomy ? 20 : 18, color: g.onHighlight);
+    final line = _line(g).copyWith(color: g.onHighlight);
     return [
       // Le titre de la révision passe sur deux lignes plutôt que d'être coupé à la première.
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -213,19 +218,19 @@ class _TodayCard extends StatelessWidget {
       if (roomy)
         Padding(
           padding: const EdgeInsets.only(top: 2, left: 18),
-          child: Text(course, style: _line(g), maxLines: 1, overflow: TextOverflow.ellipsis),
+          child: Text(course, style: line, maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
-      if (est != null) _bar(g, fill.seconds / (est * 60), courseColor(p.courseId)) else const SizedBox(height: 6),
+      if (est != null) _bar(g, fill.seconds / (est * 60), g.courseFill(p.courseId)) else const SizedBox(height: 6),
       Row(children: [
         Expanded(
           child: Text(est != null ? '$done sur ${estimateLabel(est)}' : '$done faites',
-              style: _line(g).copyWith(fontFeatures: _tab), maxLines: 1, overflow: TextOverflow.ellipsis),
+              style: line.copyWith(fontFeatures: _tab), maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
         if (others > 0) ...[
           const SizedBox(width: 8),
           Tooltip(
             message: _plural(others, 'autre révision', 'autres révisions'),
-            child: Text('+$others', style: _line(g).copyWith(fontWeight: FontWeight.w700)),
+            child: Text('+$others', style: line.copyWith(fontWeight: FontWeight.w700)),
           ),
         ],
       ]),
@@ -404,7 +409,7 @@ class _DayRing extends StatelessWidget {
             return CustomPaint(
               key: const ValueKey('day-ring'),
               painter: _DayRingPainter(
-                colors: [for (final id in p.courseIds) courseColor(id)],
+                colors: [for (final id in p.courseIds) g.courseFill(id)],
                 total: p.total,
                 stroke: stroke,
                 empty: g.selected,
@@ -532,7 +537,7 @@ class _ExamCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(child: Text(name, style: _line(g), maxLines: 1, overflow: TextOverflow.ellipsis)),
               ]),
-              if (planned > 0) _bar(g, e.studiedSeconds / (planned * 60), courseColor(e.exam.courseId)),
+              if (planned > 0) _bar(g, e.studiedSeconds / (planned * 60), g.courseFill(e.exam.courseId)),
               Text(
                 planned > 0 ? '$studied / ${formatMinutesLabel(planned * 60)}' : '$studied révisées',
                 style: TextStyle(fontSize: 12, color: g.muted, fontFeatures: _tab),

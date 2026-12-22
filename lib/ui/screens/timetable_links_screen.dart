@@ -5,6 +5,7 @@ import '../../core/timetable.dart';
 import '../controller.dart';
 import '../layout.dart';
 import '../theme.dart';
+import '../widgets/segments.dart';
 
 /// « Lier les cours » : chaque code de l'horaire ECAM est lié à un cours, ou ignoré.
 /// Les codes sans décision viennent en premier. `focusCode` met un code en évidence.
@@ -249,10 +250,10 @@ class _NewCourseDialogState extends State<_NewCourseDialog> {
             ),
           ],
           const SizedBox(height: 16),
-          SegmentedButton<int>(
-            segments: const [ButtonSegment(value: 1, label: Text('Q1')), ButtonSegment(value: 2, label: Text('Q2'))],
-            selected: {_quadri},
-            onSelectionChanged: (s) => setState(() => _quadri = s.first),
+          Segments<int>(
+            items: const [(1, 'Q1'), (2, 'Q2')],
+            selected: _quadri,
+            onChanged: (v) => setState(() => _quadri = v),
           ),
         ]),
       ),

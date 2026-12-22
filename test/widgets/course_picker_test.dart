@@ -159,7 +159,7 @@ void main() {
     await _end(t, c);
   });
 
-  testWidgets('badge d\'examen J‑N pour un examen dans les 30 jours', (t) async {
+  testWidgets('badge d\'examen J-N pour un examen dans les 30 jours', (t) async {
     final c = await _pump(t);
     final id = _id(c, 'Anatomie II');
     // Le sélecteur suit l'horloge de l'appli (FakeClock), pas DateTime.now().
@@ -172,7 +172,7 @@ void main() {
       time: '09:00',
     );
     await t.pump();
-    expect(find.text('J‑5'), findsOneWidget);
+    expect(find.text('J-5'), findsOneWidget);
     await _end(t, c);
   });
 

@@ -8,8 +8,8 @@ exam-cram periods), plans revisions and exams, imports the ECAM timetable, and s
 WebDAV (Nextcloud or any other server).
 
 Written in **Flutter**. It replaces an older Electron app (1.x), with a much smaller package and a
-simpler interface (the "Galet" design: dark theme by default, light or system theme on request). The
-interface is in French.
+simpler interface: dark theme by default, light or system theme on request, wallpaper colours on
+Android 12 and later. The interface is in French.
 
 ## Features
 
@@ -20,17 +20,17 @@ interface is in French.
   comes from its courses). A **Q1 / Q2 / Q1+Q2 toggle** in the side bar (top bar on phones) filters the
   courses shown everywhere: timer, courses, planning, statistics, motivation cards. The choice is kept
   per device (`device.json`).
-- **Timer**: a large disc (digits in Fraunces) with two small "planet" bubbles showing when the current
-  phase started and when it should end, and an overtime halo once the Pomodoro target is passed. As the
-  window gets smaller the disc first shrinks (down to 240 px) to keep the motivation cards, then the
-  cards hide, then the markers and planets, then the disc shrinks further, and finally only the disc
+- **Timer**: a large ring with bold digits. The elapsed part is a wave, the rest a smooth arc; once the
+  Pomodoro target is passed the whole ring becomes a wave. The start and end times are written below.
+  As the window gets smaller the ring first shrinks (down to 208 px) to keep the motivation cards, then
+  the cards hide, then the markers and times, then the ring shrinks further, and finally only the ring
   remains (tap it to pause).
 - **Course selection**: a searchable course picker (**Ctrl+K**) with sections **Aujourd'hui** (today's
   classes from the ECAM timetable), **Prévu** (revisions planned for today or tomorrow) and **Récents**
   (**Alt+1 … Alt+3** pick the first three). On a wide desktop window the picker stays open next to the
-  timer; otherwise it opens as a sheet, and on phones from the course pill in the top bar. Each course
+  timer; otherwise it opens as a sheet, and on phones from the course name at the top. Each course
   has its own colour, derived from its id, so it is the same on every device. A planned revision also
-  shows as a "Révision prévue" chip in the timer header.
+  shows as a "Révision prévue" chip in the timer header (not on phones, where the first card offers it).
 - **Pomodoro**: adjustable work block (default 25 min), short and long breaks (long break after N
   blocks). Each phase is started by hand. When the target is reached you get a sound, a desktop
   notification and the window comes to the front, **but the timer keeps running** (overtime) so your
@@ -46,7 +46,7 @@ interface is in French.
   can have several; its open markers are listed under the course title on the timer screen (3 lines,
   then "+N" to unfold the rest). Tap a marker to edit it in place (Enter or clicking elsewhere saves,
   Esc cancels, an empty text deletes it), tick ✓ when that part is finished, and add one with
-  "+ repère" (also in the ⋯ menu). During a Pomodoro break and on the Flow review the markers are
+  "+ repère" (or ⋯ → "Repère"). During a Pomodoro break and on the Flow review the markers are
   highlighted, with the first one ready to edit. Markers are not study time and never appear in the
   history.
 - **Manual time and history** (⋯ menu): **Temps** adds a duration on a date after the fact;
@@ -69,8 +69,9 @@ interface is in French.
   for its part.
 - **Blocus (exam-cram periods)**: named date ranges; for the filtered course, one total per blocus next
   to the total over the whole period. Several can coexist; deleting one never deletes study time.
-- **Theme**: dark (default), light or system. Bundled fonts: Fraunces (timer digits), Bricolage
-  Grotesque (titles), Atkinson Hyperlegible Next (body text).
+- **Theme**: dark (default), light or system. On Android 12 and later the colours follow the wallpaper
+  (Material You); elsewhere the app has its own palette. Course colours are the same everywhere. Bundled
+  font: Onest.
 - **WebDAV sync**: at start-up, at a regular interval, on close and on demand. See below.
 - **Data location**: default per-OS folder, **portable mode**, or any folder you choose.
 - **Single instance** (desktop): launching the app a second time brings the open window to the front.
@@ -290,10 +291,11 @@ lib/core/       pure Dart, no Flutter: models, data_store, merge, sync, webdav_c
                 session, day_split, stats, motivation, planning, quadri, catalog, course_colors,
                 timetable, timetable_source, ecam_transform, exam_import, paths, device_config,
                 single_instance, close_log, formatting, util
-lib/platform/   window (window_manager), alerts (sound, notify-send, vibration), Android session backend
-lib/ui/         controller, app shell, layout, theme (Galet colours), French localizations,
+lib/platform/   window (window_manager), alerts (sound, notify-send, vibration), wallpaper colours,
+                Android session backend
+lib/ui/         controller, app shell, layout, theme (Galet or wallpaper colours), French localizations,
                 screens/ (timer, courses, planning, stats, settings, timetable links),
-                widgets/ (course picker, markers, motivation cards, timer disc, charts, heatmap, dialogs)
+                widgets/ (course picker, markers, motivation cards, timer ring, segments, charts, heatmap, dialogs)
 test/           unit tests (core) and widget tests (test/widgets/)
 scripts/        bootstrap and build scripts      installer/   Inno Setup script
 tool/           make_icons.py (app icons)
@@ -305,4 +307,4 @@ docs/           design specs
 - No tray icon, no drag-and-drop reordering, no CSV export, no sync conflict screen (automatic merge
   only).
 - No iOS build.
-- No dynamic wallpaper colour and no colour palettes: the theme is Galet dark, light or system.
+- No choice of colour palette; wallpaper colours only on Android 12 and later.

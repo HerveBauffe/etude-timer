@@ -82,6 +82,31 @@ void main() {
       expect(find.byType(Dialog), findsNothing);
     });
 
+    testWidgets('vue semaine : la révision du jour se dépose sur un autre jour, un appui montre ce jour', (t) async {
+      final d = setup(revDate: '2026-12-20');
+      await pumpPlanning(t, d, size: const Size(400, 800));
+      await t.tap(find.text('Semaine'));
+      await t.pumpAndSettle();
+      // Dimanche 20 décembre, choisi d'office : sa révision est dans la liste.
+      expect(find.text('dim. 20 déc.'), findsOneWidget);
+      await dragTo(t, find.text('Rév'), find.text('17'), longPress: true);
+      expect(dateOf(d, revId), '2026-12-17');
+      await t.tap(find.text('17'));
+      await t.pumpAndSettle();
+      expect(find.text('jeu. 17 déc.'), findsOneWidget);
+      expect(find.text('Rév'), findsOneWidget);
+      await t.tap(find.text('20'));
+      await t.pumpAndSettle();
+      expect(find.text('Rév'), findsNothing);
+      await t.tap(find.text('17'));
+      await t.pumpAndSettle();
+      // Le jour choisi reste affiché en vue mois.
+      await t.tap(find.text('Mois'));
+      await t.pumpAndSettle();
+      expect(find.text('jeu. 17 déc.'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
     testWidgets("appui long relâché sur place ouvre l'édition", (t) async {
       final d = setup(revDate: '2026-12-20');
       await pumpPlanning(t, d, size: const Size(400, 800));

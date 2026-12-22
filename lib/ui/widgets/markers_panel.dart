@@ -174,12 +174,12 @@ class _MarkersPanelState extends State<MarkersPanel> {
     final boxed = widget.emphasize || notes.isNotEmpty;
     return Container(
       decoration: boxed
-          ? BoxDecoration(color: g.raised, borderRadius: BorderRadius.circular(14))
+          ? BoxDecoration(color: g.raised, borderRadius: BorderRadius.circular(kInnerRadius))
           : null,
       foregroundDecoration: widget.emphasize
           ? BoxDecoration(
               border: Border.all(color: g.braise, width: 1.5),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(kInnerRadius),
             )
           : null,
       clipBehavior: boxed ? Clip.antiAlias : Clip.none,

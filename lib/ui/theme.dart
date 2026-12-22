@@ -2,10 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../core/course_colors.dart';
 
-/// Familles de polices embarquées (assets/fonts, licence OFL).
-const kDigitsFont = 'Fraunces';
-const kTitleFont = 'Bricolage Grotesque';
-const kBodyFont = 'Atkinson Hyperlegible Next';
+/// Police embarquée de toute l'interface (assets/fonts, licence OFL).
+const kAppFont = 'Onest';
 
 ThemeMode themeModeFrom(String s) => switch (s) {
       'light' => ThemeMode.light,
@@ -13,15 +11,44 @@ ThemeMode themeModeFrom(String s) => switch (s) {
       _ => ThemeMode.dark,
     };
 
-/// Chiffres de même largeur pour que le minuteur ne « tremble » pas.
+/// Rayon des cartes, panneaux, feuilles et dialogues ; et des éléments posés dedans.
+const double kCardRadius = 28;
+const double kInnerRadius = 16;
+
+/// Chiffres de même largeur (colonnes de nombres alignées).
 const List<FontFeature> tabularFigures = [FontFeature.tabularFigures()];
 
-/// Jetons de couleur « Galet » (voir docs/superpowers/specs/2026-12-01-galet-ui-design.md).
+/// Rapport de contraste WCAG entre deux couleurs.
+double _contrast(Color a, Color b) {
+  final l1 = a.computeLuminance(), l2 = b.computeLuminance();
+  return l1 > l2 ? (l1 + 0.05) / (l2 + 0.05) : (l2 + 0.05) / (l1 + 0.05);
+}
+
+/// Jetons de couleur de l'interface : couleurs « Galet » ([dark], [light]) sur ordinateur, couleurs
+/// du fond d'écran sur Android 12+ ([GaletColors.fromScheme]). Voir
+/// docs/superpowers/specs/2026-12-22-kalimory-restyle-design.md.
 class GaletColors extends ThemeExtension<GaletColors> {
   final Color ground, rail, panel, raised, selected, track, emptyDot, ink, muted;
-  final Color disc, discInk, discLabel, braise, petale, petaleText;
 
-  /// Bleu des graphiques (courbe et carte thermique des statistiques).
+  /// Bloc de travail en cours (anneau, bouton principal), et texte posé dessus.
+  final Color braise, onBraise;
+
+  /// Pause (anneau, bouton principal, examens) ; [petaleText] : la même idée en texte.
+  final Color petale, onPetale, petaleText;
+
+  /// Bloc de travail dont l'objectif est dépassé.
+  final Color overtime, onOvertime;
+
+  /// Choix sélectionné (segments, jour choisi).
+  final Color accent, onAccent;
+
+  /// Carte mise en avant (révision du jour).
+  final Color highlight, onHighlight;
+
+  /// Contour discret (boutons, cases vides) : [emptyDot].
+  Color get outline => emptyDot;
+
+  /// Couleur des graphiques (courbe et carte thermique des statistiques).
   final Color chart;
 
   /// Fond d'une case du Planning selon le temps étudié ce jour-là (niveau de `heatLevel`, 0 à 4).
@@ -41,12 +68,17 @@ class GaletColors extends ThemeExtension<GaletColors> {
     required this.emptyDot,
     required this.ink,
     required this.muted,
-    required this.disc,
-    required this.discInk,
-    required this.discLabel,
     required this.braise,
+    required this.onBraise,
     required this.petale,
+    required this.onPetale,
     required this.petaleText,
+    required this.overtime,
+    required this.onOvertime,
+    required this.accent,
+    required this.onAccent,
+    required this.highlight,
+    required this.onHighlight,
     required this.chart,
   });
 
@@ -60,12 +92,17 @@ class GaletColors extends ThemeExtension<GaletColors> {
     emptyDot: Color(0xFF353948),
     ink: Color(0xFFECEAF2),
     muted: Color(0xFF9EA1B3),
-    disc: Color(0xFFE8E1D3),
-    discInk: Color(0xFF1C1F2A),
-    discLabel: Color(0xFF4A4E60),
     braise: Color(0xFFFF6A4A),
+    onBraise: Color(0xFF1C1F2A),
     petale: Color(0xFFE9B8CB),
+    onPetale: Color(0xFF1C1F2A),
     petaleText: Color(0xFFF2C6D6),
+    overtime: Color(0xFFFF6A4A),
+    onOvertime: Color(0xFF1C1F2A),
+    accent: Color(0xFFECEAF2),
+    onAccent: Color(0xFF14161D),
+    highlight: Color(0xFF2C3040),
+    onHighlight: Color(0xFFECEAF2),
     chart: Color(0xFF8DB0F5),
   );
 
@@ -79,27 +116,78 @@ class GaletColors extends ThemeExtension<GaletColors> {
     emptyDot: Color(0xFFBDB9C8),
     ink: Color(0xFF1F2538),
     muted: Color(0xFF5B5F73),
-    disc: Color(0xFFF6F0E4),
-    discInk: Color(0xFF1C1F2A),
-    discLabel: Color(0xFF4A4E60),
     braise: Color(0xFFE24A2B),
+    onBraise: Color(0xFF0D0E14),
     petale: Color(0xFFC9799A),
+    onPetale: Color(0xFF1C1F2A),
     petaleText: Color(0xFF9E3F66),
+    overtime: Color(0xFFE24A2B),
+    onOvertime: Color(0xFF0D0E14),
+    accent: Color(0xFF1F2538),
+    onAccent: Color(0xFFE4E2EA),
+    highlight: Color(0xFFD3D0DB),
+    onHighlight: Color(0xFF1F2538),
     chart: Color(0xFF5B7FD0),
   );
+
+  /// Jetons tirés du fond d'écran (Material You) : [s] est le ColorScheme du système.
+  factory GaletColors.fromScheme(ColorScheme s) => GaletColors(
+        ground: s.surface,
+        rail: s.surfaceContainer,
+        panel: s.surfaceContainer,
+        raised: s.surfaceContainerHigh,
+        selected: s.secondaryContainer,
+        track: s.surfaceContainerHighest,
+        emptyDot: s.surfaceContainerHighest,
+        ink: s.onSurface,
+        muted: s.onSurfaceVariant,
+        braise: s.primary,
+        onBraise: s.onPrimary,
+        petale: s.tertiary,
+        onPetale: s.onTertiary,
+        petaleText: s.tertiary,
+        overtime: s.tertiary,
+        onOvertime: s.onTertiary,
+        accent: s.primary,
+        onAccent: s.onPrimary,
+        highlight: s.primaryContainer,
+        onHighlight: s.onPrimaryContainer,
+        chart: s.primary,
+      );
+
+  static final Map<(int, Color), Color> _fills = {};
+
+  /// Couleur d'un cours pour une barre ou un anneau : foncée en thème clair jusqu'à 3:1 sur [track]
+  /// (les teintes pâles y disparaîtraient) ; les pastilles gardent [courseColor].
+  Color courseFill(String courseId) {
+    final base = courseColor(courseId);
+    if (ground.computeLuminance() < 0.5) return base;
+    return _fills.putIfAbsent((courseColorIndex(courseId), track), () {
+      var hsl = HSLColor.fromColor(base);
+      while (hsl.lightness > 0.1 && _contrast(hsl.toColor(), track) < 3) {
+        hsl = hsl.withLightness(hsl.lightness - 0.02);
+      }
+      return hsl.toColor();
+    });
+  }
+
+  /// [c] si un texte de cette couleur se lit sur le fond (4,5:1), sinon l'encre.
+  Color readable(Color c) => _contrast(c, ground) >= 4.5 ? c : ink;
 
   static GaletColors of(BuildContext c) => Theme.of(c).extension<GaletColors>() ?? dark;
 
   List<Color> get _all => [
         ground, rail, panel, raised, selected, track, emptyDot, ink, muted,
-        disc, discInk, discLabel, braise, petale, petaleText, chart, //
+        braise, onBraise, petale, onPetale, petaleText, overtime, onOvertime,
+        accent, onAccent, highlight, onHighlight, chart, //
       ];
 
   @override
   GaletColors copyWith({
     Color? ground, Color? rail, Color? panel, Color? raised, Color? selected, Color? track,
-    Color? emptyDot, Color? ink, Color? muted, Color? disc, Color? discInk, Color? discLabel,
-    Color? braise, Color? petale, Color? petaleText, Color? chart, //
+    Color? emptyDot, Color? ink, Color? muted, Color? braise, Color? onBraise,
+    Color? petale, Color? onPetale, Color? petaleText, Color? overtime, Color? onOvertime,
+    Color? accent, Color? onAccent, Color? highlight, Color? onHighlight, Color? chart, //
   }) =>
       GaletColors(
         ground: ground ?? this.ground,
@@ -111,12 +199,17 @@ class GaletColors extends ThemeExtension<GaletColors> {
         emptyDot: emptyDot ?? this.emptyDot,
         ink: ink ?? this.ink,
         muted: muted ?? this.muted,
-        disc: disc ?? this.disc,
-        discInk: discInk ?? this.discInk,
-        discLabel: discLabel ?? this.discLabel,
         braise: braise ?? this.braise,
+        onBraise: onBraise ?? this.onBraise,
         petale: petale ?? this.petale,
+        onPetale: onPetale ?? this.onPetale,
         petaleText: petaleText ?? this.petaleText,
+        overtime: overtime ?? this.overtime,
+        onOvertime: onOvertime ?? this.onOvertime,
+        accent: accent ?? this.accent,
+        onAccent: onAccent ?? this.onAccent,
+        highlight: highlight ?? this.highlight,
+        onHighlight: onHighlight ?? this.onHighlight,
         chart: chart ?? this.chart,
       );
 
@@ -134,12 +227,17 @@ class GaletColors extends ThemeExtension<GaletColors> {
       emptyDot: l(emptyDot, other.emptyDot),
       ink: l(ink, other.ink),
       muted: l(muted, other.muted),
-      disc: l(disc, other.disc),
-      discInk: l(discInk, other.discInk),
-      discLabel: l(discLabel, other.discLabel),
       braise: l(braise, other.braise),
+      onBraise: l(onBraise, other.onBraise),
       petale: l(petale, other.petale),
+      onPetale: l(onPetale, other.onPetale),
       petaleText: l(petaleText, other.petaleText),
+      overtime: l(overtime, other.overtime),
+      onOvertime: l(onOvertime, other.onOvertime),
+      accent: l(accent, other.accent),
+      onAccent: l(onAccent, other.onAccent),
+      highlight: l(highlight, other.highlight),
+      onHighlight: l(onHighlight, other.onHighlight),
       chart: l(chart, other.chart),
     );
   }
@@ -158,19 +256,13 @@ class GaletColors extends ThemeExtension<GaletColors> {
   int get hashCode => Object.hashAll(_all);
 }
 
-/// Style des chiffres du minuteur : Fraunces (axes SOFT/WONK/opsz/wght), chiffres tabulaires.
+/// Style des chiffres du minuteur : Onest très gras, serré.
 TextStyle timerDigitsStyle(BuildContext c, {double size = 86}) => TextStyle(
-      fontFamily: kDigitsFont,
+      fontFamily: kAppFont,
       fontSize: size,
-      fontWeight: FontWeight.w400,
-      fontVariations: const [
-        FontVariation('SOFT', 100),
-        FontVariation('WONK', 0),
-        FontVariation('opsz', 144),
-        FontVariation('wght', 420),
-      ],
-      fontFeatures: tabularFigures,
-      color: GaletColors.of(c).discInk,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -0.03 * size,
+      color: GaletColors.of(c).ink,
       height: 1,
     );
 
@@ -198,73 +290,113 @@ Widget courseDot(String courseId, {double size = 8, Key? key}) => Container(
       decoration: BoxDecoration(color: courseColor(courseId), shape: BoxShape.circle),
     );
 
-final Map<Brightness, ThemeData> _themeCache = {};
+/// Un thème par luminosité, avec le ColorScheme du fond d'écran dont il vient (null : Galet).
+final Map<Brightness, (ColorScheme?, ThemeData)> _themeCache = {};
 
-/// Thème Material 3 « Galet » pour une luminosité (mis en cache : l'interface se reconstruit à
-/// chaque modification de données).
-ThemeData buildTheme(Brightness brightness) =>
-    _themeCache.putIfAbsent(brightness, () => _buildTheme(brightness));
+/// Thème Material 3 pour une luminosité : couleurs Galet, ou celles du fond d'écran ([wallpaper],
+/// Android 12+). Mis en cache : l'interface se reconstruit à chaque modification de données.
+ThemeData buildTheme(Brightness brightness, {ColorScheme? wallpaper}) {
+  final cached = _themeCache[brightness];
+  if (cached != null && cached.$1 == wallpaper) return cached.$2;
+  final theme = _buildTheme(brightness, wallpaper);
+  _themeCache[brightness] = (wallpaper, theme);
+  return theme;
+}
 
-ThemeData _buildTheme(Brightness brightness) {
-  final g = brightness == Brightness.dark ? GaletColors.dark : GaletColors.light;
-  // La braise signifie uniquement « un minuteur tourne » : elle n'est jamais la couleur primaire.
-  // Le minuteur l'emploie explicitement (anneau, bouton principal, point du jour de la série).
-  final scheme = ColorScheme(
-    brightness: brightness,
-    primary: g.ink,
-    onPrimary: g.ground,
-    secondary: g.petale,
-    onSecondary: g.discInk,
-    error: const Color(0xFFB3261E),
-    onError: Colors.white,
-    surface: g.ground,
-    onSurface: g.ink,
-    onSurfaceVariant: g.muted,
-    surfaceContainerLowest: g.ground,
-    surfaceContainerLow: g.panel,
-    surfaceContainer: g.panel,
-    surfaceContainerHigh: g.raised,
-    surfaceContainerHighest: g.raised,
-    secondaryContainer: g.selected,
-    onSecondaryContainer: g.ink,
-    outline: g.muted,
-    outlineVariant: g.track,
+/// ColorScheme des couleurs Galet. La braise signifie uniquement « un minuteur tourne » : elle n'est
+/// jamais la couleur primaire ; le minuteur l'emploie explicitement (anneau, bouton principal).
+ColorScheme _galetScheme(Brightness brightness, GaletColors g) => ColorScheme(
+      brightness: brightness,
+      primary: g.ink,
+      onPrimary: g.ground,
+      secondary: g.petale,
+      onSecondary: g.onPetale,
+      error: const Color(0xFFB3261E),
+      onError: Colors.white,
+      surface: g.ground,
+      onSurface: g.ink,
+      onSurfaceVariant: g.muted,
+      surfaceContainerLowest: g.ground,
+      surfaceContainerLow: g.panel,
+      surfaceContainer: g.panel,
+      surfaceContainerHigh: g.raised,
+      surfaceContainerHighest: g.raised,
+      secondaryContainer: g.selected,
+      onSecondaryContainer: g.ink,
+      outline: g.muted,
+      outlineVariant: g.track,
+    );
+
+ThemeData _buildTheme(Brightness brightness, ColorScheme? wallpaper) {
+  final g = wallpaper != null
+      ? GaletColors.fromScheme(wallpaper)
+      : brightness == Brightness.dark
+          ? GaletColors.dark
+          : GaletColors.light;
+  final scheme = wallpaper ?? _galetScheme(brightness, g);
+  final base = ThemeData(useMaterial3: true, colorScheme: scheme, brightness: brightness, fontFamily: kAppFont);
+  final text = base.textTheme.apply(fontFamily: kAppFont, bodyColor: g.ink, displayColor: g.ink);
+  // Titres larges et gras ; le corps garde ses graisses.
+  TextStyle? title(TextStyle? s, FontWeight w) => s?.copyWith(fontWeight: w, letterSpacing: -0.01 * (s.fontSize ?? 16));
+  const label = TextStyle(fontFamily: kAppFont, fontSize: 15, fontWeight: FontWeight.w600);
+  const buttonSize = Size(48, 44);
+  final fields = InputDecorationTheme(
+    filled: true,
+    fillColor: g.raised,
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(kInnerRadius), borderSide: BorderSide.none),
   );
-  final base = ThemeData(useMaterial3: true, colorScheme: scheme, brightness: brightness);
-  final text = base.textTheme.apply(fontFamily: kBodyFont, bodyColor: g.ink, displayColor: g.ink);
-  TextStyle? title(TextStyle? s) => s?.copyWith(fontFamily: kTitleFont);
   return base.copyWith(
     scaffoldBackgroundColor: g.ground,
     visualDensity: VisualDensity.standard,
     extensions: [g],
     textTheme: text.copyWith(
-      displayLarge: title(text.displayLarge)?.copyWith(fontFeatures: tabularFigures),
-      displayMedium: title(text.displayMedium),
-      displaySmall: title(text.displaySmall),
-      headlineLarge: title(text.headlineLarge),
-      headlineMedium: title(text.headlineMedium),
-      headlineSmall: title(text.headlineSmall),
-      titleLarge: title(text.titleLarge),
-      titleMedium: title(text.titleMedium),
-      titleSmall: title(text.titleSmall),
+      displayLarge: title(text.displayLarge, FontWeight.w800),
+      displayMedium: title(text.displayMedium, FontWeight.w800),
+      displaySmall: title(text.displaySmall, FontWeight.w800),
+      headlineLarge: title(text.headlineLarge, FontWeight.w800),
+      headlineMedium: title(text.headlineMedium, FontWeight.w800)?.copyWith(fontSize: 34, height: 1.15),
+      headlineSmall: title(text.headlineSmall, FontWeight.w800),
+      titleLarge: title(text.titleLarge, FontWeight.w700),
+      titleMedium: title(text.titleMedium, FontWeight.w700)?.copyWith(fontSize: 18),
+      titleSmall: title(text.titleSmall, FontWeight.w600)?.copyWith(fontSize: 15),
+      labelSmall: text.labelSmall?.copyWith(fontSize: 12),
     ),
     cardTheme: CardThemeData(
       elevation: 0,
       margin: EdgeInsets.zero,
       color: g.panel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kCardRadius)),
     ),
+    filledButtonTheme:
+        FilledButtonThemeData(style: FilledButton.styleFrom(textStyle: label, minimumSize: buttonSize)),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        textStyle: label,
+        minimumSize: buttonSize,
+        foregroundColor: g.ink,
+        side: BorderSide(color: g.outline, width: 1.5),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(textStyle: label)),
     dialogTheme: DialogThemeData(
       backgroundColor: g.raised,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kCardRadius)),
     ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: g.raised,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide.none),
+    // Menus ⋯ : même fond et mêmes arrondis que les autres éléments posés sur une carte.
+    menuTheme: MenuThemeData(
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(g.raised),
+        shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(kInnerRadius))),
+      ),
     ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: g.raised,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kInnerRadius)),
+    ),
+    inputDecorationTheme: fields,
+    dropdownMenuTheme: DropdownMenuThemeData(inputDecorationTheme: fields),
     listTileTheme: ListTileThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kCardRadius)),
     ),
     navigationRailTheme: NavigationRailThemeData(
       backgroundColor: g.rail,
@@ -277,7 +409,7 @@ ThemeData _buildTheme(Brightness brightness) {
     dividerTheme: DividerThemeData(color: g.track, space: 1, thickness: 1),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kInnerRadius)),
     ),
   );
 }

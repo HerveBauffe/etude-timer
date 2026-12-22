@@ -91,7 +91,7 @@ class _MinutesBarChartState extends State<MinutesBarChart> {
                   hoverIndex: hover == null ? null : hi,
                   bar: g.chart,
                   grid: g.track,
-                  labelStyle: TextStyle(fontSize: 10, color: g.muted),
+                  labelStyle: TextStyle(fontFamily: kAppFont, fontSize: 12, color: g.muted),
                 ),
               ),
             ),
@@ -119,14 +119,18 @@ class _BarPainter extends CustomPainter {
     required this.labelStyle,
   });
 
-  void _text(Canvas canvas, String s, Offset anchor, {TextAlign align = TextAlign.center}) {
+  /// Écrit [s] ; [after] : n'écrit rien si le texte commencerait avant. Renvoie son bord droit.
+  double _text(Canvas canvas, String s, Offset anchor, {TextAlign align = TextAlign.center, double? after}) {
     final tp = TextPainter(text: TextSpan(text: s, style: labelStyle), textDirection: TextDirection.ltr)..layout();
     final dx = switch (align) {
       TextAlign.right => -tp.width,
       TextAlign.center => -tp.width / 2,
       _ => 0.0,
     };
-    tp.paint(canvas, anchor + Offset(dx, -tp.height / 2));
+    final left = anchor.dx + dx;
+    if (after != null && left < after) return after;
+    tp.paint(canvas, Offset(left, anchor.dy - tp.height / 2));
+    return left + tp.width;
   }
 
   @override
@@ -168,12 +172,15 @@ class _BarPainter extends CustomPainter {
       );
     }
 
-    // Étiquettes de l'axe X (~8 repères), centrées sous les barres.
+    // Étiquettes de l'axe X (~8 repères), centrées sous les barres ; celles qui se toucheraient sont omises.
     final every = (points.length / 8).ceil().clamp(1, 1 << 20);
+    var after = 0.0;
     for (var i = 0; i < points.length; i++) {
       if (i % every == 0 || i == points.length - 1) {
         final d = parseDateKey(points[i].date);
-        if (d != null) _text(canvas, '${d.day}/${d.month}', Offset(pad.left + (i + 0.5) * slot, size.height - 8));
+        if (d != null) {
+          after = _text(canvas, '${d.day}/${d.month}', Offset(pad.left + (i + 0.5) * slot, size.height - 8), after: after) + 6;
+        }
       }
     }
   }

@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/models.dart';
-import '../core/motivation.dart';
 import '../core/quadri.dart';
+import '../platform/wallpaper_colors.dart';
 import 'controller.dart';
 import 'fr_localizations.dart';
 import 'layout.dart';
@@ -18,19 +18,22 @@ import 'theme.dart';
 
 class EtudeTimerApp extends StatelessWidget {
   final AppController controller;
-  const EtudeTimerApp({super.key, required this.controller});
+
+  /// Couleurs du fond d'écran (Android) ; sans elles, couleurs Galet.
+  final WallpaperColors? wallpaper;
+  const EtudeTimerApp({super.key, required this.controller, this.wallpaper});
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: controller,
+      listenable: Listenable.merge([controller, wallpaper]),
       builder: (context, _) {
         final s = controller.store.data.settings;
         return MaterialApp(
           title: 'Étude Timer',
           debugShowCheckedModeBanner: false,
-          theme: buildTheme(Brightness.light),
-          darkTheme: buildTheme(Brightness.dark),
+          theme: buildTheme(Brightness.light, wallpaper: wallpaper?.value?.light),
+          darkTheme: buildTheme(Brightness.dark, wallpaper: wallpaper?.value?.dark),
           themeMode: themeModeFrom(s.themeMode),
           locale: const Locale('fr'),
           supportedLocales: const [Locale('fr')],
@@ -45,7 +48,7 @@ class EtudeTimerApp extends StatelessWidget {
             controller.window.setTitleBarColors(g.ground, g.ink);
             return child!;
           },
-          home: Shell(controller: controller),
+          home: Shell(controller: controller, onResumed: wallpaper?.load),
         );
       },
     );
@@ -55,7 +58,10 @@ class EtudeTimerApp extends StatelessWidget {
 /// Coque de l'application : rail de navigation à gauche, contenu à droite.
 class Shell extends StatefulWidget {
   final AppController controller;
-  const Shell({super.key, required this.controller});
+
+  /// Retour au premier plan (mobile) : relit les couleurs du fond d'écran.
+  final VoidCallback? onResumed;
+  const Shell({super.key, required this.controller, this.onResumed});
 
   @override
   State<Shell> createState() => _ShellState();
@@ -97,7 +103,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (!isMobilePlatform) return; // sur bureau, perdre le focus ne veut pas dire « en arrière-plan »
-    if (state == AppLifecycleState.resumed) c.onResumed();
+    if (state == AppLifecycleState.resumed) {
+      c.onResumed();
+      widget.onResumed?.call();
+    }
     if (state == AppLifecycleState.paused) c.onBackgrounded();
   }
 
@@ -120,7 +129,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                 const SizedBox(width: 12),
                 Expanded(
                   child: DecoratedBox(
-                    decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(24)),
+                    decoration: BoxDecoration(color: scheme.surface, borderRadius: BorderRadius.circular(kCardRadius)),
                     child: TimerScreen(c: c),
                   ),
                 ),
@@ -170,11 +179,11 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
                       indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       labelTextStyle: WidgetStateProperty.resolveWith((st) => TextStyle(
                             fontSize: 12,
-                            fontWeight: st.contains(WidgetState.selected) ? FontWeight.w500 : FontWeight.w400,
+                            fontWeight: st.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
                             color: st.contains(WidgetState.selected) ? g.ink : g.muted,
                           )),
                       iconTheme: WidgetStateProperty.resolveWith((st) => IconThemeData(
-                            size: 20,
+                            size: 24,
                             color: st.contains(WidgetState.selected) ? g.ink : g.muted,
                           )),
                     ),
@@ -260,8 +269,8 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   }
 }
 
-/// Barre du haut du téléphone : pastille du cours (ou titre de la vue), puce du quadrimestre, synchro ;
-/// sous elle, sur le minuteur, les cours récents.
+/// En-tête du téléphone : cours choisi (un appui ouvre le sélecteur) ou titre de la vue en grand,
+/// puis quadrimestre et synchro.
 class _PhoneTopBar extends StatelessWidget {
   final AppController c;
   final String title;
@@ -269,81 +278,75 @@ class _PhoneTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final g = GaletColors.of(context);
-    final onTimer = c.view == AppView.timer;
-    final course = onTimer ? c.store.courseById(c.activeCourseId) : null;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 8, 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: onTimer
-                    ? Align(alignment: Alignment.centerLeft, child: _CoursePill(c: c, course: course))
-                    : Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontFamily: kTitleFont, fontSize: 22, fontWeight: FontWeight.w600, color: g.ink),
-                      ),
-              ),
-              const SizedBox(width: 8),
-              _QuadriChip(c: c),
-              const SizedBox(width: 4),
-              _SyncButton(c: c),
-            ],
+    final course = c.view == AppView.timer ? c.store.courseById(c.activeCourseId) : null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 14, 6),
+      child: SizedBox(
+        height: 60,
+        child: Row(children: [
+          Expanded(
+            child: c.view == AppView.timer
+                ? _CourseTitle(c: c, course: course)
+                : Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontSize: 32)),
           ),
-        ),
-        if (onTimer) _RecentChips(c: c),
-      ],
+          const SizedBox(width: 8),
+          _QuadriChip(c: c),
+          const SizedBox(width: 8),
+          _SyncButton(c: c),
+        ]),
+      ),
     );
   }
 }
 
-class _CoursePill extends StatelessWidget {
+/// UE en petit, cours en grand ; ouvre le sélecteur (récents en tête), sauf pendant un bloc de travail.
+class _CourseTitle extends StatelessWidget {
   final AppController c;
   final Course? course;
-  const _CoursePill({required this.c, required this.course});
+  const _CourseTitle({required this.c, required this.course});
 
   @override
   Widget build(BuildContext context) {
     final g = GaletColors.of(context);
     final course = this.course;
-    return Material(
-      color: g.raised,
-      borderRadius: BorderRadius.circular(22),
+    final ue = course == null ? null : c.store.ueById(course.ueId);
+    return Semantics(
+      button: true,
+      hint: c.busy ? null : 'Changer de cours',
       child: InkWell(
-        borderRadius: BorderRadius.circular(22),
-        // Pas de changement de cours pendant un bloc de travail.
+        borderRadius: BorderRadius.circular(kInnerRadius),
         onTap: c.busy ? null : () => showCoursePickerSheet(context, c),
-        child: Container(
-          height: 44,
-          padding: const EdgeInsets.only(left: 16, right: 10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (course != null) ...[
-                courseDot(course.id, size: 12),
-                const SizedBox(width: 10),
-              ],
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (ue != null)
+              Text(ue.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 14, height: 1.2, color: g.muted)),
+            Row(children: [
+              if (course != null) ...[courseDot(course.id, size: 14), const SizedBox(width: 10)],
               Flexible(
                 child: Text(
                   course?.name ?? 'Choisir un cours',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontFamily: kTitleFont,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: course == null ? g.muted : g.ink,
+                    fontSize: course == null ? 24 : 28,
+                    height: 1.2,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.6,
+                    color: g.ink,
                   ),
                 ),
               ),
-              if (!c.busy) Icon(Icons.expand_more, size: 22, color: g.muted),
-            ],
-          ),
+              if (!c.busy) Icon(Icons.expand_more_rounded, size: 26, color: g.muted),
+            ]),
+          ],
         ),
       ),
     );
@@ -363,53 +366,19 @@ class _QuadriChip extends StatelessWidget {
     return Tooltip(
       message: 'Quadrimestre affiché : ${c.quadri.label} (toucher pour passer à ${next.label})',
       child: Material(
-        color: Colors.transparent,
-        shape: StadiumBorder(side: BorderSide(color: g.emptyDot)),
+        color: g.raised,
+        shape: const StadiumBorder(),
         child: InkWell(
           customBorder: const StadiumBorder(),
           onTap: () => c.setQuadri(next),
           child: Container(
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            height: 44,
+            constraints: const BoxConstraints(minWidth: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             alignment: Alignment.center,
             child: Text(c.quadri.label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: g.ink)),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Rangée défilante des cours récents, sous la barre du haut (vue minuteur).
-class _RecentChips extends StatelessWidget {
-  final AppController c;
-  const _RecentChips({required this.c});
-
-  @override
-  Widget build(BuildContext context) {
-    final ids = recentCourseIds(c.store.data, pickerListedIds(c), limit: 6);
-    if (ids.isEmpty) return const SizedBox.shrink();
-    final active = c.activeCourseId;
-    return SizedBox(
-      height: 44,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-        itemCount: ids.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, i) {
-          final course = c.store.courseById(ids[i]);
-          if (course == null) return const SizedBox.shrink();
-          return RecentCourseChip(
-            name: course.name,
-            id: course.id,
-            height: 36,
-            maxWidth: 180,
-            selected: course.id == active,
-            enabled: !c.busy,
-            onTap: () => c.selectCourse(course.id),
-          );
-        },
       ),
     );
   }
@@ -490,7 +459,7 @@ class _DrawerItem extends StatelessWidget {
               Text(label,
                   style: TextStyle(
                     fontSize: 15,
-                    fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                     color: selected ? g.ink : g.muted,
                   )),
             ]),
@@ -582,7 +551,7 @@ class _NavItem extends StatelessWidget {
                 label,
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   color: selected ? g.ink : g.muted,
                 ),
               ),
@@ -617,7 +586,7 @@ class _QuadriToggle extends StatelessWidget {
         button: true,
         selected: selected,
         child: Material(
-          color: selected ? g.ink : Colors.transparent,
+          color: selected ? g.accent : Colors.transparent,
           borderRadius: BorderRadius.circular(16),
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
@@ -631,7 +600,7 @@ class _QuadriToggle extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                    color: selected ? g.ground : g.muted,
+                    color: selected ? g.onAccent : g.muted,
                   ),
                 ),
               ),

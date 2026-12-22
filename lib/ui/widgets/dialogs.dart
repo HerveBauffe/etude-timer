@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/models.dart';
 import '../../core/util.dart';
 import '../theme.dart';
+import 'segments.dart';
 
 /// Boîtes de dialogue Material 3 communes à toute l'appli.
 
@@ -506,14 +507,10 @@ class _CourseDialogState extends State<_CourseDialog> {
             const SizedBox(height: 16),
             Text('Quadrimestre', style: Theme.of(context).textTheme.labelLarge),
             const SizedBox(height: 8),
-            SegmentedButton<int>(
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: 1, label: Text('Q1')),
-                ButtonSegment(value: 2, label: Text('Q2')),
-              ],
-              selected: {_quadri},
-              onSelectionChanged: (v) => setState(() => _quadri = v.first),
+            Segments<int>(
+              items: const [(1, 'Q1'), (2, 'Q2')],
+              selected: _quadri,
+              onChanged: (v) => setState(() => _quadri = v),
             ),
             const SizedBox(height: 8),
             Text(
@@ -653,14 +650,10 @@ class _PlanDialogState extends State<_PlanDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SegmentedButton<PlanKind>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: PlanKind.revision, label: Text('Révision')),
-                  ButtonSegment(value: PlanKind.exam, label: Text('Examen')),
-                ],
-                selected: {_kind},
-                onSelectionChanged: (v) => setState(() => _kind = v.first),
+              Segments<PlanKind>(
+                items: const [(PlanKind.revision, 'Révision'), (PlanKind.exam, 'Examen')],
+                selected: _kind,
+                onChanged: (v) => setState(() => _kind = v),
               ),
               const SizedBox(height: 16),
               TextField(
