@@ -159,6 +159,9 @@ static void my_application_activate(GApplication* application) {
   }
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
+  // Impeller (OpenGL), moteur par défaut de Flutter sous Linux, dessine mal les cercles : arcs en
+  // escalier et triangles parasites aux coins des anneaux. Skia les rend correctement.
+  fl_dart_project_set_enable_impeller(project, FALSE);
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
 
