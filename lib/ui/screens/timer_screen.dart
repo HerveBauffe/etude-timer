@@ -16,7 +16,8 @@ import '../widgets/course_picker.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/markers_panel.dart';
 import '../widgets/motivation_cards.dart';
-import '../widgets/timer_disc.dart';
+import '../widgets/segments.dart';
+import '../widgets/timer_ring.dart';
 
 /// Écran du minuteur « Galet » : en-tête, repères du cours, disque, points du cycle, commandes et
 /// cartes. Les éléments disparaissent dans l'ordre de [timerLayoutFor] quand la place manque ;
@@ -38,7 +39,7 @@ class TimerScreen extends StatelessWidget {
   String _pomodoroStart(PomodoroEngine p) =>
       _hhmm(p.now().subtract(Duration(milliseconds: (p.elapsedSeconds * 1000).round())));
 
-  _DiscView _pomodoroView() {
+  _RingView _pomodoroView() {
     final p = c.pomodoro;
     final s = c.store.data.settings;
     final n = s.blocksBeforeLongBreak;
@@ -46,48 +47,48 @@ class TimerScreen extends StatelessWidget {
     final ready = formatHMS(s.workMin * 60);
     switch (p.phase) {
       case PomoPhase.idle:
-        return _DiscView(ready, 'Prêt à démarrer', 0, DiscPhase.work);
+        return _RingView(ready, 'Prêt à démarrer', 0, RingPhase.work);
       case PomoPhase.work:
         final start = _pomodoroStart(p);
         final rem = p.remainingSeconds;
         if (rem > 0) {
-          return _DiscView(formatHMS(rem.ceil()), 'Bloc ${p.blockIndex} sur $n$paused', p.elapsedSeconds / p.totalSeconds,
-              DiscPhase.work,
-              startPlanet: start, endPlanet: _hhmm(p.now().add(Duration(seconds: rem.ceil()))));
+          return _RingView(formatHMS(rem.ceil()), 'Bloc ${p.blockIndex} sur $n$paused', p.elapsedSeconds / p.totalSeconds,
+              RingPhase.work,
+              start: start, end: _hhmm(p.now().add(Duration(seconds: rem.ceil()))));
         }
-        return _DiscView('+${formatHMS((-rem).floor())}', 'Objectif atteint, le temps continue$paused', 1,
-            DiscPhase.overtime,
-            startPlanet: start, endPlanet: 'prête');
+        return _RingView('+${formatHMS((-rem).floor())}', 'Objectif atteint, le temps continue$paused', 1,
+            RingPhase.overtime,
+            start: start, end: 'prête');
       case PomoPhase.shortBreak || PomoPhase.longBreak:
         final long = p.phase == PomoPhase.longBreak;
         final rem = p.remainingSeconds;
-        return _DiscView(formatHMS(rem.ceil()), '${long ? 'Grande pause' : 'Petite pause'}$paused',
-            p.elapsedSeconds / p.totalSeconds, DiscPhase.pause,
-            startPlanet: _pomodoroStart(p),
-            endPlanet: _hhmm(p.now().add(Duration(seconds: rem.ceil()))));
+        return _RingView(formatHMS(rem.ceil()), '${long ? 'Grande pause' : 'Petite pause'}$paused',
+            p.elapsedSeconds / p.totalSeconds, RingPhase.pause,
+            start: _pomodoroStart(p),
+            end: _hhmm(p.now().add(Duration(seconds: rem.ceil()))));
     }
   }
 
-  _DiscView _flowView() {
+  _RingView _flowView() {
     final f = c.flow;
     switch (f.phase) {
       case FlowPhase.working:
         final e = f.elapsedSeconds;
         // Un tour d'anneau par heure : minutes écoulées dans l'heure en cours.
-        return _DiscView(formatHMS(e), 'Flow Zone${f.paused ? ' · en pause' : ''}', (e % 3600) / 3600, DiscPhase.flow,
-            startPlanet: f.startedAt == null ? null : _hhmm(f.startedAt!));
+        return _RingView(formatHMS(e), 'Flow Zone${f.paused ? ' · en pause' : ''}', (e % 3600) / 3600, RingPhase.flow,
+            start: f.startedAt == null ? null : _hhmm(f.startedAt!));
       case FlowPhase.breakTime:
         final rem = f.breakRemainingSeconds;
-        return _DiscView(formatHMS(rem.ceil()), 'Pause méritée',
-            f.breakTotalSeconds == 0 ? 0 : 1 - rem / f.breakTotalSeconds, DiscPhase.pause);
+        return _RingView(formatHMS(rem.ceil()), 'Pause méritée',
+            f.breakTotalSeconds == 0 ? 0 : 1 - rem / f.breakTotalSeconds, RingPhase.pause);
       case FlowPhase.idle || FlowPhase.review:
-        return const _DiscView('00:00', 'Flow Zone', 0, DiscPhase.flow);
+        return const _RingView('00:00', 'Flow Zone', 0, RingPhase.flow);
     }
   }
 
   /// Action du toucher sur le disque quand les commandes sont masquées : pause / reprise, ou
   /// démarrage au repos.
-  VoidCallback? _discTap() {
+  VoidCallback? _ringTap() {
     final hasCourse = c.selectedCourseId != null;
     if (c.mode == TimerMode.pomodoro) {
       if (c.pomodoro.isRunning) return c.toggleSessionPause;
@@ -100,26 +101,39 @@ class TimerScreen extends StatelessWidget {
     };
   }
 
-  Widget _disc(TimerLayout layout) {
+  _RingView _view() => c.mode == TimerMode.pomodoro ? _pomodoroView() : _flowView();
+
+  /// Heures sous l'anneau : « 14:05 → 14:30 », ou « Commencé à 14:05 » quand la fin est ouverte.
+  Widget _times(BuildContext context) {
+    final g = GaletColors.of(context);
+    return ValueListenableBuilder<int>(
+      valueListenable: c.tick,
+      builder: (context, _, __) => Text(
+        _view().times,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 15, color: g.muted),
+      ),
+    );
+  }
+
+  Widget _ring(TimerLayout layout) {
     return ValueListenableBuilder<int>(
       valueListenable: c.tick,
       builder: (context, _, __) {
-        final v = c.mode == TimerMode.pomodoro ? _pomodoroView() : _flowView();
+        final v = _view();
         // En pause (y compris en dépassement), rien ne tourne : pas de braise sur le disque.
         final paused = c.mode == TimerMode.pomodoro
             ? c.pomodoro.isRunning && c.pomodoro.paused
             : c.flow.phase == FlowPhase.working && c.flow.paused;
-        return TimerDisc(
-          size: layout.discSize,
+        return TimerRing(
+          size: layout.ringSize,
           progress: v.progress,
           phase: v.phase,
           digits: v.digits,
           label: v.label,
-          startPlanet: v.startPlanet,
-          endPlanet: v.endPlanet,
-          showPlanets: layout.planets,
           paused: paused,
-          onTap: layout.chrome ? null : _discTap(),
+          onTap: layout.chrome ? null : _ringTap(),
           semanticsLabel: '${v.digits}, ${v.label}',
         );
       },
@@ -157,18 +171,15 @@ class TimerScreen extends StatelessWidget {
           final view = View.of(context);
           final keyboard = view.viewInsets.bottom / view.devicePixelRatio;
           final area = Size(box.maxWidth, box.maxHeight + keyboard);
-          final layout = timerLayoutFor(area, markerLines: markers, compact: compact, markersRow: course != null);
-          final square = SizedBox.square(dimension: layout.discSize, child: _disc(layout));
-          // Seule la hauteur utile du disque est réservée : la marge de sa boîte déborde.
-          final disc = SizedBox(
-            key: const ValueKey('disc-space'),
-            height: layout.discSpace,
-            width: layout.discSize,
-            child: OverflowBox(
-              minHeight: layout.discSize,
-              maxHeight: layout.discSize,
-              child: square,
-            ),
+          final layout = timerLayoutFor(area,
+              markerLines: markers,
+              compact: compact,
+              markersRow: course != null,
+              header: topBarPicker ? kHeaderPhone : kHeaderShort);
+          final ring = SizedBox(
+            key: const ValueKey('ring-space'),
+            height: layout.ringSpace,
+            child: Center(child: _ring(layout)),
           );
           // Même arbre avec ou sans clavier : sinon le panneau serait recréé et sa saisie perdue.
           Widget sized(Widget child) => ClipRect(
@@ -180,7 +191,7 @@ class TimerScreen extends StatelessWidget {
                   child: child,
                 ),
               );
-          if (!layout.chrome) return sized(Center(child: disc));
+          if (!layout.chrome) return sized(Center(child: ring));
           // En-tête, repères, disque et commandes dans la colonne du minuteur ; les cartes peuvent
           // déborder de chaque côté quand la fenêtre est large ([cardsWidthFor]).
           final column = math.min(box.maxWidth, kTimerColumnWidth);
@@ -191,13 +202,15 @@ class TimerScreen extends StatelessWidget {
               child: Column(
                 children: [
                   SizedBox(
-                    height: kHeaderShort,
+                    height: topBarPicker ? kHeaderPhone : kHeaderShort,
                     width: column,
-                    child: _Header(c: c, course: course, sidebarVisible: sidebarVisible, topBarPicker: topBarPicker),
+                    child: topBarPicker
+                        ? Align(alignment: Alignment.topCenter, child: _ModeChoice(c: c, expand: true))
+                        : _Header(c: c, course: course, sidebarVisible: sidebarVisible),
                   ),
                   if (layout.note && course != null)
                     SizedBox(
-                      height: headerHeightFor(markers) - kHeaderShort,
+                      height: markersHeightFor(markers),
                       width: column,
                       child: Align(
                         alignment: Alignment.topLeft,
@@ -213,11 +226,12 @@ class TimerScreen extends StatelessWidget {
                         ),
                       ),
                     ),
-                  disc,
+                  ring,
+                  if (layout.times) SizedBox(height: kTimesHeight, child: Center(child: _times(context))),
                   SizedBox(
                     height: kControlsHeight,
                     width: column,
-                    child: _Controls(c: c, course: course, markersVisible: layout.note),
+                    child: _Controls(c: c, course: course, markersVisible: layout.note, phase: () => _view().phase),
                   ),
                   const Spacer(),
                   if (layout.cards)
@@ -237,14 +251,21 @@ class TimerScreen extends StatelessWidget {
 }
 
 /// Contenu du disque pour l'état courant des moteurs.
-class _DiscView {
+class _RingView {
   final String digits;
   final String label;
   final double progress;
-  final DiscPhase phase;
-  final String? startPlanet;
-  final String? endPlanet;
-  const _DiscView(this.digits, this.label, this.progress, this.phase, {this.startPlanet, this.endPlanet});
+  final RingPhase phase;
+  final String? start;
+  final String? end;
+  const _RingView(this.digits, this.label, this.progress, this.phase, {this.start, this.end});
+
+  String get times => switch ((start, end)) {
+        (null, _) => '',
+        (final s?, null) => 'Commencé à $s',
+        (final s?, 'prête') => 'Commencé à $s · pause prête',
+        (final s?, final e?) => '$s → $e',
+      };
 }
 
 String _hhmm(DateTime d) => '${pad2(d.hour)}:${pad2(d.minute)}';
@@ -255,8 +276,7 @@ class _Header extends StatelessWidget {
   final AppController c;
   final Course? course;
   final bool sidebarVisible;
-  final bool topBarPicker;
-  const _Header({required this.c, required this.course, required this.sidebarVisible, required this.topBarPicker});
+  const _Header({required this.c, required this.course, required this.sidebarVisible});
 
   @override
   Widget build(BuildContext context) {
@@ -269,11 +289,9 @@ class _Header extends StatelessWidget {
     if (course == null) {
       title = Align(
         alignment: Alignment.centerLeft,
-        child: sidebarVisible || topBarPicker
+        child: sidebarVisible
             ? Text(
-                topBarPicker
-                    ? 'Choisis un cours en haut pour commencer.'
-                    : 'Choisis un cours dans la liste pour commencer.',
+                'Choisis un cours dans la liste pour commencer.',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 15, color: g.muted),
@@ -297,7 +315,7 @@ class _Header extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 14, height: 1.2, color: g.muted)),
             ),
-            if (!sidebarVisible && !topBarPicker && !busy) ...[
+            if (!sidebarVisible && !busy) ...[
               const SizedBox(width: 8),
               Flexible(
                 child: TextButton.icon(
@@ -326,7 +344,8 @@ class _Header extends StatelessWidget {
                 style: TextStyle(
                   fontSize: compact ? 28 : 40,
                   height: 1.1,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.8,
                   color: g.ink,
                 ),
               ),
@@ -367,7 +386,7 @@ class _Header extends StatelessWidget {
           // Le sélecteur de mode se réduit plutôt que de pousser le titre hors de l'écran.
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
-            child: FittedBox(fit: BoxFit.scaleDown, child: _ModePill(c: c)),
+            child: FittedBox(fit: BoxFit.scaleDown, child: _ModeChoice(c: c)),
           ),
         ],
       ),
@@ -375,58 +394,19 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Interrupteur Pomodoro / Flow Zone, bloqué pendant une séance.
-class _ModePill extends StatelessWidget {
+/// Choix Pomodoro / Flow Zone, bloqué tant qu'un minuteur tourne (pause Pomodoro comprise).
+class _ModeChoice extends StatelessWidget {
   final AppController c;
-  const _ModePill({required this.c});
+  final bool expand;
+  const _ModeChoice({required this.c, this.expand = false});
 
   @override
-  Widget build(BuildContext context) {
-    final g = GaletColors.of(context);
-    // Le mode ne change pas tant qu'un minuteur tourne (pause Pomodoro comprise).
-    final busy = c.timerActive;
-
-    Widget segment(String label, TimerMode m) {
-      final selected = c.mode == m;
-      final enabled = !busy && !selected;
-      return Semantics(
-        button: true,
-        selected: selected,
-        enabled: enabled,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(999),
-          onTap: enabled ? () => c.setMode(m) : null,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: selected ? g.selected : Colors.transparent,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                color: selected ? g.ink : g.muted.withValues(alpha: busy ? 0.5 : 1),
-              ),
-            ),
-          ),
-        ),
+  Widget build(BuildContext context) => Segments<TimerMode>(
+        items: const [(TimerMode.pomodoro, 'Pomodoro'), (TimerMode.flow, 'Flow Zone')],
+        selected: c.mode,
+        onChanged: c.timerActive ? null : c.setMode,
+        expand: expand,
       );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: g.raised, borderRadius: BorderRadius.circular(999)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          segment('Pomodoro', TimerMode.pomodoro),
-          segment('Flow Zone', TimerMode.flow),
-        ],
-      ),
-    );
-  }
 }
 
 // ───────────────────────── Commandes ─────────────────────────
@@ -437,7 +417,10 @@ class _Controls extends StatelessWidget {
 
   /// Le panneau des repères est affiché : « + repère » y ouvre un champ, sinon une boîte de dialogue.
   final bool markersVisible;
-  const _Controls({required this.c, required this.course, required this.markersVisible});
+
+  /// Phase courante : couleur du bouton principal et du bloc en cours.
+  final RingPhase Function() phase;
+  const _Controls({required this.c, required this.course, required this.markersVisible, required this.phase});
 
   Future<void> _newMarker(BuildContext context, String courseId) async {
     if (markersVisible) {
@@ -473,53 +456,66 @@ class _Controls extends StatelessWidget {
     final f = c.flow;
     final courseId = course?.id;
 
-    // Bouton secondaire (gauche) et bouton principal : (icône, info-bulle, action).
+    // Bouton secondaire (gauche) : (icône, info-bulle, action) ; principal : avec un libellé court.
     // null : emplacement vide (Flow Zone hors travail).
     final (IconData, String, VoidCallback?)? side;
-    final (IconData, String, VoidCallback?) main;
+    final (IconData, String, String, VoidCallback?) main;
     if (c.mode == TimerMode.pomodoro) {
-      side = (Icons.skip_next, 'Passer', p.isRunning ? c.skipPomodoroPhase : null);
+      side = (Icons.skip_next_rounded, 'Passer', p.isRunning ? c.skipPomodoroPhase : null);
       main = switch (p.phase) {
         PomoPhase.idle => (
-            Icons.play_arrow,
+            Icons.play_arrow_rounded,
+            'Démarrer',
             'Démarrer le bloc ${p.nextBlockIndex}/$n (${s.workMin} min)',
             hasCourse ? c.startPomodoro : null
           ),
-        _ => (p.paused ? Icons.play_arrow : Icons.pause, p.paused ? 'Reprendre' : 'Pause', c.togglePomodoroPause),
+        _ => (
+            p.paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+            p.paused ? 'Reprendre' : 'Pause',
+            p.paused ? 'Reprendre' : 'Pause',
+            c.togglePomodoroPause
+          ),
       };
     } else {
-      side = f.phase == FlowPhase.working ? (Icons.stop, 'Arrêter', c.stopFlow) : null;
+      side = f.phase == FlowPhase.working ? (Icons.stop_rounded, 'Arrêter', c.stopFlow) : null;
       main = switch (f.phase) {
         FlowPhase.working => (
-            f.paused ? Icons.play_arrow : Icons.pause,
+            f.paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+            f.paused ? 'Reprendre' : 'Pause',
             f.paused ? 'Reprendre' : 'Pause',
             c.toggleFlowPause
           ),
-        FlowPhase.breakTime => (Icons.stop, 'Arrêter la pause', c.stopFlowBreak),
-        _ => (Icons.play_arrow, 'Démarrer', hasCourse ? c.startFlow : null),
+        FlowPhase.breakTime => (Icons.stop_rounded, 'Arrêter', 'Arrêter la pause', c.stopFlowBreak),
+        _ => (Icons.play_arrow_rounded, 'Démarrer', 'Démarrer', hasCourse ? c.startFlow : null),
       };
     }
 
-    return Column(
-      children: [
-        const SizedBox(height: 10),
-        SizedBox(height: 12, child: c.mode == TimerMode.pomodoro ? _CycleDots(p: p, n: n) : null),
+    return _PhaseBuilder(
+      c: c,
+      phase: phase,
+      builder: (context, phase) => Column(children: [
+        const SizedBox(height: 6),
+        SizedBox(height: 8, child: c.mode == TimerMode.pomodoro ? _CycleBars(p: p, n: n, current: phase.colors(g).$1) : null),
         const SizedBox(height: 12),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
+        Container(
+          height: 72,
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(color: g.panel, borderRadius: BorderRadius.circular(36)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
             if (side == null)
               const SizedBox.square(dimension: 56)
             else
-              _RoundButton(size: 56, icon: side.$1, tooltip: side.$2, onPressed: side.$3),
-            const SizedBox(width: 24),
-            _RoundButton(size: 80, icon: main.$1, tooltip: main.$2, onPressed: main.$3, primary: true),
-            const SizedBox(width: 24),
+              _SideButton(icon: side.$1, tooltip: side.$2, onPressed: side.$3),
+            const SizedBox(width: 6),
+            Flexible(
+              child: _MainButton(
+                  icon: main.$1, label: main.$2, tooltip: main.$3, onPressed: main.$4, colors: phase.colors(g)),
+            ),
+            const SizedBox(width: 6),
             MenuAnchor(
               style: MenuStyle(backgroundColor: WidgetStatePropertyAll(g.raised)),
-              builder: (context, menu, _) => _RoundButton(
-                size: 56,
-                icon: Icons.more_horiz,
+              builder: (context, menu, _) => _SideButton(
+                icon: Icons.more_horiz_rounded,
                 tooltip: "Plus d'actions",
                 onPressed: () => menu.isOpen ? menu.close() : menu.open(),
               ),
@@ -547,64 +543,128 @@ class _Controls extends StatelessWidget {
                 ),
               ],
             ),
-          ],
+          ]),
         ),
-      ],
+      ]),
     );
   }
 }
 
-/// Bouton rond : principal (80, braise, lueur) ou secondaire (56, `raised`).
-class _RoundButton extends StatelessWidget {
-  final double size;
+/// Reconstruit [builder] quand la phase change (fin d'un bloc à l'horloge), pas à chaque seconde.
+class _PhaseBuilder extends StatefulWidget {
+  final AppController c;
+  final RingPhase Function() phase;
+  final Widget Function(BuildContext, RingPhase) builder;
+  const _PhaseBuilder({required this.c, required this.phase, required this.builder});
+
+  @override
+  State<_PhaseBuilder> createState() => _PhaseBuilderState();
+}
+
+class _PhaseBuilderState extends State<_PhaseBuilder> {
+  late RingPhase _phase = widget.phase();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.c.tick.addListener(_check);
+  }
+
+  @override
+  void didUpdateWidget(_PhaseBuilder old) {
+    super.didUpdateWidget(old);
+    if (old.c != widget.c) {
+      old.c.tick.removeListener(_check);
+      widget.c.tick.addListener(_check);
+    }
+    _phase = widget.phase();
+  }
+
+  @override
+  void dispose() {
+    widget.c.tick.removeListener(_check);
+    super.dispose();
+  }
+
+  void _check() {
+    final now = widget.phase();
+    if (now != _phase) setState(() => _phase = now);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _phase);
+}
+
+/// Bouton secondaire : rond, contour seul.
+class _SideButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
-  final bool primary;
-  const _RoundButton({
-    required this.size,
-    required this.icon,
-    required this.tooltip,
-    required this.onPressed,
-    this.primary = false,
-  });
+  const _SideButton({required this.icon, required this.tooltip, required this.onPressed});
 
   @override
   Widget build(BuildContext context) {
     final g = GaletColors.of(context);
-    final bg = primary ? g.braise : g.raised;
-    // Encre du disque sur la braise, explicite : la couleur primaire du thème n'est pas la braise.
-    final fg = primary ? g.onBraise : g.ink;
-    final glow = primary && onPressed != null;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        boxShadow: glow ? [BoxShadow(color: g.braise.withValues(alpha: 0.45), blurRadius: 28)] : null,
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon),
+      iconSize: 26,
+      padding: EdgeInsets.zero,
+      style: IconButton.styleFrom(
+        fixedSize: const Size.square(56),
+        minimumSize: const Size.square(56),
+        foregroundColor: g.ink,
+        disabledForegroundColor: g.ink.withValues(alpha: 0.4),
+        side: BorderSide(color: g.outline, width: 1.5),
       ),
-      child: IconButton(
-        tooltip: tooltip,
+    );
+  }
+}
+
+/// Bouton principal : large pilule à la couleur de la phase, avec un libellé.
+class _MainButton extends StatelessWidget {
+  final IconData icon;
+  final String label, tooltip;
+  final VoidCallback? onPressed;
+  final (Color, Color) colors;
+  const _MainButton({
+    required this.icon,
+    required this.label,
+    required this.tooltip,
+    required this.onPressed,
+    required this.colors,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final (bg, fg) = colors;
+    return Tooltip(
+      message: tooltip,
+      child: FilledButton.icon(
         onPressed: onPressed,
-        icon: Icon(icon),
-        iconSize: primary ? 36 : 26,
-        padding: EdgeInsets.zero,
-        style: IconButton.styleFrom(
-          fixedSize: Size.square(size),
-          minimumSize: Size.square(size),
+        icon: Icon(icon, size: 28),
+        label: Text(label, maxLines: 1, textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2)),
+        style: FilledButton.styleFrom(
+          fixedSize: const Size(168, 56),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           backgroundColor: bg,
           foregroundColor: fg,
           disabledBackgroundColor: bg.withValues(alpha: 0.4),
-          disabledForegroundColor: fg.withValues(alpha: 0.5),
+          disabledForegroundColor: fg.withValues(alpha: 0.6),
+          textStyle: const TextStyle(fontFamily: kAppFont, fontSize: 18, fontWeight: FontWeight.w700),
         ),
       ),
     );
   }
 }
 
-/// Un point par bloc du cycle : fait `ink`, en cours `braise`, à faire vide.
-class _CycleDots extends StatelessWidget {
+/// Une barre par bloc du cycle : fait `ink`, en cours [current], à faire vide.
+class _CycleBars extends StatelessWidget {
   final PomodoroEngine p;
   final int n;
-  const _CycleDots({required this.p, required this.n});
+  final Color current;
+  const _CycleBars({required this.p, required this.n, required this.current});
 
   @override
   Widget build(BuildContext context) {
@@ -616,22 +676,23 @@ class _CycleDots extends StatelessWidget {
         PomoPhase.shortBreak || PomoPhase.longBreak => i <= p.blockIndex,
       };
       if (done) return g.ink;
-      if (p.phase == PomoPhase.work && i == p.blockIndex) return g.braise;
+      if (p.phase == PomoPhase.work && i == p.blockIndex) return current;
       return g.emptyDot;
     }
 
     return ExcludeSemantics(
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: math.min(260, n * 40)),
+        child: Row(children: [
           for (var i = 1; i <= n; i++)
-            Container(
-              width: 12,
-              height: 12,
-              margin: const EdgeInsets.symmetric(horizontal: 4),
-              decoration: BoxDecoration(color: color(i), shape: BoxShape.circle),
+            Expanded(
+              child: Container(
+                height: 7,
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                decoration: BoxDecoration(color: color(i), borderRadius: BorderRadius.circular(4)),
+              ),
             ),
-        ],
+        ]),
       ),
     );
   }
@@ -657,12 +718,12 @@ class _FlowReview extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 520),
           child: Container(
             padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(color: g.panel, borderRadius: BorderRadius.circular(22)),
+            decoration: BoxDecoration(color: g.panel, borderRadius: BorderRadius.circular(kCardRadius)),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text('Séance terminée',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: g.ink)),
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: g.ink)),
                 const SizedBox(height: 12),
                 Text(formatHMS(secs), style: timerDigitsStyle(context, size: 56).copyWith(color: g.ink)),
                 const SizedBox(height: 4),

@@ -6,7 +6,7 @@ import 'package:etude_timer/ui/screens/timer_screen.dart';
 import 'package:etude_timer/ui/theme.dart';
 import 'package:etude_timer/ui/widgets/markers_panel.dart';
 import 'package:etude_timer/ui/widgets/motivation_cards.dart';
-import 'package:etude_timer/ui/widgets/timer_disc.dart';
+import 'package:etude_timer/ui/widgets/timer_ring.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,11 +52,7 @@ Future<void> _end(WidgetTester t, AppController c) async {
   c.dispose();
 }
 
-/// Partie visible du disque (bague) : la marge de sa boîte peut déborder sur l'en-tête et les cartes.
-Rect _ring(WidgetTester t) {
-  final r = t.getRect(find.byType(TimerDisc));
-  return r.deflate(r.height * (1 - 376 / 420) / 2);
-}
+Rect _ring(WidgetTester t) => t.getRect(find.byType(TimerRing));
 
 /// L'ouverture automatique d'un repère mis en avant n'a lieu que sur ordinateur.
 final _desktop = TargetPlatformVariant.only(TargetPlatform.linux);
@@ -65,33 +61,33 @@ void main() {
   testWidgets('sans cours : pas de ligne de repères, disque plus grand', (t) async {
     final c = await _pump(t, const Size(1280, 700));
     expect(find.byType(MarkersPanel), findsOneWidget);
-    final withCourse = t.widget<TimerDisc>(find.byType(TimerDisc)).size;
+    final withCourse = t.widget<TimerRing>(find.byType(TimerRing)).size;
     c.selectCourse(null);
     await t.pump();
     expect(find.byType(MarkersPanel), findsNothing);
-    expect(t.widget<TimerDisc>(find.byType(TimerDisc)).size, greaterThan(withCourse));
+    expect(t.widget<TimerRing>(find.byType(TimerRing)).size, greaterThan(withCourse));
     expect(t.takeException(), isNull);
     await _end(t, c);
   });
 
-  testWidgets('le disque ne réserve que sa hauteur utile, plus un espace au-dessus et en dessous', (t) async {
+  testWidgets('l\'anneau réserve sa hauteur, plus un espace au-dessus et en dessous', (t) async {
     final c = await _pump(t, const Size(1280, 760));
-    final disc = t.widget<TimerDisc>(find.byType(TimerDisc)).size;
-    final box = t.getSize(find.byKey(const ValueKey('disc-space')));
-    expect(box.height, closeTo(disc * 376 / 420 + 2 * kDiscGap, 0.01));
+    final disc = t.widget<TimerRing>(find.byType(TimerRing)).size;
+    final box = t.getSize(find.byKey(const ValueKey('ring-space')));
+    expect(box.height, disc + 2 * kRingGap);
     expect(t.takeException(), isNull);
     await _end(t, c);
   });
 
   for (final size in const [Size(1123, 810), Size(904, 736), Size(1280, 760)]) {
-    testWidgets('${size.width.toInt()}×${size.height.toInt()}, 2 repères : l\'anneau reste à 12 dp des repères', (t) async {
+    testWidgets('${size.width.toInt()}×${size.height.toInt()}, 2 repères : l\'anneau reste à l\'écart des repères', (t) async {
       final c = await _pump(t, size, setup: (d, course) {
         d.store.addNote(course.id, 'Chapitre 3 slide 41');
         d.store.addNote(course.id, 'Exercice chapitre 3');
       });
       final ring = _ring(t);
       final markers = t.getRect(find.byType(MarkersPanel));
-      expect(ring.top - markers.bottom, greaterThanOrEqualTo(12 - 0.01));
+      expect(ring.top - markers.bottom, greaterThanOrEqualTo(kRingGap - 0.01));
       expect(t.takeException(), isNull);
       await _end(t, c);
     });
@@ -160,14 +156,14 @@ void main() {
   testWidgets('420×420 : seul le disque reste, le toucher met en pause', (t) async {
     final c = await _pump(t, const Size(420, 420));
     expect(find.text('Pomodoro'), findsNothing);
-    expect(find.byType(TimerDisc), findsOneWidget);
+    expect(find.byType(TimerRing), findsOneWidget);
     c.startPomodoro();
     await t.pump();
     expect(c.pomodoro.paused, isFalse);
-    await t.tap(find.byType(TimerDisc));
+    await t.tap(find.byType(TimerRing));
     await t.pump();
     expect(c.pomodoro.paused, isTrue);
-    await t.tap(find.byType(TimerDisc));
+    await t.tap(find.byType(TimerRing));
     await t.pump();
     expect(c.pomodoro.paused, isFalse);
     await _end(t, c);
@@ -175,7 +171,7 @@ void main() {
 
   testWidgets('420×420 au repos : le toucher démarre le bloc', (t) async {
     final c = await _pump(t, const Size(420, 420));
-    await t.tap(find.byType(TimerDisc));
+    await t.tap(find.byType(TimerRing));
     await t.pump();
     expect(c.pomodoro.isWork, isTrue);
     await _end(t, c);
@@ -216,7 +212,7 @@ void main() {
     await _end(t, c);
   });
 
-  testWidgets('planètes Pomodoro : début = maintenant − écoulé, fin = maintenant + restant', (t) async {
+  testWidgets('heures Pomodoro : début = maintenant − écoulé, fin = maintenant + restant', (t) async {
     final c = await _pump(t, const Size(1280, 920));
     c.startPomodoro();
     await t.pump();
@@ -224,17 +220,16 @@ void main() {
     final now = p.now();
     final start = now.subtract(Duration(milliseconds: (p.elapsedSeconds * 1000).round()));
     final end = now.add(Duration(seconds: p.remainingSeconds.ceil()));
-    expect(find.text(_hhmm(start)), findsOneWidget);
-    expect(find.text(_hhmm(end)), findsOneWidget);
+    expect(find.text('${_hhmm(start)} → ${_hhmm(end)}'), findsOneWidget);
     await _end(t, c);
   });
 
-  testWidgets('planète Flow : heure exacte de début de séance', (t) async {
+  testWidgets('heure Flow : heure exacte de début de séance', (t) async {
     final c = await _pump(t, const Size(1280, 920));
     c.setMode(TimerMode.flow);
     c.startFlow();
     await t.pump();
-    expect(find.text(_hhmm(c.flow.startedAt!)), findsOneWidget);
+    expect(find.text('Commencé à ${_hhmm(c.flow.startedAt!)}'), findsOneWidget);
     await _end(t, c);
   });
 
@@ -244,10 +239,10 @@ void main() {
     c.startFlow();
     await t.pump();
     expect(c.flow.paused, isFalse);
-    await t.tap(find.byType(TimerDisc));
+    await t.tap(find.byType(TimerRing));
     await t.pump();
     expect(c.flow.paused, isTrue);
-    await t.tap(find.byType(TimerDisc));
+    await t.tap(find.byType(TimerRing));
     await t.pump();
     expect(c.flow.paused, isFalse);
     await _end(t, c);
@@ -263,7 +258,7 @@ void main() {
     await _end(t, c);
   });
 
-  bool discPaused(WidgetTester t) => t.widget<TimerDisc>(find.byType(TimerDisc)).paused;
+  bool discPaused(WidgetTester t) => t.widget<TimerRing>(find.byType(TimerRing)).paused;
 
   testWidgets('Pomodoro en pause : le disque est en pause (pas de braise)', (t) async {
     final c = await _pump(t, const Size(1280, 920));
@@ -291,10 +286,10 @@ void main() {
     await _end(t, c);
   });
 
-  testWidgets('bouton principal : fond braise, icône encre du disque', (t) async {
+  testWidgets('bouton principal : fond braise, texte à l\'encre', (t) async {
     final c = await _pump(t, const Size(1280, 920));
-    final b = t.widget<IconButton>(find.ancestor(
-        of: find.byTooltip('Démarrer le bloc 1/4 (25 min)'), matching: find.byType(IconButton)));
+    final b = t.widget<FilledButton>(find.descendant(
+        of: find.byTooltip('Démarrer le bloc 1/4 (25 min)'), matching: find.bySubtype<FilledButton>()));
     expect(b.style!.backgroundColor!.resolve({}), GaletColors.dark.braise);
     expect(b.style!.foregroundColor!.resolve({}), GaletColors.dark.onBraise);
     await _end(t, c);
@@ -308,7 +303,7 @@ void main() {
     await _end(t, c);
     c = await _pump(t, const Size(390, 540), sidebarVisible: false);
     expect(find.byType(MotivationCards), findsNothing);
-    expect(find.byType(TimerDisc), findsOneWidget);
+    expect(find.byType(TimerRing), findsOneWidget);
     await _end(t, c);
   });
 
@@ -317,7 +312,7 @@ void main() {
     final c = await _pump(t, const Size(1120, 760));
     expect(find.byType(MotivationCards), findsOneWidget);
     expect(t.takeException(), isNull);
-    final disc = t.getRect(find.byType(TimerDisc));
+    final disc = t.getRect(find.byType(TimerRing));
     final cards = t.getRect(find.byType(MotivationCards));
     expect(disc.bottom, lessThanOrEqualTo(cards.top));
     await _end(t, c);

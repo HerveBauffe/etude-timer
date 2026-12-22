@@ -171,6 +171,9 @@ class GaletColors extends ThemeExtension<GaletColors> {
     });
   }
 
+  /// [c] si un texte de cette couleur se lit sur le fond (4,5:1), sinon l'encre.
+  Color readable(Color c) => _contrast(c, ground) >= 4.5 ? c : ink;
+
   static GaletColors of(BuildContext c) => Theme.of(c).extension<GaletColors>() ?? dark;
 
   List<Color> get _all => [

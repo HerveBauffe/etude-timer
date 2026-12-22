@@ -4,7 +4,7 @@ import 'package:etude_timer/ui/controller.dart';
 import 'package:etude_timer/ui/layout.dart';
 import 'package:etude_timer/ui/widgets/course_picker.dart';
 import 'package:etude_timer/ui/widgets/motivation_cards.dart';
-import 'package:etude_timer/ui/widgets/timer_disc.dart';
+import 'package:etude_timer/ui/widgets/timer_ring.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -68,51 +68,46 @@ void main() {
     expect(find.text('Q1+Q2'), findsNothing); // tiroir refermé
   });
 
-  testWidgets('400 mobile : barre du bas, pastille du cours, puce Q', (t) async {
+  testWidgets('400 mobile : barre du bas, titre du cours, puce Q', (t) async {
     final c = await _pump(t, 400, mobile: true);
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.byType(CoursePickerPanel), findsNothing);
-    expect(find.text('Choisir un cours'), findsOneWidget);
-    // Puce de cours récent : sélectionne le cours.
-    await t.tap(find.text('Chimie organique'));
-    await t.pump();
+    // Le titre ouvre le sélecteur ; les cours récents y sont, plus sur l'écran principal.
+    expect(find.byType(RecentCourseChip), findsNothing);
+    await t.tap(find.text('Choisir un cours'));
+    await t.pumpAndSettle();
+    expect(find.byType(CoursePickerBody), findsOneWidget);
+    await t.tap(find.byType(RecentCourseChip));
+    await t.pumpAndSettle();
     expect(c.selectedCourseId, c.store.data.courses.single.id);
+    expect(find.byType(CoursePickerBody), findsNothing);
+    expect(find.text('Chimie organique'), findsOneWidget);
     // La puce Q fait défiler les filtres.
     final before = c.quadri;
     await t.tap(find.text(before.label));
     await t.pump();
     expect(c.quadri, isNot(before));
     expect(QuadriFilter.values, contains(c.quadri));
-    // Pastille : ouvre la feuille.
-    await t.tap(find.byIcon(Icons.expand_more));
-    await t.pumpAndSettle();
-    expect(find.byType(CoursePickerBody), findsOneWidget);
   });
 
-  testWidgets('400 mobile, vue Stats : titre, pas de récents', (t) async {
+  testWidgets('400 mobile, vue Stats : titre, pas de sélecteur', (t) async {
     final c = await _pump(t, 400, mobile: true);
     c.setView(AppView.stats);
     await t.pump();
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.text('Statistiques'), findsWidgets);
-    expect(find.byIcon(Icons.expand_more), findsNothing);
-    expect(find.byType(RecentCourseChip), findsNothing);
+    expect(find.byIcon(Icons.expand_more_rounded), findsNothing);
   });
 
-  testWidgets('400 mobile : pastille et récents inactifs pendant une séance', (t) async {
+  testWidgets('400 mobile : le titre n\'ouvre rien pendant une séance', (t) async {
     final c = await _pump(t, 400, mobile: true, twoCourses: true);
     final id = c.store.data.courses.firstWhere((x) => x.name == 'Chimie organique').id;
-    final other = c.store.data.courses.firstWhere((x) => x.name == 'Chimie générale').id;
     c.selectCourse(id);
     c.startPomodoro();
     await t.pump();
     expect(c.busy, isTrue);
-    expect(find.byIcon(Icons.expand_more), findsNothing);
-    // La puce de l'AUTRE cours récent est inactive : la toucher ne change pas la sélection.
-    final otherChip = find.byWidgetPredicate((w) => w is RecentCourseChip && w.id == other);
-    expect(otherChip, findsOneWidget);
-    expect(t.widget<RecentCourseChip>(otherChip).enabled, isFalse);
-    await t.tap(otherChip, warnIfMissed: false);
+    expect(find.byIcon(Icons.expand_more_rounded), findsNothing);
+    await t.tap(find.text('Chimie organique'), warnIfMissed: false);
     await t.pumpAndSettle();
     expect(find.byType(CoursePickerBody), findsNothing);
     expect(c.selectedCourseId, id);
@@ -149,7 +144,7 @@ void main() {
     await t.pump();
     expect(find.text('Chapitre 3'), findsOneWidget);
     expect(find.byType(MotivationCards), findsOneWidget);
-    expect(t.getRect(find.byType(TimerDisc)).bottom, lessThanOrEqualTo(t.getRect(find.byType(MotivationCards)).top));
+    expect(t.getRect(find.byType(TimerRing)).bottom, lessThanOrEqualTo(t.getRect(find.byType(MotivationCards)).top));
     expect(t.takeException(), isNull);
   });
 }

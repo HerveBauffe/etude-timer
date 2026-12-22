@@ -87,16 +87,26 @@ ShellLayout shellLayoutFor(double windowWidth, {required bool mobile}) {
   );
 }
 
-// Hauteurs fixes de l'écran minuteur, utilisées pour dimensionner le disque.
+// Hauteurs fixes de l'écran minuteur, utilisées pour dimensionner l'anneau.
 
-/// Disque maximal (dp).
-const double kDiscMax = 420;
+/// Anneau maximal (dp).
+const double kRingMax = 376;
 
-/// Disque minimal (dp), sauf si la zone est plus petite.
-const double kDiscMin = 160;
+/// Anneau minimal (dp), sauf si la zone est plus petite.
+const double kRingMin = 144;
 
-/// En-tête sans repères (titre du cours et sélecteur de mode).
+/// Anneau minimal (dp) quand la rangée de cartes est affichée (bureau) : en dessous, les cartes
+/// disparaissent et l'anneau reprend leur place.
+const double kRingMinWithCards = 208;
+
+/// Espace libre au-dessus et en dessous de l'anneau.
+const double kRingGap = 8;
+
+/// En-tête sans repères (titre du cours et choix du mode).
 const double kHeaderShort = 70;
+
+/// En-tête du téléphone : le choix du mode seul (le cours est dans la barre du haut).
+const double kHeaderPhone = 54;
 
 /// Hauteur d'une ligne de repère sous le titre (repère, « + repère » ou « +N »).
 const double kMarkerRowHeight = 28;
@@ -104,36 +114,25 @@ const double kMarkerRowHeight = 28;
 /// Nombre maximal de lignes de repères dans l'en-tête avant la ligne « +N ».
 const int kMaxMarkerRows = 3;
 
-/// Hauteur de l'en-tête avec [markerLines] repères affichés : titre, au plus [kMaxMarkerRows] lignes
-/// et une ligne « + repère » (ou « +N » s'il y en a davantage).
-double headerHeightFor(int markerLines) =>
-    kHeaderShort + kMarkerRowHeight * (math.min(markerLines, kMaxMarkerRows) + 1);
+/// Hauteur ajoutée à l'en-tête par [markerLines] repères : au plus [kMaxMarkerRows] lignes et une
+/// ligne « + repère » (ou « +N » s'il y en a davantage).
+double markersHeightFor(int markerLines) => kMarkerRowHeight * (math.min(markerLines, kMaxMarkerRows) + 1);
 
-/// Hauteur des commandes (boutons) sous le disque.
-const double kControlsHeight = 114;
+/// Hauteur de la ligne « 14:05 → 14:30 » sous l'anneau.
+const double kTimesHeight = 26;
+
+/// Hauteur des commandes sous l'anneau : barres du cycle et pilule de boutons.
+const double kControlsHeight = 100;
 
 /// Hauteur de la rangée de cartes de statistiques (cartes de 112 + marge de 16).
 const double kCardsHeight = 128;
 
-/// Part de la boîte du disque réellement occupée en hauteur : bague (rayon 178 + trait 7 sur 210,
-/// à l'échelle 420) plus 3 dp de chaque côté. La mise en page ne réserve que cette hauteur ; la
-/// marge restante de la boîte déborde sans rien recouvrir (planètes à ±45°, ombre).
-const double kDiscFootprint = 376 / 420;
-
-/// Espace libre au-dessus et en dessous de l'anneau du disque (l'en-tête et les repères ne le
-/// touchent pas ; l'ombre portée a de l'air).
-const double kDiscGap = 12;
-
 /// Hauteur maximale de la rangée de cartes au bureau (cartes de 150 + marge de 16) : les cartes
-/// grandissent de 112 à 150 avec la hauteur laissée une fois le disque à [kDiscMax].
+/// grandissent de 112 à 150 avec la hauteur laissée une fois l'anneau à [kRingMax].
 const double kCardsMaxHeight = 166;
 
-/// Hauteur de la rangée de cartes sur téléphone (cartes de 100 + marge de 12).
-const double kCompactCardsHeight = 112;
-
-/// Disque minimal (dp) quand la rangée de cartes est affichée (desktop) : en dessous, les cartes
-/// disparaissent et le disque reprend leur place.
-const double kDiscMinWithCards = 240;
+/// Hauteur de la rangée de cartes sur téléphone (cartes de 104 + marge de 12).
+const double kCompactCardsHeight = 116;
 
 /// Largeur de la colonne du minuteur (en-tête, repères, disque, commandes).
 const double kTimerColumnWidth = 760;
@@ -147,17 +146,17 @@ const double kCardsMaxWidth = 980;
 double cardsWidthFor(double areaWidth) =>
     math.min(areaWidth, (areaWidth * 0.75).clamp(kTimerColumnWidth, kCardsMaxWidth));
 
-/// Éléments de l'écran minuteur visibles pour une zone donnée, et taille du disque.
+/// Éléments de l'écran minuteur visibles pour une zone donnée, et taille de l'anneau.
 class TimerLayout {
   const TimerLayout({
     required this.cards,
     required this.note,
-    required this.planets,
+    required this.times,
     required this.chrome,
-    required this.discSize,
+    required this.ringSize,
     required this.cardsHeight,
-    double? discSpace,
-  }) : discSpace = discSpace ?? discSize;
+    double? ringSpace,
+  }) : ringSpace = ringSpace ?? ringSize;
 
   /// Rangée de cartes de statistiques.
   final bool cards;
@@ -165,85 +164,80 @@ class TimerLayout {
   /// Repères (notes de reprise) dans l'en-tête.
   final bool note;
 
-  /// Planètes décoratives autour du disque.
-  final bool planets;
+  /// Ligne des heures (début → fin) sous l'anneau.
+  final bool times;
 
   /// En-tête et commandes.
   final bool chrome;
 
-  /// Diamètre du disque (dp), jamais plus grand que la zone.
-  final double discSize;
+  /// Diamètre de l'anneau (dp), jamais plus grand que la zone.
+  final double ringSize;
 
   /// Hauteur de la rangée de cartes, marge comprise (0 sans cartes).
   final double cardsHeight;
 
-  /// Hauteur réservée au disque dans la colonne : `discSize * kDiscFootprint + 2 * kDiscGap` avec
-  /// l'en-tête et les commandes, toute la boîte sinon (disque seul, centré).
-  final double discSpace;
+  /// Hauteur réservée à l'anneau dans la colonne, espace [kRingGap] compris ; l'anneau seul n'en a pas.
+  final double ringSpace;
 
   @override
   bool operator ==(Object other) =>
       other is TimerLayout &&
       other.cards == cards &&
       other.note == note &&
-      other.planets == planets &&
+      other.times == times &&
       other.chrome == chrome &&
-      other.discSize == discSize &&
+      other.ringSize == ringSize &&
       other.cardsHeight == cardsHeight &&
-      other.discSpace == discSpace;
+      other.ringSpace == ringSpace;
 
   @override
-  int get hashCode => Object.hash(cards, note, planets, chrome, discSize, cardsHeight, discSpace);
+  int get hashCode => Object.hash(cards, note, times, chrome, ringSize, cardsHeight, ringSpace);
 
   @override
   String toString() =>
-      'TimerLayout(cards: $cards, note: $note, planets: $planets, chrome: $chrome, discSize: $discSize, cardsHeight: $cardsHeight, discSpace: $discSpace)';
+      'TimerLayout(cards: $cards, note: $note, times: $times, chrome: $chrome, ringSize: $ringSize, cardsHeight: $cardsHeight, ringSpace: $ringSpace)';
 }
 
-/// Calcule les éléments visibles de l'écran minuteur et la taille du disque pour [area].
+/// Calcule les éléments visibles de l'écran minuteur et la taille de l'anneau pour [area].
 ///
-/// Desktop, quand la hauteur diminue : le disque rétrécit (au plus jusqu'à [kDiscMinWithCards]) en gardant
-/// les cartes, puis les cartes disparaissent (jamais affichées sans la note et les planètes),
-/// puis les repères et les planètes (< 660), puis le disque rétrécit, puis il reste seul (< 440).
-/// [compact] (téléphone, largeur < 600) : cartes ≥ 560, repères et planètes ≥ 520, chrome ≥ 440,
+/// Desktop, quand la hauteur diminue : l'anneau rétrécit (au plus jusqu'à [kRingMinWithCards]) en
+/// gardant les cartes, puis les cartes disparaissent (jamais affichées sans les repères et les
+/// heures), puis les repères et les heures (< 660), puis l'anneau rétrécit, puis il reste seul (< 440).
+/// [compact] (téléphone, largeur < 600) : cartes ≥ 560, repères et heures ≥ 520, chrome ≥ 440,
 /// avec la rangée de cartes plus basse du téléphone.
-/// [markerLines] : nombre de repères ouverts ; l'en-tête grandit d'une ligne par repère (au plus
-/// [kMaxMarkerRows]) plus la ligne « + repère » / « +N », voir [headerHeightFor].
-TimerLayout timerLayoutFor(Size area, {int markerLines = 0, bool compact = false, bool markersRow = true}) {
+/// [markerLines] : nombre de repères ouverts, voir [markersHeightFor]. [header] : hauteur de
+/// l'en-tête sans eux ([kHeaderShort] ou [kHeaderPhone]).
+TimerLayout timerLayoutFor(Size area,
+    {int markerLines = 0, bool compact = false, bool markersRow = true, double header = kHeaderShort}) {
   final w = area.width;
   final h = area.height;
   final note = h >= (compact ? 520 : 660);
-  final planets = note;
   final chrome = h >= 440;
   // Sans cours choisi, la ligne « + repère » n'est pas réservée (elle serait vide).
-  final header = !chrome ? 0.0 : (note && markersRow ? headerHeightFor(markerLines) : kHeaderShort);
-  final baseCards = compact ? kCompactCardsHeight : kCardsHeight;
-  final rest = h - header - (chrome ? kControlsHeight : 0);
-  final cards = compact
-      ? h >= 560
-      : note && rest - kCardsHeight >= kDiscMinWithCards * kDiscFootprint + 2 * kDiscGap;
-  // Au bureau, la hauteur en trop une fois le disque à son maximum fait grandir les cartes.
+  final top = !chrome ? 0.0 : header + (note && markersRow ? markersHeightFor(markerLines) : 0);
+  final rest = h - top - (chrome ? kControlsHeight : 0) - (note ? kTimesHeight : 0);
+  final cards = compact ? h >= 560 : note && rest - kCardsHeight >= kRingMinWithCards + 2 * kRingGap;
+  // Au bureau, la hauteur en trop une fois l'anneau à son maximum fait grandir les cartes.
   final cardsHeight = !cards
       ? 0.0
       : compact
-          ? baseCards
-          : baseCards +
-              (rest - baseCards - kDiscMax * kDiscFootprint - 2 * kDiscGap).clamp(0.0, kCardsMaxHeight - kCardsHeight);
+          ? kCompactCardsHeight
+          : kCardsHeight +
+              (rest - kCardsHeight - kRingMax - 2 * kRingGap).clamp(0.0, kCardsMaxHeight - kCardsHeight);
   final available = rest - cardsHeight;
-  // Avec l'en-tête et les commandes, seule la hauteur utile du disque est réservée ; seul, il est
-  // centré dans la zone et garde toute sa boîte. Il ne dépasse jamais la zone, même sous kDiscMin.
-  final fit = chrome ? (available - 2 * kDiscGap) / kDiscFootprint : available;
-  final discSize = math
-      .min(math.min(kDiscMax, w), fit)
-      .clamp(math.min(math.min(kDiscMin, w), h), kDiscMax)
+  // L'anneau ne dépasse jamais la zone, même sous kRingMin.
+  final fit = chrome ? available - 2 * kRingGap : available;
+  final ringSize = math
+      .min(math.min(kRingMax, w), fit)
+      .clamp(math.min(math.min(kRingMin, w), h), kRingMax)
       .toDouble();
   return TimerLayout(
     cards: cards,
     note: note,
-    planets: planets,
+    times: note,
     chrome: chrome,
-    discSize: discSize,
+    ringSize: ringSize,
     cardsHeight: cardsHeight,
-    discSpace: chrome ? discSize * kDiscFootprint + 2 * kDiscGap : discSize,
+    ringSpace: chrome ? ringSize + 2 * kRingGap : ringSize,
   );
 }

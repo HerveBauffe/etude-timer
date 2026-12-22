@@ -61,7 +61,7 @@ Kalimory is GPL-3.0: we recreate the look and copy no code or asset. Onest comes
 - **Under the ring:** "14:05 → 14:30", or "Commencé à 14:05 · pause prête" in overtime. It replaces the two time bubbles and hides when they did.
 - **Cycle:** 4 bars (one per block of the cycle) instead of dots.
 - **Controls:** one pill holding Passer, a wide labelled main button (Démarrer, Pause, Reprendre...) and ⋯. Flow Zone keeps Arrêter on the left.
-- **No glow, no blur, no animation.** The wave does not move. One rebuild per second, only the ring, still inside its `RepaintBoundary`; the wave path is cached per size.
+- **No glow, no blur, no animation.** The wave does not move. One rebuild per second, only the ring, still inside its `RepaintBoundary`.
 - **Small windows:** same shrink order as today (shrink ring to 240 dp, drop cards, drop markers and times, shrink further, ring only). Only the measurements in `layout.dart` change.
 
 ## Other screens
