@@ -1,6 +1,6 @@
 Application Vibe-coded.
 
-# Étude Timer (v2.6.1)
+# Étude Timer (v2.7.1)
 
 A study-time tracker for Windows, Linux **and Android** (phone and tablet). It records study time per
 course with two timer methods (Pomodoro, Flow Zone), shows statistics (heatmap, charts, monthly detail,
@@ -37,8 +37,9 @@ Android 12 and later. The interface is in French.
   real study time is recorded. **Pause/Resume** (not a break) and **Skip** (go straight to the next
   phase). The cycle rolls on: after the long break the next block is block 1 again. **Arrêter** (first
   item of the ⋯ menu) saves the running block and returns to rest; the stopped block counts as done.
-  It can also stop a break. After **more than 30 min at rest**, the next start is block 1 again (this
-  survives a restart). The course can change during a break and at rest; it is locked only while a work
+  It can also stop a break. After **more time away than the long break** (15 min by default),
+  counted from the last moment worked and also while a block or break is paused, the cycle is back at
+  block 1; a paused block keeps its time (this survives a restart). The course can change during a break and at rest; it is locked only while a work
   block runs. Breaks are never recorded.
 - **Flow Zone**: a free stopwatch with Pause. On stop you get a review screen and an earned break (an
   adjustable percentage of the time worked) that you can start or skip. An optional **goal**

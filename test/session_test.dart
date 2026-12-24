@@ -349,7 +349,7 @@ void main() {
       expect(backend.plans.length, equals(n + 2));
     });
 
-    test('« Arrêter » : service arrêté, mais l\'état au repos reste sauvegardé (règle des 30 min)', () async {
+    test('« Arrêter » : service arrêté, mais l\'état au repos reste sauvegardé (règle d\'absence)', () async {
       pomo.startWork('c1');
       clock.advance(minutes: 3);
       await coord.sync();
@@ -369,6 +369,35 @@ void main() {
       expect(p2.blockIndex, 2);
       p2.startWork('c1');
       expect(p2.blockIndex, 2);
+    });
+
+    test('Reprendre depuis la notification : la limite réglée est respectée sans les réglages', () {
+      for (final (limit, expected) in [(15, 1), (60, 2)]) {
+        final p = PomodoroEngine(
+            settings: () => Settings()..longBreakMin = limit, onWorkLogged: (_) {}, onEvent: (_, __) {}, now: clock.call);
+        p.startWork('c1');
+        p.skip();
+        p.skip(); // bloc 2
+        p.togglePause();
+        clock.advance(minutes: 40);
+        final snap = SessionSnapshot(mode: 'pomodoro', courseLabel: '', savedAt: clock.t, pomodoro: p.toJson());
+        final resumed = toggledSnapshot(snap, clock.t)!;
+        expect(resumed.pomodoro['paused'], isFalse);
+        expect(resumed.pomodoro['blockIndex'], expected);
+      }
+    });
+
+    testWidgets('bloc en pause : un rafraîchissement est prévu à la limite d\'absence', (t) async {
+      final d = Device.create(FakeClock());
+      final c = buildTestController(d);
+      final ue = d.store.addUE('UE');
+      c.selectCourse(d.store.addCourse('A', ue.id).id);
+      c.startPomodoro();
+      c.togglePomodoroPause();
+      expect(c.restRefreshDelay!.inSeconds, inInclusiveRange(15 * 60, 15 * 60 + 1));
+      c.togglePomodoroPause();
+      expect(c.restRefreshDelay, isNull);
+      c.dispose();
     });
 
     test('fermeture : séance effacée, mais l\'état au repos du Pomodoro est gardé', () async {
@@ -566,7 +595,7 @@ void _breakControllerTests() {
       c2.dispose();
     });
 
-    testWidgets('au repos, un rafraîchissement est prévu à restSince + 30 min', (t) async {
+    testWidgets('au repos, un rafraîchissement est prévu à restSince + pause longue', (t) async {
       final d = Device.create(FakeClock());
       final c = buildTestController(d);
       final ue = d.store.addUE('UE');
@@ -576,8 +605,8 @@ void _breakControllerTests() {
       expect(c.restRefreshDelay, isNull); // bloc en cours
       c.stopPomodoro(); // repos, restSince = maintenant
       final delay = c.restRefreshDelay!;
-      expect(delay.inSeconds, inInclusiveRange(PomodoroEngine.awayResetSeconds, PomodoroEngine.awayResetSeconds + 1));
-      expect(c.pomodoro.nextBlockIndex, 2);
+      expect(delay.inSeconds, inInclusiveRange(c.pomodoro.awayResetSeconds, c.pomodoro.awayResetSeconds + 1));
+      expect(c.pomodoro.effectiveBlockIndex, 2);
       c.pomodoro.restSince = DateTime.now().subtract(const Duration(minutes: 31));
       expect(c.restRefreshDelay, isNull); // déjà passé : rien à prévoir
       c.dispose();

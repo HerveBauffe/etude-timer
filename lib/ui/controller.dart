@@ -74,7 +74,7 @@ class AppController extends ChangeNotifier {
 
   Timer? _ticker;
 
-  /// Rafraîchissement unique de l'écran de repos Pomodoro (règle des 30 min).
+  /// Rafraîchissement unique de l'écran de repos Pomodoro (règle d'absence).
   Timer? _restTimer;
   Timer? _syncTimer;
   bool _disposed = false;
@@ -409,6 +409,7 @@ class AppController extends ChangeNotifier {
   }
 
   void _onStoreChanged() {
+    _scheduleRestRefresh(); // la durée de la pause longue a pu changer
     final err = store.writeError;
     if (err != null && _lastWriteError == null) showMessage(err);
     _lastWriteError = err;
@@ -524,7 +525,7 @@ class AppController extends ChangeNotifier {
 
   // ───────────── Minuteur ─────────────
 
-  /// Délai avant que la règle des 30 min change l'écran de repos (« Démarrer le bloc N/4 », points du
+  /// Délai avant que la règle d'absence change l'écran de repos (« Démarrer le bloc N/4 », points du
   /// cycle), ou null s'il n'y a rien à prévoir. Aucun ticker ne tourne au repos.
   @visibleForTesting
   Duration? get restRefreshDelay {
@@ -542,8 +543,8 @@ class AppController extends ChangeNotifier {
 
   Duration? get _awayRefreshDelay {
     final since = pomodoro.restSince;
-    if (!pomodoro.isIdle || since == null) return null;
-    final d = since.add(const Duration(seconds: PomodoroEngine.awayResetSeconds + 1)).difference(pomodoro.now());
+    if (since == null) return null;
+    final d = since.add(Duration(seconds: pomodoro.awayResetSeconds + 1)).difference(pomodoro.now());
     return d.isNegative ? null : d;
   }
 

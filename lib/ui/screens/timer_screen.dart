@@ -52,7 +52,7 @@ class TimerScreen extends StatelessWidget {
         final start = _pomodoroStart(p);
         final rem = p.remainingSeconds;
         if (rem > 0) {
-          return _RingView(formatHMS(rem.ceil()), 'Bloc ${p.blockIndex} sur $n$paused', p.elapsedSeconds / p.totalSeconds,
+          return _RingView(formatHMS(rem.ceil()), 'Bloc ${p.effectiveBlockIndex} sur $n$paused', p.elapsedSeconds / p.totalSeconds,
               RingPhase.work,
               start: start, end: _hhmm(p.now().add(Duration(seconds: rem.ceil()))));
         }
@@ -518,7 +518,7 @@ class _Controls extends StatelessWidget {
         PomoPhase.idle => (
             Icons.play_arrow_rounded,
             'Démarrer',
-            'Démarrer le bloc ${p.nextBlockIndex}/$n (${s.workMin} min)',
+            'Démarrer le bloc ${p.effectiveBlockIndex}/$n (${s.workMin} min)',
             hasCourse ? c.startPomodoro : null
           ),
         _ => (
@@ -740,12 +740,12 @@ class _CycleBars extends StatelessWidget {
     final g = GaletColors.of(context);
     Color color(int i) {
       final done = switch (p.phase) {
-        PomoPhase.idle => i < p.nextBlockIndex,
-        PomoPhase.work => i < p.blockIndex,
-        PomoPhase.shortBreak || PomoPhase.longBreak => i <= p.blockIndex,
+        PomoPhase.idle => i < p.effectiveBlockIndex,
+        PomoPhase.work => i < p.effectiveBlockIndex,
+        PomoPhase.shortBreak || PomoPhase.longBreak => !p.awayTooLong && i <= p.blockIndex,
       };
       if (done) return g.ink;
-      if (p.phase == PomoPhase.work && i == p.blockIndex) return current;
+      if (p.phase == PomoPhase.work && i == p.effectiveBlockIndex) return current;
       return g.emptyDot;
     }
 

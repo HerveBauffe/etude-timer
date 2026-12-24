@@ -145,38 +145,98 @@ void main() {
       expect(pomo.blockIndex, equals(1));
     });
 
-    test('retour après moins de 30 min : le cycle continue (bloc 2)', () {
+    test('absence comptée depuis la fin du travail : 15 min pile → bloc 2, au-delà → bloc 1', () {
       pomo.startWork('c1');
       clock.advance(minutes: 25);
+      final workEnd = clock.t;
       pomo.skip();
       clock.advance(minutes: 5);
       pomo.tick();
-      expect(pomo.restSince, equals(clock.t));
-      clock.advance(minutes: 29);
-      pomo.startWork('c1');
-      expect(pomo.blockIndex, equals(2));
-    });
-
-    test('retour après plus de 30 min : le cycle repart au bloc 1', () {
-      pomo.startWork('c1');
-      clock.advance(minutes: 25);
-      pomo.skip();
-      clock.advance(minutes: 5);
-      pomo.tick();
-      clock.advance(minutes: 31);
+      expect(pomo.phase, PomoPhase.idle);
+      expect(pomo.restSince, equals(workEnd));
+      clock.advance(minutes: 10);
+      expect(pomo.effectiveBlockIndex, equals(2));
+      clock.advance(seconds: 1);
+      expect(pomo.effectiveBlockIndex, equals(1));
       pomo.startWork('c1');
       expect(pomo.blockIndex, equals(1));
     });
 
-    test('pause finie sans tick (appli absente 2 h) : restSince = fin prévue, donc bloc 1 au démarrage', () {
+    test('la limite suit la durée de la pause longue', () {
+      settings.longBreakMin = 30;
+      pomo.startWork('c1');
+      pomo.stop();
+      clock.advance(minutes: 29);
+      expect(pomo.effectiveBlockIndex, equals(2));
+      clock.advance(minutes: 2);
+      expect(pomo.effectiveBlockIndex, equals(1));
+    });
+
+    test('bloc 2 en pause 3 h : il redevient le bloc 1 et garde son temps', () {
+      pomo.startWork('c1');
+      pomo.skip();
+      pomo.skip(); // bloc 2
+      clock.advance(minutes: 10);
+      pomo.togglePause();
+      clock.advance(minutes: 14);
+      expect(pomo.effectiveBlockIndex, equals(2));
+      clock.advance(hours: 3);
+      expect(pomo.effectiveBlockIndex, equals(1));
+      pomo.togglePause();
+      expect(pomo.blockIndex, equals(1));
+      expect(pomo.elapsedSeconds, closeTo(600, 1));
+      clock.advance(minutes: 15);
+      pomo.skip();
+      pomo.skip();
+      expect(pomo.blockIndex, equals(2));
+    });
+
+    test('bloc mis en pause moins de 15 min : le cycle continue', () {
+      pomo.startWork('c1');
+      pomo.skip();
+      pomo.skip(); // bloc 2
+      for (var i = 0; i < 3; i++) {
+        pomo.togglePause();
+        clock.advance(minutes: 10);
+        pomo.togglePause();
+      }
+      expect(pomo.blockIndex, equals(2));
+    });
+
+    test('bloc en pause 3 h puis arrêté : le prochain est le bloc 1', () {
+      pomo.startWork('c1');
+      clock.advance(minutes: 10);
+      pomo.togglePause();
+      clock.advance(hours: 3);
+      pomo.stop();
+      pomo.startWork('c1');
+      expect(pomo.blockIndex, equals(1));
+    });
+
+    test('pause courte mise en pause 3 h, puis passée ou arrêtée : bloc 1', () {
+      for (final end in [pomo.skip, pomo.stop]) {
+        pomo.startWork('c1');
+        clock.advance(minutes: 25);
+        pomo.skip();
+        pomo.togglePause();
+        clock.advance(hours: 3);
+        end();
+        expect(pomo.effectiveBlockIndex, equals(1));
+        if (pomo.isIdle) pomo.startWork('c1');
+        expect(pomo.isWork, isTrue);
+        expect(pomo.blockIndex, equals(1));
+        pomo.stop();
+        clock.advance(hours: 1);
+      }
+    });
+
+    test('pause finie sans tick (appli absente 2 h) : bloc 1 au démarrage', () {
       pomo.startWork('c1');
       clock.advance(minutes: 25);
       pomo.skip();
-      final scheduledEnd = clock.t.add(const Duration(minutes: 5));
       clock.advance(hours: 2);
       pomo.tick();
       expect(pomo.phase, PomoPhase.idle);
-      expect(pomo.restSince, equals(scheduledEnd));
       pomo.startWork('c1');
       expect(pomo.blockIndex, equals(1));
     });
@@ -216,6 +276,7 @@ void main() {
     test('Arrêter pendant une pause : au repos, rien d\'enregistré, index avancé', () {
       pomo.startWork('c1');
       clock.advance(minutes: 25);
+      final workEnd = clock.t;
       pomo.skip();
       logs.clear();
       clock.advance(minutes: 2);
@@ -223,7 +284,7 @@ void main() {
       expect(logs, isEmpty);
       expect(pomo.phase, PomoPhase.idle);
       expect(pomo.blockIndex, equals(2));
-      expect(pomo.restSince, equals(clock.t));
+      expect(pomo.restSince, equals(workEnd));
     });
 
     test('Arrêter un bloc de moins d\'une seconde : rien d\'enregistré', () {

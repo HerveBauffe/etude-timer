@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'models.dart';
 
 /// Bloc de travail terminé, à enregistrer (les pauses ne sont jamais enregistrées).
@@ -26,9 +28,6 @@ enum PomoEvent {
 /// segment actif depuis `_segmentStart`. Cela permet Pause/Reprendre ET le dépassement
 /// (un bloc de travail ne s'arrête jamais tout seul).
 class PomodoroEngine {
-  /// Au repos depuis plus longtemps que ça : le prochain démarrage repart au bloc 1.
-  static const awayResetSeconds = 30 * 60;
-
   final DateTime Function() now;
   final Settings Function() settings;
   final void Function(WorkLog log) onWorkLogged;
@@ -42,7 +41,8 @@ class PomodoroEngine {
   bool paused = false;
   String? courseId;
 
-  /// Fin de la dernière phase (fin prévue d'une pause, ou instant de l'arrêt) ; null si inconnue.
+  /// Dernier instant travaillé (fin du bloc, arrêt ou mise en pause d'un bloc) ; null pendant le
+  /// travail ou si inconnu. Une pause, même mise en pause, ne le change pas.
   DateTime? restSince;
 
   double _elapsedBeforePause = 0;
@@ -80,16 +80,26 @@ class PomodoroEngine {
     _overtimeNotified = false;
   }
 
-  /// Bloc que [startWork] lancerait maintenant : au repos depuis plus de 30 min, le cycle repart au bloc 1.
-  int get nextBlockIndex {
-    final since = restSince;
-    if (phase == PomoPhase.idle && since != null && now().difference(since).inSeconds > awayResetSeconds) return 1;
-    return blockIndex;
+  /// Sans travailler depuis plus longtemps que ça (la pause longue réglée), le cycle repart au bloc 1.
+  /// Jamais moins que la pause courte, sinon la prendre en entier effacerait le cycle.
+  int get awayResetSeconds {
+    final s = settings();
+    return math.max(s.longBreakMin, s.shortBreakMin) * 60;
   }
 
-  /// Démarre le prochain bloc ([nextBlockIndex]) depuis le repos.
+  /// Absence trop longue, au repos comme avec un bloc ou une pause en pause.
+  bool get awayTooLong {
+    final since = restSince;
+    return since != null && now().difference(since).inSeconds > awayResetSeconds;
+  }
+
+  /// Bloc en cours (ou prochain bloc, au repos) en tenant compte de la règle d'absence.
+  int get effectiveBlockIndex => awayTooLong ? 1 : blockIndex;
+
+  /// Démarre le prochain bloc ([effectiveBlockIndex]) depuis le repos.
   void startWork(String course) {
-    blockIndex = nextBlockIndex;
+    blockIndex = effectiveBlockIndex;
+    restSince = null;
     courseId = course;
     _begin(PomoPhase.work, settings().workMin * 60);
   }
@@ -97,9 +107,15 @@ class PomodoroEngine {
   void togglePause() {
     if (!isRunning) return;
     if (paused) {
+      if (isWork) {
+        // Après une longue absence, le bloc repris devient le bloc 1 (son temps est gardé).
+        blockIndex = effectiveBlockIndex;
+        restSince = null;
+      }
       _segmentStart = now();
       paused = false;
     } else {
+      if (isWork) restSince = now();
       _elapsedBeforePause = elapsedSeconds;
       _segmentStart = null;
       paused = true;
@@ -121,10 +137,14 @@ class PomodoroEngine {
     final s = settings();
     if (phase == PomoPhase.work) {
       _logWork();
+      blockIndex = effectiveBlockIndex;
+      restSince ??= now();
       final long = blockIndex >= s.blocksBeforeLongBreak;
       _begin(long ? PomoPhase.longBreak : PomoPhase.shortBreak, (long ? s.longBreakMin : s.shortBreakMin) * 60);
     } else {
       _advanceIndex();
+      blockIndex = effectiveBlockIndex;
+      restSince = null;
       _begin(PomoPhase.work, s.workMin * 60);
     }
   }
@@ -138,10 +158,10 @@ class PomodoroEngine {
     }
   }
 
-  /// Retour au repos ; [at] = fin de la phase (sert à la règle des 30 min).
+  /// Retour au repos ; [at] = fin de la phase, utilisée si le dernier instant travaillé est inconnu.
   void _rest(DateTime at) {
     phase = PomoPhase.idle;
-    restSince = at;
+    restSince ??= at;
     paused = false;
     _segmentStart = null;
     _elapsedBeforePause = 0;
@@ -188,6 +208,8 @@ class PomodoroEngine {
         'segmentStart': _segmentStart?.toUtc().toIso8601String(),
         'overtimeNotified': _overtimeNotified,
         'restSince': restSince?.toUtc().toIso8601String(),
+        // Pour « Reprendre » depuis la notification Android, où les réglages ne sont pas chargés.
+        'awayResetSeconds': awayResetSeconds,
       };
 
   /// Remet le moteur dans l'état sauvegardé. Le temps passé « mort » (appli tuée) compte comme
@@ -207,6 +229,7 @@ class PomodoroEngine {
     _overtimeNotified = j['overtimeNotified'] == true;
     // Phase « en cours » sans repère de temps exploitable : on repart au repos plutôt que de planter.
     if (isRunning && !paused && _segmentStart == null) phase = PomoPhase.idle;
+    if (isWork && !paused) restSince = null;
     // Objectif déjà dépassé : l'alerte a (ou aurait) été donnée pendant que l'appli ne tournait pas.
     if (phase == PomoPhase.work && remainingSeconds <= 0) _overtimeNotified = true;
   }
@@ -214,6 +237,7 @@ class PomodoroEngine {
   /// Plafonne le temps écoulé et met en pause (reprise d'une séance très ancienne).
   void capElapsed(double maxSeconds) {
     if (!isRunning || elapsedSeconds <= maxSeconds) return;
+    if (isWork) restSince ??= now().subtract(Duration(seconds: (elapsedSeconds - maxSeconds).round()));
     _elapsedBeforePause = maxSeconds;
     _segmentStart = null;
     paused = true;

@@ -173,12 +173,18 @@ class SessionPlan {
   String get key => jsonEncode(toJson());
 }
 
-PomodoroEngine _pomo(SessionSnapshot s, DateTime now) => PomodoroEngine(
-      settings: Settings.new,
-      onWorkLogged: (_) {},
-      onEvent: (_, __) {},
-      now: () => now,
-    )..restore(s.pomodoro);
+/// Moteur temporaire, sans les réglages de l'appli : la limite d'absence vient de l'instantané.
+PomodoroEngine _pomo(SessionSnapshot s, DateTime now) {
+  final settings = Settings();
+  final away = s.pomodoro['awayResetSeconds'];
+  if (away is num) settings.longBreakMin = settings.shortBreakMin = away ~/ 60;
+  return PomodoroEngine(
+    settings: () => settings,
+    onWorkLogged: (_) {},
+    onEvent: (_, __) {},
+    now: () => now,
+  )..restore(s.pomodoro);
+}
 
 FlowEngine _flow(SessionSnapshot s, DateTime now) => FlowEngine(
       settings: Settings.new,
@@ -206,8 +212,8 @@ SessionPlan planSession(SessionSnapshot s, DateTime now) {
     if (p.paused) {
       final body = isWork
           ? (remaining > 0
-              ? 'Bloc ${p.blockIndex} · reste ${formatHMS(remaining)}'
-              : 'Bloc ${p.blockIndex} · +${formatHMS(-remaining)} au-delà de l\'objectif')
+              ? 'Bloc ${p.effectiveBlockIndex} · reste ${formatHMS(remaining)}'
+              : 'Bloc ${p.effectiveBlockIndex} · +${formatHMS(-remaining)} au-delà de l\'objectif')
           : 'Reste ${formatHMS(remaining)}';
       final frozen = p.totalSeconds <= 0 ? 0.0 : (p.elapsedSeconds / p.totalSeconds).clamp(0.0, 1.0);
       return SessionPlan(
@@ -231,7 +237,7 @@ SessionPlan planSession(SessionSnapshot s, DateTime now) {
       return SessionPlan(
         active: true,
         title: withLabel(phaseName),
-        body: 'Objectif atteint · le chrono continue (bloc ${p.blockIndex})',
+        body: 'Objectif atteint · le chrono continue (bloc ${p.effectiveBlockIndex})',
         ticking: true,
         chronoMs: targetMs,
         canToggle: true,
@@ -241,7 +247,7 @@ SessionPlan planSession(SessionSnapshot s, DateTime now) {
     return SessionPlan(
       active: true,
       title: withLabel(phaseName),
-      body: isWork ? 'Bloc ${p.blockIndex} · objectif ${formatHMS(p.totalSeconds)}' : 'Reprise du travail à la fin du décompte',
+      body: isWork ? 'Bloc ${p.effectiveBlockIndex} · objectif ${formatHMS(p.totalSeconds)}' : 'Reprise du travail à la fin du décompte',
       ticking: true,
       chronoMs: targetMs,
       countDown: true,
@@ -421,7 +427,7 @@ class SessionCoordinator {
     if (flow.isBusy) {
       return SessionSnapshot(mode: 'flow', courseLabel: courseLabel(flow.courseId), savedAt: t, flow: flow.toJson());
     }
-    // Au repos avec une fin de phase connue : on garde l'instantané (index du bloc, règle des 30 min
+    // Au repos avec une fin de phase connue : on garde l'instantané (index du bloc, règle d'absence
     // après un redémarrage) ; planSession le traite comme inactif. Une séance Flow en cours passe avant.
     if (pomodoro.isIdle && pomodoro.restSince != null) return pomo();
     return null;
@@ -451,7 +457,7 @@ class SessionCoordinator {
 
   /// Fermeture de l'appli, une fois le travail en cours enregistré : aucune séance ne doit être
   /// reprise (et comptée deux fois) au prochain démarrage. Seul l'état au repos du Pomodoro est
-  /// gardé (index du bloc, règle des 30 min). Retourne vrai s'il a été gardé.
+  /// gardé (index du bloc, règle d'absence). Retourne vrai s'il a été gardé.
   bool saveOnClose() {
     _releaseBackend();
     final snap = _snapshot();
